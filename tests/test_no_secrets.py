@@ -19,7 +19,7 @@ def tracked_files():
     for f in ROOT.rglob("*"):
         rel = f.relative_to(ROOT)
         if f.is_file() and not set(rel.parts) & SKIP_DIRS and f.name not in PRIVATE \
-                and f.suffix not in (".png", ".dem", ".bz2", ".zip", ".pyc"):
+                and f.suffix not in (".png", ".jpg", ".dem", ".bz2", ".zip", ".pyc"):
             yield f
 
 
