@@ -546,7 +546,7 @@ def utility_section(m, replay):
         kinds = ", ".join(f'{n} {k if n == 1 else k + "s"}' for k, n in sorted(ec["unused_kinds"].items(), key=lambda kv: -kv[1]))
         econ_body = ('<div class="kpis">'
                      + kpi(f'${ec["thrown_value"]:,}', "utility used", "neutral", "", "value of the grenades you threw")
-                     + kpi(f'${ec["unused_value"]:,}', "died holding", grade(ec["unused_per_round"], 40, 100, higher=False),
+                     + kpi(f'${ec["unused_value"]:,}', "died holding", grade(ec["unused_per_round"], 150, 250, higher=False),
                            f'${ec["unused_per_round"]:.0f} per round',
                            f'{ec["deaths_with_unused"]} of {ec["deaths"]} deaths with grenades left')
                      + '</div>'
