@@ -51,9 +51,8 @@ def detect_squad(player: str, scoreboard: list[dict], cfg: dict, history: dict[s
                  party: list[str] | None = None) -> dict:
     """Returns {members: [sid...] (you first), how: {sid: reason}, source: "valve" | "guess"}.
 
-    party: your party from Valve's match data (parties.party_of). When it is there it decides who
-    queued with you; your saved squad list can still add / remove people. Without it the squad is
-    guessed from teammates who were with you in other checked matches."""
+    Your saved squad list decides; Valve party data (if ever present) adds to it. The match-history
+    guess is used only while the list is empty."""
     me = next((x for x in scoreboard if str(x["steamid"]) == str(player)), None)
     if not me:
         return dict(members=[str(player)], how={}, source="valve" if party else "guess")
@@ -70,7 +69,7 @@ def detect_squad(player: str, scoreboard: list[dict], cfg: dict, history: dict[s
             how[sid] = "queued with you (Valve match data)"
         elif sid in saved or name in saved:
             how[sid] = "in your squad list"
-        elif party is None and history.get(sid, 0) >= 1:
+        elif party is None and not saved and history.get(sid, 0) >= 1:   # guess only without a squad list
             how[sid] = f"guess: on your team in {history[sid] + 1} matches"
     return dict(members=[str(player)] + list(how), how=how, source="valve" if party is not None else "guess")
 
@@ -392,3 +391,40 @@ def resolve_from_reports(name: str, results: Path = Path("results")) -> str | No
         if name.lower() in str(s.get("player_name", "")).lower() and s.get("player"):
             return str(s["player"])
     return None
+
+
+def restrict(q: dict | None, members: set[str]) -> dict | None:
+    """A stored squad analysis cut down to `members` (you + saved friends present in the match).
+    Rebuilt from the per-death events and per-player counts. None if fewer than 2 remain."""
+    if not q or "events" not in q:
+        return None
+    ps = [p for p in q.get("player_stats") or [] if p["sid"] in members]
+    if len(ps) < 2:
+        return None
+    ev = [e for e in q["events"] if e["who"] in members and e.get("kind", "death") == "death"]
+    sp = {k: dict(n=0, traded=0) for _, _, k, _ in SPACING}
+    sp[LAST] = dict(n=0, traded=0)
+    for e in ev:
+        b = sp.setdefault(e["spacing"], dict(n=0, traded=0))
+        b["n"] += 1
+        b["traded"] += e["traded"]
+    fights = {}
+    for k, w, l in (("supported", "sup_w", "sup_l"), ("self", "self_w", "self_l"), ("dry", "dry_w", "dry_l")):
+        f = dict(w=sum(p[w] for p in ps), l=sum(p[l] for p in ps))
+        f["n"] = f["w"] + f["l"]
+        f["rate"] = f["w"] / f["n"] if f["n"] else None
+        fights[k] = f
+    keep = lambda r, a, b: r[a] in members and r[b] in members
+    deaths, traded = len(ev), sum(e["traded"] for e in ev)
+    out = dict(q, members=[s for s in q["members"] if s in members] or [p["sid"] for p in ps], size=len(ps),
+               player_stats=ps, spacing=sp, fights=fights, deaths=deaths, traded=traded,
+               traded_rate=traded / deaths if deaths else None,
+               open_k=sum(p["open_k"] for p in ps), open_d=sum(1 for e in ev if e.get("opening")),
+               open_d_traded=sum(1 for e in ev if e.get("opening") and e["traded"]),
+               near_untraded=sum(p.get("mate_near_untraded", 0) for p in ps),
+               pairs_trade=[r for r in q.get("pairs_trade") or [] if keep(r, "by", "of")],
+               pairs_flash=[r for r in q.get("pairs_flash") or [] if keep(r, "by", "to")],
+               pairs_team_flash=[r for r in q.get("pairs_team_flash") or [] if keep(r, "by", "on")],
+               kill_spots=[k for k in q.get("kill_spots") or [] if k["who"] in members], events=ev)
+    out["tendencies"] = squad_tendencies(out, {p["sid"]: p["name"] for p in ps})
+    return out

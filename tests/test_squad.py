@@ -70,7 +70,9 @@ def test_detect_squad():
         hist = squad.teammate_history(P, Path(d), skip_demo="m1.dem")
     assert hist == {MATE: 1}
     sq = squad.detect_squad(P, sb, dict(squad=["pal"], not_squad=[]), hist)
-    assert sq["members"] == [P, MATE, "500"] and sq["how"]["500"] == "in your squad list" and sq["source"] == "guess"
+    assert sq["members"] == [P, "500"] and sq["how"]["500"] == "in your squad list"   # list set: no guessing
+    sq = squad.detect_squad(P, sb, {}, hist)
+    assert sq["members"] == [P, MATE] and sq["source"] == "guess"                       # empty list: guess
     sq = squad.detect_squad(P, sb, dict(not_squad=[MATE]), hist)
     assert sq["members"] == [P]
     # Valve's party data wins over the guess: M2 queued with you, MATE (seen before) didn't this time
@@ -138,9 +140,31 @@ def test_progress_lobby_uses_squad():
              squad=dict(members=[P, MATE], size=2), rounds=dict(rounds=20, rounds_won=13, rounds_lost=7))
     rel = {r["sid"]: r["rel"] for r in progress.lobby_rows(s)}
     assert rel == {P: "me", MATE: "mate", M2: "random", E2: "opp"}
-    del s["squad"]
-    rel = {r["sid"]: r["rel"] for r in progress.lobby_rows(s, {"rando"})}
-    assert rel[M2] == "mate" and rel[MATE] == "maybe"
+    rel = {r["sid"]: r["rel"] for r in progress.lobby_rows(s, {"rando"})}    # saved list beats the stored guess
+    assert rel[M2] == "mate" and rel[MATE] == "random"
+
+
+def test_restrict_to_saved_and_cs_chain():
+    import datetime as dt
+    import progress
+    from test_squad import build_squad_match  # noqa: F401  (same module)
+    from analysis import Settings, compute_view, find_duels
+    from stats import match_stats
+    ticks, fires, hurts, deaths, events = build_squad_match()
+    st = Settings()
+    view = compute_view(ticks, P, st)
+    duels = find_duels(ticks, fires, hurts, deaths, P, st, view=view)
+    m, _ = match_stats(view, duels, ticks, fires, hurts, deaths, events, st)
+    q = squad.squad_stats(view, ticks, deaths, events, m["rounds_list"], [P, MATE, M2], {}, st.tickrate)
+    r = squad.restrict(q, {P, M2})                                            # MATE not in the saved list
+    assert r["size"] == 2 and r["deaths"] == 1 and {e["who"] for e in r["events"]} == {P}
+    assert all(MATE not in (x["by"], x["of"]) for x in r["pairs_trade"])
+    assert squad.restrict(q, {P}) is None
+    # CS Rating after a match = rating going into the next one; last match uses the prediction
+    ms = [dict(time=dt.datetime(2026, 12, d), m=dict(cs_before=b, cs_pred=p_)) for d, b, p_ in
+          [(1, 15000, 15150), (2, 15120, 15300), (3, 15330, 15210)]]
+    progress._chain_cs_rating(ms)
+    assert [x["m"]["cs_rating"] for x in ms] == [15120, 15330, 15210] and ms[0]["m"]["cs_delta"] == 120
 
 
 if __name__ == "__main__":
@@ -149,4 +173,5 @@ if __name__ == "__main__":
     test_suggestions()
     test_parties_from_match_info()
     test_progress_lobby_uses_squad()
+    test_restrict_to_saved_and_cs_chain()
     print("squad tests passed")

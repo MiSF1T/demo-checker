@@ -150,9 +150,9 @@ def squad_tab(cur, player, bench: str = DEFAULT_BENCH) -> str:
 
     ms = [x for x in cur if x.get("squad")]
     if not ms:
-        return ('<div class="grid">' + card("Squad", '<p class="muted">No squad matches in this period. Add your friends under '
-                '<b>Settings › Your squad</b> (the app suggests players who are often on your team), then '
-                '<b>Re-analyse everything</b>.</p>', 12) + "</div>")
+        return ('<div class="grid">' + card("Squad analysis", '<p class="muted">No matches with your squad in this period. Add '
+                'your friends under <b>Settings › Your squad</b> (the app suggests players who are often on your team).</p>', 12)
+                + "</div>")
     q = P.squad_aggregate(cur)
     names = q["names"]
     nm = lambda s: _e(names.get(s, s))
@@ -254,9 +254,11 @@ def squad_tab(cur, player, bench: str = DEFAULT_BENCH) -> str:
 
 
 def squad_tab_switchable(cur, player) -> str:
-    """Both benchmark versions of the tab with a switch; FACEIT Level 10 shown first (choice is remembered)."""
+    """Leaderboard, then both benchmark versions of the analysis with a switch (FACEIT 10 first, choice remembered)."""
+    import progress as P
+    board = '<div class="grid">' + P.lobby_sections(cur) + '<h2 class="sec">Playing together</h2></div>'
     if not [x for x in cur if x.get("squad")]:
-        return squad_tab(cur, player)
+        return board + squad_tab(cur, player)
     order = [DEFAULT_BENCH] + [b for b in BENCHMARKS if b != DEFAULT_BENCH]
     btns = "".join(f'<button type="button" class="bm-b" data-bm="{b}" aria-pressed="{"true" if b == DEFAULT_BENCH else "false"}">'
                    f'{_e(BENCHMARKS[b]["label"])}</button>' for b in order)
@@ -266,4 +268,4 @@ def squad_tab_switchable(cur, player) -> str:
 const pick=k=>{bs.forEach(b=>b.setAttribute('aria-pressed',b.dataset.bm===k));vs.forEach(v=>v.hidden=v.dataset.bm!==k);
 try{localStorage.setItem('dc-bench',k)}catch(e){}};bs.forEach(b=>b.onclick=()=>pick(b.dataset.bm));
 let s=null;try{s=localStorage.getItem('dc-bench')}catch(e){}if(s&&[...bs].some(b=>b.dataset.bm===s))pick(s);})();</script>"""
-    return (f'<div class="bm-bar"><span>Compare with</span>{btns}</div>{views}{js}')
+    return board + f'<div class="bm-bar"><span>Compare with</span>{btns}</div>{views}{js}'

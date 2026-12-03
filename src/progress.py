@@ -129,11 +129,13 @@ def flatten(s: dict) -> dict:
         rt = ratings(rs["per_round"])
     r3 = (s.get("rating3") or {}).get("me") or {}
     rk = (s.get("ranks") or {}).get(str(s.get("player"))) or {}
-    cs_rating = (rk.get("after") or rk.get("before")) if rk.get("kind") == "premier" else None
+    prem = rk.get("kind") == "premier"
+    cs_rating = (rk.get("after") or rk.get("before")) if prem else None
     ef, ut = s.get("efficiency") or {}, s.get("utility") or {}
     return dict(
         rating3=r3.get("rating3"), swing=r3.get("swing_pct"), cs_rating=cs_rating,
-        cs_delta=rk.get("delta") if rk.get("kind") == "premier" else None,
+        cs_delta=rk.get("delta") if prem else None, cs_before=rk.get("before") if prem else None,
+        cs_pred=rk.get("after") if prem else None,
         rating2=rt.get("rating2"),
         win=None if won is None or won == lost else float(won > lost),
         kd=rs.get("kd"), adr=rs.get("adr"), kast=rs.get("kast"), hs_pct=s.get("hs_pct"),
@@ -208,12 +210,45 @@ def load_matches(player: str | None):
         if key in seen:              # same match checked twice (old + new layout)
             continue
         seen.add(key)
+        q = _squad_for(s, saved)
+        m = flatten(s)
+        m.update(_squad_flat(q or {}, s.get("player")))
         out.append(dict(time=when, map=_map(s, f), path=f, player=str(s.get("player")),
-                        name=s.get("player_name", ""), m=flatten(s), lobby=lobby_rows(s, saved),
-                        pos=s.get("positions") or {}, util=_util_summary(s.get("utility") or {}),
-                        squad=s.get("squad") if (s.get("squad") or {}).get("size", 1) >= 2 else None))
+                        name=s.get("player_name", ""), m=m, lobby=lobby_rows(s, saved),
+                        pos=s.get("positions") or {}, util=_util_summary(s.get("utility") or {}), squad=q))
     out.sort(key=lambda x: x["time"])
+    _chain_cs_rating(out)
     return out
+
+
+def _squad_for(s: dict, saved: set[str]):
+    """The match's squad record, cut down to your saved friends when you have a squad list."""
+    q = s.get("squad") or {}
+    if not saved:
+        return q if q.get("size", 1) >= 2 else None
+    import squad as sqm
+    me = str(s.get("player"))
+    mine = next((x for x in s.get("scoreboard") or [] if str(x.get("steamid")) == me), None)
+    members = {me} | {str(x["steamid"]) for x in s.get("scoreboard") or []
+                      if mine and x.get("team") == mine.get("team")
+                      and (str(x["steamid"]) in saved or str(x.get("name", "")).strip().lower() in saved)}
+    return sqm.restrict(q, members)
+
+
+def _chain_cs_rating(matches):
+    """CS Rating after each match. The demo holds the rating going in; the next match's starting
+    rating is the true result of the previous one. The last match uses the server's prediction
+    for the actual result, if it looks sane."""
+    prem = [x for x in matches if x["m"].get("cs_before")]
+    for a, b in zip(prem, prem[1:]):
+        a["m"]["cs_rating"] = b["m"]["cs_before"]
+        a["m"]["cs_delta"] = b["m"]["cs_before"] - a["m"]["cs_before"]
+    if prem:
+        m = prem[-1]["m"]
+        pred = m.get("cs_pred")
+        ok = pred and abs(pred - m["cs_before"]) <= 800
+        m["cs_rating"] = pred if ok else m["cs_before"]
+        m["cs_delta"] = (pred - m["cs_before"]) if ok else None
 
 
 # ----------------------------------------------------------------------------- aggregation
@@ -360,7 +395,6 @@ def chip(status):
 
 # ----------------------------------------------------------------------------- lobby
 
-LOBBY_MIN = 2          # matches together before a teammate shows up in the lobby tab
 
 
 def _saved_squad() -> set[str]:
@@ -374,13 +408,11 @@ def _saved_squad() -> set[str]:
 def lobby_rows(s: dict, saved: set[str] | None = None) -> list[dict]:
     """Every player of one match from its scoreboard (+ Rating 3.0≈ when stored), marked
     me / mate (queued with you) / random (teammate you didn't queue with) / opp.
-    Reports from before the squad analysis have no squad list: their teammates are marked
-    mate when they're in your saved squad list, otherwise "maybe" (counted only if they keep
-    showing up)."""
+    Your saved squad list decides; without one, the squad stored in the report (the guess)."""
     sb = s.get("scoreboard") or []
     q = s.get("squad")
-    members = {str(x) for x in q.get("members") or []} if isinstance(q, dict) and q.get("members") else None
     saved = saved or set()
+    members = None if saved else ({str(x) for x in q.get("members") or []} if isinstance(q, dict) and q.get("members") else None)
     r3p = (s.get("rating3") or {}).get("players") or {}
     rs = s.get("rounds") or {}
     mine = next((x for x in sb if x.get("me")), None)
@@ -395,10 +427,12 @@ def lobby_rows(s: dict, saved: set[str] | None = None) -> list[dict]:
             rel = "me"
         elif x.get("team") != mine.get("team"):
             rel = "opp"
+        elif saved:
+            rel = "mate" if sid in saved or str(x.get("name", "")).strip().lower() in saved else "random"
         elif members is not None:
             rel = "mate" if sid in members else "random"
         else:
-            rel = "mate" if sid in saved or str(x.get("name", "")).strip().lower() in saved else "maybe"
+            rel = "random"
         out.append(dict(sid=str(x["steamid"]), name=x.get("name", ""), rel=rel, rounds=rs.get("rounds") or 0,
                         kills=x.get("kills", 0), deaths=x.get("deaths", 0), assists=x.get("assists", 0),
                         adr=x.get("adr"), kast=x.get("kast"), impact=x.get("impact"), rating2=x.get("rating2"),
@@ -508,7 +542,7 @@ def squad_aggregate(matches) -> dict | None:
 
 
 def squad_together(cur, player, bench: str | None = None) -> str:
-    """Lobby tab, second half: how you play with your squad over the period (trading, spacing, flash support)."""
+    """Squad tab, playing together: trading, spacing, flash support over the period."""
     from report_html import card, stack_bar, table, metric_bars, grade
     q = squad_aggregate(cur)
     if not q:
@@ -611,22 +645,18 @@ def _squad_tab(cur):
         return '<div class="grid">' + card("Squad", f'<p class="muted">Squad tab failed: {_e(e)}</p>', 12) + "</div>"
 
 
-def lobby_tab(cur, player=None):
+def lobby_sections(cur) -> str:
+    """Leaderboard + you vs your squad (cards only; the Squad tab wraps them)."""
     from report_html import card
-    together_html = card("Playing together", '<p>Trading, spacing, flash support and per-map squad analysis are on the '
-                         '<b>Squad</b> tab.</p>', 12)
     table = lobby_table(cur)
     me = next((p for p in table if p["me"]), None)
-    # friends you queued with (Valve's party data, your squad list or the squad tab's guess); for old
-    # reports without that, teammates who showed up LOBBY_MIN+ times
-    squad = [p for p in table if not p["me"] and (p["queued"] or p["n"] >= LOBBY_MIN)]
+    squad = [p for p in table if not p["me"] and p["queued"]]
     if not me:
-        return ('<div class="grid">' + card("Lobby", '<p class="muted">No scoreboard data in these reports. '
-                                            'Use Re-analyse everything (app Settings) once so older reports get it.</p>', 12) + together_html + "</div>")
+        return card("Leaderboard", '<p class="muted">No scoreboard data in these reports. '
+                    'Use Re-analyse everything (app Settings) once so older reports get it.</p>', 12)
     if not squad:
-        return ('<div class="grid">' + card("Lobby", '<p class="muted">No matches with your squad in this period: you queued solo, '
-                                            'or nobody is in your squad yet. Add friends under Settings › Your squad.</p>', 12)
-                + together_html + "</div>")
+        return card("Leaderboard", '<p class="muted">No matches with your squad in this period. Add the friends you queue '
+                    'with under <b>Settings › Your squad</b>; only they appear here.</p>', 12)
     key = "rating3" if all(p.get("rating3") is not None for p in [me] + squad) else "rating2"
     rlab = "3.0≈" if key == "rating3" else "2.0≈"
     board = sorted([me] + squad, key=lambda p: -(p.get(key) or 0))
@@ -660,9 +690,8 @@ def lobby_tab(cur, player=None):
             + ('<th class="n">2.0≈</th>' if key == "rating3" else "") + f'<th>Rating {rlab}</th>'
             + ('<th class="n">CS Rating</th>' if has_cs else ""))
     board_html = (f'<div class="tbl-wrap"><table class="sb lb"><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table></div>'
-                  f'<p class="desc" style="margin-top:10px">Friends you queued with in this period (your squad list in '
-                  f'Settings, or the Squad tab\'s guess from your match history); randoms who were just on your team are left out. '
-                  f'Their numbers are from the matches they queued with you; W–L is your team\'s result in those matches.</p>')
+                  f'<p class="desc" style="margin-top:10px">You and the friends in your squad list (Settings › Your squad). '
+                  f'Their numbers are from the matches they played with you; W–L is your team\'s result in those matches.</p>')
 
     # you vs squad average, metric by metric
     def avg(k):
@@ -682,7 +711,7 @@ def lobby_tab(cur, player=None):
             bar = lambda v: 0 if v is None else 50 + max(-50, min(50, v / span * 50))
         else:
             bar = lambda v, mx=mx: 0 if v is None else max(0, min(100, v / mx * 100))
-        better = None if mv is None or sv is None else ((mv > sv) == hib)
+        better = None if mv is None or sv is None or abs(mv - sv) < 1e-9 else ((mv > sv) == hib)
         tag = ("" if better is None else '<span class="pill good">ahead</span>' if better and abs(mv - sv) > 1e-9
                else '<span class="pill critical">behind</span>' if not better else "")
         comp += (f'<div class="cmp"><div class="cmp-h"><span>{lab}</span>{tag}</div>'
@@ -720,14 +749,12 @@ def lobby_tab(cur, player=None):
     leaders += (f'<div class="stat"><div class="sl">Most played with</div><div class="sv">{most["n"]}</div>'
                 f'<div class="ss">{_e(most["name"])}</div></div>')
 
-    return ('<div class="grid">'
-            + card("Leaderboard", board_html, 12, sub=f"you and {len(squad)} friend{'s' if len(squad) != 1 else ''} you queued with")
+    return (card("Leaderboard", board_html, 12, sub=f"you and {len(squad)} friend{'s' if len(squad) != 1 else ''} from your squad")
             + card("You vs your squad", f'<div class="cmps">{comp}</div>', 6, sub="squad = teammates above, weighted by rounds")
             + (card("Rating 3.0≈ sub-ratings", f'<div class="cmps">{sub_html}</div>', 6, sub="1.00 = average")
                if sub_html else card("Who leads", f'<div class="stats">{leaders}</div>', 6))
             + card("Win rate together", f'<div class="hbars">{wr}</div>', 6, sub="your team's result · matches together")
-            + (card("Who leads", f'<div class="stats">{leaders}</div>', 6) if sub_html else "")
-            + "</div>")
+            + (card("Who leads", f'<div class="stats">{leaders}</div>', 6) if sub_html else ""))
 
 
 
@@ -1012,7 +1039,7 @@ def render(title, period_txt, prev_txt, cur, prev, profile, player_name):
                    + '</div>')
 
     tabs = [("overview", "Overview", overview), ("trends", "Trends", trends), ("metrics", "All metrics", metrics),
-            ("maps", "Maps", maps_tab(cur)), ("lobby", "Lobby", lobby_tab(cur)), ("squad", "Squad", _squad_tab(cur)),
+            ("maps", "Maps", maps_tab(cur)), ("squad", "Squad", _squad_tab(cur)),
             ("matches", "Matches", matches_tab)]
     nav = "".join(f'<button role="tab" type="button" data-tab="{k}" aria-selected="{"true" if i == 0 else "false"}">{lab}</button>'
                   for i, (k, lab, _) in enumerate(tabs))
@@ -1032,9 +1059,10 @@ def render(title, period_txt, prev_txt, cur, prev, profile, player_name):
     premier_hero = ""
     if prem:
         from report_html import rank_badge
-        last = prem[-1]["m"]["cs_rating"]
-        ch = sum(x["m"].get("cs_delta") or 0 for x in prem)
-        premier_hero = (f'<span><b>{rank_badge(dict(before=last, kind="premier"), False)}</b>CS Rating '
+        last = prem[-1]["m"]["cs_rating"]                    # after the latest match in the period
+        ch = last - (prem[0]["m"].get("cs_before") or last)    # vs going into the first one
+        premier_hero = (f'<span title="After your {prem[-1]["time"]:%d %b %H:%M} match"><b>'
+                        f'{rank_badge(dict(before=last, kind="premier"), False)}</b>CS Rating '
                         f'<i class="{"up" if ch > 0 else "down" if ch < 0 else ""}" style="font-style:normal">{ch:+,}</i></span>')
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0a1220">
