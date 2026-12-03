@@ -57,12 +57,11 @@ def match_tab(m, replay):
                    f'<p class="desc">Sites from the map\'s callouts. Stacks seen against you on T: '
                    + ", ".join(f'{k} ×{v}' for k, v in s["stacks"].items() if v) + '</p>' if any(s["stacks"].values()) else ""), 6)
 
-    li = lambda items, cls, ic: "".join(f'<li class="st {cls}"><span class="ic">{ic}</span><span class="tx">{_e(x)}</span></li>'
-                                        for x in items)
-    none = '<li class="muted">Nothing clear this match.</li>'
-    worked = card("Worked", f'<ul class="tend one">{li(ins.get("worked", []), "good", "✓") or none}</ul>', 6)
-    failed = card("Didn't work", f'<ul class="tend one">{li(ins.get("failed", []), "critical", "!") or none}</ul>', 6)
-    ideas = card("Could have tried", f'<ul class="tend">{li(ins.get("ideas", []), "warning", "→") or none}</ul>', 12)
+    from . import pro as _pro
+    from .advice import advise
+    adv = advise(rows, tac.get("players") or {}, tac.get("duels") or [], names, tac.get("map", ""),
+                 _pro.load().get(tac.get("map", "")), list((tac.get("names") or {}).keys()))
+    fix_card, worked_card = advice_cards(adv, "this match")
 
     def plan(x):
         if x["side"] == "T":
@@ -107,8 +106,36 @@ def match_tab(m, replay):
                 '<p class="desc">Common pro-level patterns; learn the exact smokes for your setups.</p>', 5)
     from .progress_tab import pro_card
     fc = fights_cards(rows, tac.get("duels") or [], list((tac.get("names") or {}).keys()), tac.get("map", ""), names)
-    return ('<div class="grid">' + head + t_card + ct_card + worked + failed + ideas + fc + rounds + holds + spots_card + book
-            + pro_card(tac.get("map", ""), card) + '</div>')
+    more = (f'<details class="deeper"><summary>Best spots, standard approaches and what pros do</summary><div class="grid">'
+            + spots_card + book + pro_card(tac.get("map", ""), card) + '</div></details>')
+    return ('<div class="grid">' + head + fix_card + worked_card + t_card + ct_card + fc + rounds + holds + more + '</div>')
+
+
+def _adv_li(x, cls, ic):
+    parts = [f'<b>{_e(x["title"])}</b>']
+    if x.get("ev"):
+        parts.append(f'<div class="ev">Rounds: {_e(x["ev"])}</div>')
+    parts += [f'<div class="why">{_e(w)}</div>' for w in x.get("why") or []]
+    if x.get("who"):
+        parts.append(f'<div class="who">In those rounds: {_e("; ".join(x["who"]))}</div>')
+    if x.get("fix"):
+        parts.append('<div class="fx">' + "".join(f"<div>{_e(f)}</div>" for f in x["fix"]) + "</div>")
+    return f'<li class="st {cls} adv"><span class="ic">{ic}</span><span class="tx">{"".join(parts)}</span></li>'
+
+
+def advice_cards(adv, scope, few=3):
+    """'Fix next' (worst first, a few open) and 'Worked', each item with its rounds, patterns, who and a fix."""
+    fx, wk = adv.get("fix") or [], adv.get("worked") or []
+    body = ('<ul class="tend one">' + "".join(_adv_li(x, "warning", "!") for x in fx[:few]) + "</ul>") if fx else \
+        f'<p class="muted">Nothing lost repeatedly in {scope}.</p>'
+    if len(fx) > few:
+        body += (f'<details><summary>{len(fx) - few} more</summary><ul class="tend one">'
+                 + "".join(_adv_li(x, "warning", "!") for x in fx[few:]) + "</ul></details>")
+    wbody = ('<ul class="tend one">' + "".join(_adv_li(x, "good", "✓") for x in wk[:5]) + "</ul>") if wk else \
+        '<p class="muted">Nothing won repeatedly yet.</p>'
+    return (card("Fix next", body + '<p class="desc">Only things that cost 2+ rounds, worst first. Fixes come from your pro '
+                 'playbook where it has data for that spot.</p>', 7),
+            card("Worked", wbody + '<p class="desc">Keep doing these.</p>', 5))
 
 
 

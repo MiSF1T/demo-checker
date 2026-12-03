@@ -1212,6 +1212,12 @@ CSS_OVERRIDES = r"""
 .pro-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px 24px} .pro-cols h4{margin:0 0 6px;font-size:13px;color:var(--text-secondary);font-weight:500}
 details.deeper{grid-column:1/-1;margin-top:4px} details.deeper>summary{cursor:pointer;color:var(--text-secondary);font-size:14px;padding:8px 0}
 details.deeper>.grid{margin-top:8px}
+.tend .adv .ev,.tend .adv .why,.tend .adv .who{font-size:12.5px;color:var(--text-secondary);margin-top:3px}
+.tend .adv .fx{margin-top:5px;font-size:13px} .tend .adv .fx div::before{content:"→ ";color:var(--accent)}
+.subt-nav{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 14px}
+.subt-nav button{font:inherit;font-size:13px;padding:5px 12px;border-radius:999px;border:1px solid var(--border);background:none;color:var(--text-secondary);cursor:pointer}
+.subt-nav button small{opacity:.7;margin-left:3px} .subt-nav button.on{border-color:var(--accent);color:#fff;background:rgba(255,255,255,.04)}
+.subt-pane[hidden]{display:none!important}
 
 :root{--gold:#f2c14e}
 .gold{color:var(--gold);font-weight:600} .kpi-v.gold{color:var(--gold);text-shadow:0 0 18px rgba(242,193,78,.35)}
@@ -1283,6 +1289,9 @@ window.showTab=showTab;
 tabs.forEach((b,i)=>{b.onclick=()=>showTab(b.dataset.tab);
  b.onkeydown=e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){const n=tabs[(i+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length];n.focus();showTab(n.dataset.tab);}}});
 const h=location.hash.slice(1); if(h&&document.getElementById('tab-'+h))showTab(h,false);
+document.querySelectorAll('.subt').forEach(w=>{const bs=[...w.querySelectorAll(':scope>.subt-nav>button')];
+ bs.forEach(b=>b.onclick=()=>{bs.forEach(x=>x.classList.toggle('on',x===b));
+  w.querySelectorAll(':scope>.subt-pane').forEach(p=>p.hidden=p.dataset.sub!==b.dataset.sub);});});
 const tip=document.getElementById('tip');
 function show(el,x,y){tip.textContent=el.dataset.tip;tip.style.opacity=1;const w=tip.offsetWidth;
  tip.style.left=Math.min(x+14,innerWidth-w-8)+'px';tip.style.top=(y-38)+'px'}
@@ -1297,4 +1306,4 @@ document.querySelectorAll('[data-tip]').forEach(el=>{
 # pieces of the report styling the progress page reuses (stacked bars, legends, status-coloured bars)
 SHARED_CSS = "\n".join(l for l in CSS_OVERRIDES.splitlines()
                         if l.startswith((".legend", ".lg", ".sbar", ".hb.mb", ".mb-ref", ".hb-f.", "td.pos", ".pill", ".tend", ".st",
-                                          ".cs-r", ".hero-k .cs-r", ".sq-", ".rw", "ul.plain", ".kpi", ".jumps", ".pro-cols", "details.deeper")))
+                                          ".cs-r", ".hero-k .cs-r", ".sq-", ".rw", "ul.plain", ".kpi", ".jumps", ".pro-cols", "details.deeper", ".subt")))

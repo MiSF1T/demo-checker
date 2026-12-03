@@ -182,3 +182,22 @@ def test_pro_main_keeps_deleted_demos(tmp_path, monkeypatch):
     assert pro.main([]) == 0
     assert json.loads((tmp_path / "proDemo" / "pro_playbook.json").read_text())["de_mirage"]["demos"] == 1
     assert pro.main(["--only-present"]) == 1
+
+
+def test_advice_specific():
+    from tactics.advice import advise
+    row = lambda r, side, **k: dict(dict(round=r, side=side, won=False, buy="full", style="rush", site="B", hit_s=20, util=0,
+                                         result="lost the site", setup={"A": 3, "B": 1}, opening="lost", planted=True,
+                                         plant_site="B", alive_at_plant={"T": 3, "CT": 2}, post_spots=[], stack=None), **k)
+    rows = [row(r, "CT") for r in (3, 5, 8)] + [row(2, "CT", won=True, result="held the hit")]
+    players = {"1": dict(hold={"B": dict(n=3, held=0)}, retake=dict(n=0, won=0), post=dict(n=0, won=0),
+                         costs={"hold:died first": 2}, cost_rounds={"hold:died first": [3, 5]})}
+    duels = [dict(r=r, sid="1", res="d", me="B site", en="Banana", sup=None, first=True) for r in (3, 5, 8)]
+    pro = dict(smoke_to={"CT|Banana": {"CT Spawn|Banana": [35, 23, "x.dem", 1000]}}, ct_setups={"2 A · 3 B": [29, 16]})
+    adv = advise(rows, players, duels, {"1": "Rook"}, "de_inferno", pro, ["1"])
+    item = next(x for x in adv["fix"] if x["title"].startswith("CT: B fell"))
+    assert "R3" in item["ev"] and "1 on B" in item["ev"]
+    assert any("Banana (3)" in w for w in item["why"]) and any("0–1 players" in w for w in item["why"])
+    assert item["who"] == ["Rook: first 2×"]
+    assert any("smoke Banana from CT Spawn" in f for f in item["fix"]) and any("2 A · 3 B" in f for f in item["fix"])
+    assert any(x["title"].startswith("CT: lost 3 rounds to rushes") for x in adv["fix"])
