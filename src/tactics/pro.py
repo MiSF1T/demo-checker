@@ -17,10 +17,13 @@ from pathlib import Path
 
 import numpy as np
 
+from . import fights
+
 PRO = Path("proDemo")
 OUT_JSON = PRO / "pro_playbook.json"
 OUT_MD = PRO / "pro_playbook.md"
 CACHE = Path("cache/pro")
+VERSION = 2              # bump to re-parse cached demos
 _e = lambda s: html.escape(str(s), quote=True)
 
 
@@ -51,8 +54,11 @@ def extract(dem: Path) -> dict:
     tac = analyse(ticks, deaths, events, rounds, anyone, team_of, [], {}, 64.0, header.get("map_name", ""))
     keep = ("winner", "style", "site", "hit_s", "util", "planted", "plant_site", "setup", "stack", "alive_at_plant",
             "post_spots", "ct_spots", "nades", "defused", "exploded")
-    return dict(map=header.get("map_name", ""), demo=dem.name, sites=tac["sites"],
-                rounds=[{k: r.get(k) for k in keep} for r in tac["rounds"]])
+    from .fights import pro_nades
+    from .rounds import PlaceGrid
+    nx = pro_nades(events, PlaceGrid(ticks, events.get("place_track")), team_of, rounds, 64.0)
+    return dict(v=VERSION, map=header.get("map_name", ""), demo=dem.name, sites=tac["sites"],
+                rounds=[{k: r.get(k) for k in keep} for r in tac["rounds"]], nades=nx)
 
 
 def aggregate(extracts: list[dict]) -> dict:
@@ -61,6 +67,7 @@ def aggregate(extracts: list[dict]) -> dict:
         m = out.setdefault(ex["map"], dict(rounds=0, demos=0, plans={}, exec_nades={}, flashes={}, ct_setups={},
                                            ct_spots={}, ct_early={}, post_spots={}, retakes={}))
         m["demos"] += 1
+        fights.pro_aggregate(m, ex["demo"], ex.get("nades") or [])
         for r in ex["rounds"]:
             if r["winner"] not in ("T", "CT"):
                 continue
@@ -140,6 +147,16 @@ def summary_lines(pb: dict) -> list[tuple[str, list[str]]]:
                                                           for k, v in _top(pb["ct_setups"], 6)]))
     secs.append(("CT early utility (first 20 s)", [f"{k.split('|')[0]}: {k.split('|')[1]} → {k.split('|')[2]} ({v[0]}×)"
                                                    for k, v in _top(pb["ct_early"], 8)]))
+    fo = [(k, opt, v) for k, d in pb.get("flash_on", {}).items() for opt, v in d.items() if v[0] >= 2]
+    fo.sort(key=lambda x: -x[2][1])
+    secs.append(("Flashes by the spot they blind", [f"{k.split('|')[0]}: blinds {k.split('|')[1]} — {o.split('|')[0]} → "
+                                                     f"{o.split('|')[1]} ({v[0]}×, {v[1]} blinded; {v[2]} tick {v[3]})"
+                                                     for k, o, v in fo[:12]]))
+    sm = [(k, opt, v) for k, d in pb.get("smoke_to", {}).items() for opt, v in d.items() if v[0] >= 2]
+    sm.sort(key=lambda x: -x[2][0])
+    secs.append(("Smokes by the spot they cover", [f"{k.split('|')[0]}: {k.split('|')[1]} from {o.split('|')[0]} "
+                                                    f"({v[0]}×, round won {v[1] / v[0] * 100:.0f}%; {v[2]} tick {v[3]})"
+                                                    for k, o, v in sm[:12]]))
     secs.append(("Retakes", [f"{k}: CT won {v[1]} of {v[0]}" for k, v in pb["retakes"].items()]))
     return [(s, ln) for s, ln in secs if ln]
 
@@ -170,8 +187,10 @@ def main():
     for i, dem in enumerate(demos, 1):
         c = CACHE / (dem.stem + ".json")
         if c.exists() and c.stat().st_mtime >= dem.stat().st_mtime:
-            extracts.append(json.loads(c.read_text(encoding="utf-8")))
-            continue
+            ex = json.loads(c.read_text(encoding="utf-8"))
+            if ex.get("v") == VERSION:
+                extracts.append(ex)
+                continue
         print(f"[{i}/{len(demos)}] {dem.name}", flush=True)
         try:
             ex = extract(dem)

@@ -125,7 +125,7 @@ The `.bat` files in `scripts/` are thin wrappers around these. Finding your CS2 
 | 📉 **Trends** | One bar per match from a dotted reference line (green = good side, red = bad side, brighter = further) · 3-match average · squad trading, spacing and flash support |
 | 📋 **All metrics** | Every stat: before → now · *Improved / Worse / Steady* |
 | 🗺️ **Maps** | Win % and rating per map · heatmaps of your kills, deaths and grenades |
-| ♟️ **Tactics** | Per map: T plans and CT site results over the period · what to try next · squad strategy (CT setup from your results, where each player wins on T, plans that work) · holds / retakes / post-plants per squad member · **deeper breakdowns that sharpen with more matches** (hit timing, hitting into stacks, buys, opening kills, retakes by numbers, your setups, post-plant spots, your recurring grenades) · **what pros do here** (from your pro playbook) |
+| ♟️ **Tactics** | Per map: T plans and CT site results over the period · what to try next · squad strategy (CT setup from your results, where each player wins on T, plans that work) · holds / retakes / post-plants per squad member · **deeper breakdowns that sharpen with more matches** (hit timing, hitting into stacks, buys, opening kills, retakes by numbers, your setups, post-plant spots, your recurring grenades) · **fights**: duels flashed for vs dry, fights that work, **grenades to learn next** for spots you keep dying to dry (a few at a time, from the pro playbook), what wins by buy (pistol / eco / half / full) · **what pros do here** (from your pro playbook) |
 | 🤝 **Squad** | Leaderboard of you and the friends in your squad list (randoms never appear) · you vs your squad · Rating 3.0≈ sub-ratings · squad vs a benchmark team, switchable: **FACEIT Level 10** (default) or **Premier 20k–25k** · what to work on together · problems that keep coming back · **per map**: what goes right and wrong · **where each player struggles** (callouts with untraded deaths) · win rate solo / duo / stack · spacing, trading, flash-supported peeks · per friend: trades each way, flash help |
 | 🗂️ **Matches** | Every match with a link to its report |
 
@@ -245,7 +245,7 @@ Learn from pro matches on your maps:
 
 1. Download pro demos (HLTV match pages → *GOTV Demo*), unzip the `.dem` files into **`proDemo/`**.
 2. Run **scripts/pro_playbook.bat**. New demos are parsed once and cached.
-3. The Tactics tabs then show **What pros do here**: their plans per site, the grenades thrown in their hits (from → lands at), flashes that blinded CTs, post-plant spots, CT setups and early utility.
+3. The Tactics tabs then suggest pro flashes and smokes for the fights your squad keeps taking dry (with the demo and tick to watch them), and show **What pros do here**: their plans per site, the grenades thrown in their hits (from → lands at), flashes that blinded CTs, post-plant spots, CT setups and early utility.
 
 The readable summary is `proDemo/pro_playbook.md`: share it to refine the standard approaches in `src/tactics/playbook.py`.
 

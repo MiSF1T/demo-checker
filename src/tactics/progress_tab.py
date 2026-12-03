@@ -210,10 +210,19 @@ def tab(cur, saved: set[str]) -> str:
                 + card("Squad strategy", plan or '<p class="muted">Needs more kills per callout to suggest spots.</p>', 12)
                 + (card("Site holds, retakes and post-plants", holds_table(dict(players=players, names=names), names)
                         + '<p class="desc">Your squad over these matches.</p>', 12) if players else "")
+                + _fights(xs, keep, mp, names)
                 + pro_card(mp, card)
                 + f'<details class="deeper"><summary>Deeper breakdowns for {_e(label)}</summary><div class="grid">'
                 + deeper(rows, card, metric_bars, table) + '</div></details>')
     return '<div class="grid">' + out + "</div>"
+
+
+def _fights(xs, keep, mp, names):
+    from .report import fights_cards
+    rows = [r for x in xs for r in x["tac"]["rounds"]]
+    ds = [d for x in xs for d in x["tac"].get("duels") or [] if not keep or d["sid"] in keep]
+    members = keep or {s for x in xs for s in (x["tac"].get("names") or {})}
+    return fights_cards(rows, ds, members, mp, names, few=3, min_n=3)
 
 
 def pro_card(mp, card) -> str:
