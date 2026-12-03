@@ -131,3 +131,10 @@ def test_fights_and_learn_list():
     assert items[0]["smoke"]["frm"] == "Top Mid" and not items[0]["smoke"]["known"]
     bp = fights.buy_plays(rows, ds)
     assert bp["pistol"]["T"]["n"] == 1 and bp["full"]["T"]["k"] == 1
+
+
+def test_place_grid_skips_missing_positions():
+    ticks = pd.DataFrame([dict(tick=1, steamid="1", X=100.0, Y=100.0), dict(tick=1, steamid="2", X=np.nan, Y=np.nan)])
+    track = pd.DataFrame([dict(tick=1, steamid="1", place="LongA"), dict(tick=1, steamid="2", place="Mid")])
+    g = tactics.PlaceGrid(ticks, track)
+    assert g(100.0, 100.0) == "Long A" and len(g.cells) == 1

@@ -72,7 +72,7 @@ class PlaceGrid:
         if place_track is None or not len(place_track):
             return
         pos = ticks[["tick", "steamid", "X", "Y"]].merge(place_track, on=["tick", "steamid"])
-        pos = pos[pos["place"].astype(str) != ""]
+        pos = pos[(pos["place"].astype(str) != "") & np.isfinite(pos["X"]) & np.isfinite(pos["Y"])]   # no position: coach, disconnect
         key = list(zip((pos["X"] // self.CELL).astype(int), (pos["Y"] // self.CELL).astype(int)))
         for k, g in pd.Series(pos["place"].to_numpy(), index=pd.MultiIndex.from_tuples(key)).groupby(level=[0, 1]):
             self.cells[k] = callout(g.value_counts().index[0])
