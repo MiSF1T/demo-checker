@@ -124,8 +124,7 @@ The `.bat` files in `scripts/` are thin wrappers around these. Finding your CS2 
 | 📉 **Trends** | One bar per match from a dotted reference line (green = good side, red = bad side, brighter = further) · 3-match average · squad trading, spacing and flash support |
 | 📋 **All metrics** | Every stat: before → now · *Improved / Worse / Steady* |
 | 🗺️ **Maps** | Win % and rating per map · heatmaps of your kills, deaths and grenades |
-| 👥 **Lobby** | Leaderboard of you and the friends you queued with (randoms left out) · CS Rating · you vs your squad · win rate together |
-| 🤝 **Squad** | Squad vs a benchmark team, switchable: **FACEIT Level 10** (default) or **Premier 20k–25k** · what to work on together · problems that keep coming back · **per map**: what goes right and wrong · **where each player struggles** (callouts with untraded deaths) · win rate solo / duo / stack · spacing, trading, flash-supported peeks · per friend: trades each way, flash help |
+| 🤝 **Squad** | Leaderboard of you and the friends in your squad list (randoms never appear) · you vs your squad · Rating 3.0≈ sub-ratings · squad vs a benchmark team, switchable: **FACEIT Level 10** (default) or **Premier 20k–25k** · what to work on together · problems that keep coming back · **per map**: what goes right and wrong · **where each player struggles** (callouts with untraded deaths) · win rate solo / duo / stack · spacing, trading, flash-supported peeks · per friend: trades each way, flash help |
 | 🗂️ **Matches** | Every match with a link to its report |
 
 ---

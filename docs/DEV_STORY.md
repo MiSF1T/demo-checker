@@ -67,7 +67,7 @@ every player, so the demo became the source of truth.
 - **`progress.py`**: any period (7 days, 2 weeks, a month, custom) compared with the period before:
   what **improved**, what got **worse**, what's steady, with small-sample warnings.
 - Tabs grew over time: **Overview** (focus next, recurring problems), **Trends**, **All metrics**,
-  **Maps** (win rate and rating per map, heatmaps of kills, deaths and grenades), **Lobby**, **Squad**,
+  **Maps** (win rate and rating per map, heatmaps of kills, deaths and grenades), **Squad**,
   **Matches**.
 - **Trends** were redrawn after feedback: values on the Y axis, a dotted reference line, bars coloured
   green/red by which side of it they fall and how far, and a 3-match average.
@@ -138,8 +138,9 @@ every player, so the demo became the source of truth.
 - **Progress → Squad tab**: squad vs a benchmark team, switchable between **FACEIT Level 10** (default)
   and **Premier 20,000–24,999** (ADR and K/D from published averages; teamplay targets as rules of thumb),
   what to work on together, problems that keep coming back, a card per map (what goes right / wrong),
-  and **where each player struggles** (callouts with untraded deaths). The Lobby tab keeps the
-  leaderboard of the friends you actually queued with.
+  and **where each player struggles** (callouts with untraded deaths). The Lobby tab was later
+  folded into it: one Squad tab, leaderboard first, and only friends from the saved squad list count
+  (a random who happened to be on the team twice was topping the leaderboard).
 
 ## 11 · Premier rating
 
@@ -159,6 +160,7 @@ every player, so the demo became the source of truth.
   now only your team's score turns green or red. A **gold accent** is used sparingly for standout
   performances: an MVP, a Rating 3.0≈ of 1.30+, a 3K+ round, exceptional highlights.
 - **Parallel analysis**: several demos at once (half the CPU cores, limited by memory, lower process priority), with settings files written atomically so parallel runs can't corrupt them; squad analysis and squad-mate reports can be switched off. A GPU was considered and rejected: demo parsing is sequential decoding, and the rest is too small to gain from it.
+- CS Rating in the progress report = the rating after the latest match (next match's starting rating, or the server's prediction for the last one).
 - Repo layout: code in `src/`, shortcuts in `scripts/`, docs in `docs/`; only `Demo Checker.bat`, the config template and the calibration stay in the root.
 - First-run squad setup: with a single analysed demo, Settings lists every teammate from it so friends
   can be added straight away (later only players seen in 3+ matches are suggested).
