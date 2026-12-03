@@ -2,7 +2,7 @@
 
 Well-established pro patterns for the active duty pool (Ancient, Anubis, Cache, Dust II, Inferno,
 Mirage, Nuke). They are starting points, not exact lineups: learn the smokes for your own setups.
-`pro` notes come from the pro playbook (scripts/pro_playbook.bat, Dec 2026 sample: 28 demos).
+`pro` notes come from the pro playbook (scripts/pro_playbook.bat, Dec 2026 sample: 34 demos).
 """
 
 GENERIC = dict(
@@ -17,7 +17,7 @@ GENERIC = dict(
                "defuse. Don't peek to look for kills; let them come to you.",
     ct_stack="Stack the site that keeps falling: an extra player plus a smoke/molly on its main choke at ~0:20.",
     ct_retake="Retake together: wait for teammates, throw a smoke and two flashes, then go in at once. "
-              "One-by-one retakes lose. Down a player after the plant? Pros win that under 10% of the time: save.",
+              "One-by-one retakes lose. Down a player after the plant? Pros win that under 10% of the time (14 of 213): save.",
     ct_aggr="Take early info aggressively once or twice a half (with a teammate and a flash) to break their "
             "default and get a pick.",
     anti_rush="Against rushes: molly or HE the choke at the start of the round, hold off-angles and fall back "
@@ -32,9 +32,9 @@ MAPS = {
         ct="2 A (Stairs/Ticket + Jungle), 1 Window/Short, 2 B (Van/Bench + Market).",
         retake_A="From CT and Jungle together, smoke Palace/Ramp exits.",
         retake_B="From Market and Short at the same time, flash over Bench.",
-        pro="T: Window smoke from T Spawn in ~4 of 10 rounds. A hits flash from Palace Alley and T Ramp over Stairs; "
-            "B hits flash from Apartments onto the site (14 CTs blinded in 6 throws). CT: molly Apartments from B and "
-            "Top of Mid from Window early; smoke Palace from A site or Jungle."),
+        pro="T: Window smoke from T Spawn in about half the rounds. A hits flash from Palace Alley and T Ramp over Stairs; "
+            "B hits flash from Apartments onto the site (won 9 of 12). CT: molly Apartments from B and Top of Mid "
+            "from Window early; smoke Mid from A site (78% won) and Palace from Jungle or CT Spawn (~80%)."),
     "de_inferno": dict(
         A="Take Apartments and Mid together, smoke Library and Arch/CT side, flash over Apartments balcony.",
         B="Win Banana first, then smoke CT and Coffins, molly New Box and Dark, enter Banana with flashes.",
@@ -43,7 +43,7 @@ MAPS = {
         retake_A="From Arch and Library together.",
         retake_B="From CT and Banana if you still hold it; smoke Coffins.",
         pro="CT: smoke and HE/molly Banana in the first 20 s in about half the rounds; pop-flash from B site blinds "
-            "Banana (44 blinded in 20 throws). T: B executes won 11 of 17 (molly onto B from Banana: 10 of 11); flash "
+            "Banana (46 blinded in 22 throws). T: B executes won 14 of 23 (molly onto B from Banana: 11 of 13); flash "
             "Banana from T Ramp before taking it."),
     "de_nuke": dict(
         A="Smoke Mini/Heaven angles, flash Hut/Main, hit through Hut and Main together; Heaven is the key.",
@@ -61,9 +61,8 @@ MAPS = {
         ct="2 Long/A site, 1 Mid/Short, 2 B (Window + Site/Car).",
         retake_A="From CT and Short together.",
         retake_B="From Window and Door at the same time, flash through Door.",
-        pro="CT: smoke Upper Tunnel from B (75% won) and Long Doors from Long early; most CTs sit B/Mid at 0:15. "
-            "T: utility executes won 6 of 13, contact plays and late hits 18 of 27; B hits flash from Upper Tunnel "
-            "onto the site."),
+        pro="CT: smoke Upper Tunnel from B and Long Doors from Long early; most CTs sit B/Mid at 0:15. T: utility "
+            "executes won 11 of 20, contact plays and late hits 25 of 35; B hits flash from Upper Tunnel onto the site."),
     "de_ancient": dict(
         A="Hit A from A Main and Donut together: smoke the CT side and the Temple angle, flash Main.",
         B="Hit B from B Ramp and Cave together, smoke the CT side of B, molly the close corners.",
@@ -71,8 +70,8 @@ MAPS = {
         ct="2 A, 1 Mid (Donut/Cave info), 2 B; fight for Mid early with utility.",
         retake_A="From CT and Donut together.",
         retake_B="From CT and Cave together.",
-        pro="T: executes onto A won 7 of 7, default B hits 6 of 6; contact plays into A only 2 of 9. CT: early "
-            "flash and molly from House into Mid; smoke T Side Lower from CT Spawn (9 of 11 won)."),
+        pro="T: executes onto A won 7 of 7, default B hits 7 of 8; contact plays into A only 5 of 12. CT: early "
+            "flash and molly from House into Mid; smoke T Side Lower from CT Spawn (11 of 13 won)."),
     "de_anubis": dict(
         A="Split A from A Main and the Canals/Connector, smoke the CT side and the heaven angle.",
         B="Hit B from B Main with a smoke on the CT side and a flash; Canals/water players split.",
