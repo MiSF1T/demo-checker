@@ -142,15 +142,18 @@ def load_demo(path: str, with_events: bool = False):
         if len(gp):
             cols = {c.lower(): c for c in gp.columns}
             pick = lambda *n: next((cols[x] for x in n if x in cols), None)
-            cx, cy, ct = pick("x"), pick("y"), pick("tick")
+            cx, cy, cz, ct = pick("x"), pick("y"), pick("z"), pick("tick")
             ce, ck, cs = pick("grenade_entity_id", "entity_id", "entityid"), pick("grenade_type", "type"), \
                 pick("thrower_steamid", "steamid", "user_steamid")
             if cx and cy and ct and ce and ck:
-                df = pd.DataFrame({"tick": gp[ct].astype(int), "eid": gp[ce], "x": pd.to_numeric(gp[cx], errors="coerce"),
+                df = pd.DataFrame({"tick": pd.to_numeric(gp[ct], errors="coerce"), "eid": gp[ce], "x": pd.to_numeric(gp[cx], errors="coerce"),
                                    "y": pd.to_numeric(gp[cy], errors="coerce"),
+                                   "z": pd.to_numeric(gp[cz], errors="coerce") if cz else float("nan"),
                                    "steamid": _sid(gp[cs]) if cs else None,
                                    "kind": gp[ck].map(_projectile_kind)})
-                df = df[df["kind"].notna() & df["x"].notna() & (df["tick"] >= start)]
+                df = df[df["kind"].notna() & df["x"].notna() & df["tick"].notna()]
+                df = df.assign(tick=df["tick"].astype(int))
+                df = df[df["tick"] >= start]
                 df = df[(df["tick"] % 4 == 0) | (df.groupby("eid")["tick"].transform("max") == df["tick"])
                         | (df.groupby("eid")["tick"].transform("min") == df["tick"])]
                 events["grenade_paths"] = df.sort_values(["eid", "tick"]).reset_index(drop=True)

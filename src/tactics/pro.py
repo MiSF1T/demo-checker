@@ -23,7 +23,7 @@ PRO = Path("proDemo")
 OUT_JSON = PRO / "pro_playbook.json"
 OUT_MD = PRO / "pro_playbook.md"
 CACHE = Path("cache/pro")
-VERSION = 2              # bump to re-parse cached demos
+VERSION = 3              # bump to re-parse cached demos
 _e = lambda s: html.escape(str(s), quote=True)
 
 
@@ -195,7 +195,9 @@ def main():
         try:
             ex = extract(dem)
         except Exception as e:
-            print(f"  skipped: {e}")
+            import traceback
+            tb = traceback.extract_tb(e.__traceback__)[-1]
+            print(f"  skipped: {e} ({Path(tb.filename).name}:{tb.lineno})")
             continue
         c.write_text(json.dumps(ex, default=str), encoding="utf-8")
         extracts.append(ex)

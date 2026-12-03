@@ -211,8 +211,10 @@ def pro_nades(events, grid, team_of, rounds, tps) -> list[dict]:
     gp = events.get("grenade_paths")
     if gp is None or not len(gp):
         return []
+    from .rounds import _z, det_tick, flash_detonations
     where = place_fn(events)
     bl = events.get("player_blind")
+    dets = flash_detonations(events)
     starts = np.array([r["start"] for r in rounds])
     out = []
     for eid, g in gp.groupby("eid"):
@@ -225,10 +227,11 @@ def pro_nades(events, grid, team_of, rounds, tps) -> list[dict]:
             continue
         spots = []
         if a["kind"] == "flash" and bl is not None and len(bl):
-            bb = bl[(bl["attacker"] == a["steamid"]) & (abs(bl["tick"] - b["tick"]) <= 8) & (bl["duration"] >= BLIND_MIN)]
+            d = det_tick(dets, a["steamid"], int(a["tick"]), int(b["tick"]), tps)
+            bb = bl[(bl["attacker"] == a["steamid"]) & (abs(bl["tick"] - d) <= 2) & (bl["duration"] >= BLIND_MIN)]
             spots = [where(v, int(t)) for v, t in zip(bb["victim"], bb["tick"]) if team_of(v, int(t)) not in (tm, None)]
-        out.append(dict(round=i + 1, side="T" if tm == 2 else "CT", kind=a["kind"], frm=grid(a["x"], a["y"]),
-                        to=grid(b["x"], b["y"]), tick=int(a["tick"]), blinded=[s for s in spots if s],
+        out.append(dict(round=i + 1, side="T" if tm == 2 else "CT", kind=a["kind"], frm=grid(a["x"], a["y"], _z(a)),
+                        to=grid(b["x"], b["y"], _z(b)), tick=int(a["tick"]), blinded=[s for s in spots if s],
                         won=None if rounds[i].get("winner") is None else rounds[i]["winner"] == tm))
     return out
 

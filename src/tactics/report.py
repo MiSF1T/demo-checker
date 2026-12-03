@@ -101,7 +101,7 @@ def match_tab(m, replay):
                       else '<p class="muted">Not enough kills per callout yet.</p>') + setup_html
                       + '<p class="desc">One match is a small sample; the progress report combines this over many matches.</p>', 7)
     pb = playbook.for_map(tac.get("map", ""))
-    pb_lab = {"A": "Hit A", "B": "Hit B", "mid": "Map control", "ct": "CT setup", "retake_A": "Retake A", "retake_B": "Retake B"}
+    pb_lab = {"A": "Hit A", "B": "Hit B", "mid": "Map control", "ct": "CT setup", "retake_A": "Retake A", "retake_B": "Retake B", "pro": "Pro demos"}
     pb_html = "".join(f'<li><b>{_e(pb_lab.get(k, k))}</b>: {_e(v)}</li>' for k, v in pb.items()) or "<li class=muted>No notes for this map.</li>"
     book = card("Standard approaches on this map", f'<ul class="plain">{pb_html}</ul>'
                 '<p class="desc">Common pro-level patterns; learn the exact smokes for your setups.</p>', 5)
