@@ -259,7 +259,7 @@ Results: `proDemo/calibration_report.txt`. To compare 2.0≈ and 3.0≈ on your 
 Learn from pro matches on your maps:
 
 1. Download pro demos (HLTV match pages → *GOTV Demo*), unzip the `.dem` files into **`proDemo/`**.
-2. Run **scripts/pro_playbook.bat**. New demos are parsed once and cached.
+2. Run **scripts/pro_playbook.bat**. New demos are parsed once and cached in `cache/pro/`; the playbook is built from everything cached, so you can **delete the .dem files afterwards** and add new ones later: they add to it. Keep `cache/pro/` (delete one file there to drop that demo; `--only-present` builds from the demos in `proDemo/` only).
 3. The Tactics tabs then suggest pro flashes and smokes for the fights your squad keeps taking dry (with the demo and tick to watch them), and show **What pros do here**: their plans per site, the grenades thrown in their hits (from → lands at), flashes that blinded CTs, post-plant spots, CT setups and early utility.
 
 The readable summary is `proDemo/pro_playbook.md` (plans, grenades per site, flashes by the spot they blind, smokes by the spot they cover, CT setups): share it to refine the standard approaches in `src/tactics/playbook.py`. Same `proDemo/` folder as the Rating 3.0 calibration; adding demos later only parses the new ones.
@@ -291,7 +291,7 @@ scripts\get_latest.bat [--all] [--setup]
 scripts\rerun_all.bat [--yes]
 scripts\rating3_calibrate.bat [--dry-run] [--no-swing-tune]
 scripts\compare_ratings.bat [--limit 20] [--dir FOLDER]
-scripts\pro_playbook.bat
+scripts\pro_playbook.bat [--only-present]
 ```
 
 </details>

@@ -168,3 +168,17 @@ def test_flash_blind_window():
     gl = grenade_list(events, PlaceGrid(pd.DataFrame(columns=["tick", "steamid", "X", "Y"]), None), team,
                       [dict(start=0, end=1000)], 64)
     assert gl[1][0][6] == 1          # path ends at 180, the flash went off at 200
+
+
+def test_pro_main_keeps_deleted_demos(tmp_path, monkeypatch):
+    import json
+    from tactics import pro
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "proDemo").mkdir()
+    (tmp_path / "cache" / "pro").mkdir(parents=True)
+    ex = dict(v=pro.VERSION, map="de_mirage", demo="old.dem", sites=["A", "B"],
+              rounds=[dict(winner="T", style="rush", site="A", planted=False)], nades=[])
+    (tmp_path / "cache" / "pro" / "old.json").write_text(json.dumps(ex))
+    assert pro.main([]) == 0
+    assert json.loads((tmp_path / "proDemo" / "pro_playbook.json").read_text())["de_mirage"]["demos"] == 1
+    assert pro.main(["--only-present"]) == 1
