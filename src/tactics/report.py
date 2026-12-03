@@ -6,7 +6,7 @@ from report_html import _e, card, grade, kpi, metric_bars, table
 from . import playbook
 
 COST_LABEL = {"died first": "died first", "died untraded": "died untraded", "died blind": "died blind",
-              "died holding utility": "died holding utility", "left post-plant spot": "left the post-plant spot"}
+              "died holding utility": "killed with grenades unthrown", "left post-plant spot": "left the post-plant spot"}
 PHASE = {"hold": "lost holds", "retake": "lost retakes", "post": "lost post-plants"}
 
 

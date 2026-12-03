@@ -59,7 +59,7 @@ METRICS = [
     ("team_flash", "Teammates flashed per match", "Utility", False, "num", None, 0.5),
     ("flash_great", "Flashes that blinded 2+ enemies", "Utility", True, "pct", "flashes", 0.04),
     ("nade_fail", "Grenades that did nothing (flash/HE/fire)", "Utility", False, "pct", "nades", 0.05),
-    ("unused_pr", "Utility died holding ($ per round)", "Utility", False, "num0", "rounds", 15),
+    ("unused_pr", "Grenades unthrown at death ($ per round)", "Utility", False, "num0", "rounds", 15),
     ("sq_traded", "Squad deaths traded", "Squad", True, "pct", "sq_deaths", 0.05),
     ("sq_alone", "Squad deaths, no mate within 23 m", "Squad", False, "pct", "sq_deaths", 0.05),
     ("sq_open_traded", "Squad opening deaths traded", "Squad", True, "pct", "sq_open", 0.08),

@@ -200,7 +200,7 @@ def utility_strip(per_round):
                + (", ".join(f'{r[k]} {lab}' for k, lab in (("flash", "flash"), ("smoke", "smoke"), ("he", "HE"),
                                                           ("molotov", "molotov")) if r[k]) or "no utility"))
         if r.get("unused"):
-            tip += f' · died holding ${r["unused"]}'
+            tip += f' · killed with ${r["unused"]} of grenades unthrown'
         cells.append(f'<div class="rs us {res}{" dry" if not n else ""}" tabindex="0" data-tip="{_e(tip)}">'
                      f'<div class="rs-n">{r["round"]}</div><div class="ugs">{sq or "–"}</div>'
                      + (f'<div class="uu">${r["unused"]}</div>' if r.get("unused") else "") + '</div>')
@@ -208,7 +208,7 @@ def utility_strip(per_round):
             '<span><i class="ug flash"></i>flash</span><span><i class="ug smoke"></i>smoke</span>'
             '<span><i class="ug he"></i>HE</span><span><i class="ug molotov"></i>molotov / incendiary</span>'
             '<span><i class="lg rw"></i>round won</span><span><i class="lg rl"></i>round lost</span>'
-            '<span class="uu-l">$ = grenades you died holding</span><span>gap = side switch</span></div>')
+            '<span class="uu-l">$ = grenades unthrown when you were killed</span><span>gap = side switch</span></div>')
 
 
 def columns(items, height=170, max_v=None, fmt_fn=pct, axis_fmt=lambda g: f"{g * 100:.0f}%", note=""):
@@ -414,7 +414,7 @@ def utility_overview(m, span=5):
              + stat("Grenades / round", f'{ut["per_round_avg"]:.1f}', f'{ut["total"]} thrown')
              + stat("Utility damage", f'{ut["utility_damage"]:.0f}', f'{ut["ud_per_round"]:.1f} per round')
              + stat("Kills on flashed", f["flash_kills"], f'{f["enemies_blinded"]} enemies flashed')
-             + (stat("Unused at death", f'${ec["unused_value"]:,}', f'{ec["deaths_with_unused"]} of {ec["deaths"]} deaths')
+             + (stat("Unthrown at death", f'${ec["unused_value"]:,}', f'{ec["deaths_with_unused"]} of {ec["deaths"]} deaths')
                 if ec else stat("Team flashes", f["mates_blinded"], "teammates blinded 1 s+"))
              + '</div><p class="desc"><a href="#utility" onclick="showTab(\'utility\');return false">Full breakdown and map on the Utility tab →</a></p>')
     return card("Utility", body, span, sub="what your grenades did")
@@ -546,11 +546,11 @@ def utility_section(m, replay):
         kinds = ", ".join(f'{n} {k if n == 1 else k + "s"}' for k, n in sorted(ec["unused_kinds"].items(), key=lambda kv: -kv[1]))
         econ_body = ('<div class="kpis">'
                      + kpi(f'${ec["thrown_value"]:,}', "utility used", "neutral", "", "value of the grenades you threw")
-                     + kpi(f'${ec["unused_value"]:,}', "died holding", grade(ec["unused_per_round"], 150, 250, higher=False),
+                     + kpi(f'${ec["unused_value"]:,}', "unthrown at death", grade(ec["unused_per_round"], 150, 250, higher=False),
                            f'${ec["unused_per_round"]:.0f} per round',
-                           f'{ec["deaths_with_unused"]} of {ec["deaths"]} deaths with grenades left')
+                           f'value of grenades still in your inventory when you were killed: {ec["deaths_with_unused"]} of {ec["deaths"]} deaths')
                      + '</div>'
-                     + (stack_bar([("thrown", ec["thrown_value"], "good"), ("died with it", ec["unused_value"], "critical")],
+                     + (stack_bar([("thrown", ec["thrown_value"], "good"), ("unthrown when killed", ec["unused_value"], "critical")],
                                   f'{pct(ec["unused_share"])} of your utility money was wasted', fmt=lambda v: f"${v:,}")
                         if ec["thrown_value"] + ec["unused_value"] else "")
                      + f'<p class="desc">{("Grenades you died with: " + kinds + ". ") if kinds else ""}'
@@ -576,7 +576,7 @@ def utility_section(m, replay):
     lobby_tbl = ('<div class="tbl-wrap"><table class="sb"><thead><tr><th>Player</th><th class="n">Grenades</th>'
                  '<th class="n">Per round</th><th class="n">Flashes</th><th class="n">Enemies flashed</th>'
                  '<th class="n">Flashes that worked</th><th class="n">Kills on flashed</th><th class="n">Team flashes</th>'
-                 '<th class="n">Utility dmg</th><th class="n">Team dmg</th><th class="n">Died holding</th></tr></thead><tbody>' + "".join(lrows)
+                 '<th class="n">Utility dmg</th><th class="n">Team dmg</th><th class="n" title="Value of grenades still unthrown when killed">Unthrown at death</th></tr></thead><tbody>' + "".join(lrows)
                  + '</tbody></table></div><p class="desc">Your team first, then the opponents (dimmed). '
                    '"Flashes that worked" = blinded at least one enemy for 1 s or more.</p>') if lrows else \
         '<p class="muted">No lobby data in this report.</p>'
