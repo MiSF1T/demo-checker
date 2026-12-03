@@ -66,8 +66,20 @@ The `.bat` files in `scripts/` are thin wrappers around these. Finding your CS2 
 
 | | |
 |---|---|
-| 📊 **Match report** | Rating 3.0 estimate · time to kill · hesitation · accuracy · crosshair placement · every grenade judged · squad teamplay · 2D replay · scoreboard |
-| 📈 **Progress report** | Any period vs the one before · what improved / got worse · per-map results and hotspots · your squad |
+| 📊 **Match report** | Rating 3.0 estimate · time to kill · hesitation · accuracy · crosshair placement · every grenade judged · squad teamplay · round plans and tactics · grenades to learn next · 2D replay · scoreboard |
+| 📈 **Progress report** | Any period vs the one before · what improved / got worse · per-map results and hotspots · your squad · tactics per map |
+
+## 🖼️ Screenshots
+
+| | |
+|:-:|:-:|
+| [![Aim](docs/screenshots/match-aim.jpg)](docs/screenshots/match-aim.jpg)<br>**Aim**: hit rate per bullet, counter-strafing, bullet efficiency, crosshair placement | [![Reaction](docs/screenshots/match-reaction.jpg)](docs/screenshots/match-reaction.jpg)<br>**Reaction**: seen → on target → shot → kill, duels to rewatch |
+| [![Utility](docs/screenshots/match-utility.jpg)](docs/screenshots/match-utility.jpg)<br>**Utility**: what each grenade did, money died holding | [![Squad](docs/screenshots/match-squad.jpg)](docs/screenshots/match-squad.jpg)<br>**Squad**: trading, spacing, flash support, habits |
+| [![Tactics](docs/screenshots/match-tactics.jpg)](docs/screenshots/match-tactics.jpg)<br>**Tactics**: round plans, site holds, what worked, what to try* | [![Fights](docs/screenshots/match-fights.jpg)](docs/screenshots/match-fights.jpg)<br>**Fights**: flashed vs dry, fights that work, grenades to learn next, wins by buy* |
+| [![Progress trends](docs/screenshots/progress-trends.jpg)](docs/screenshots/progress-trends.jpg)<br>**Progress · Trends**: one bar per match vs a reference* | [![Progress squad](docs/screenshots/progress-squad.jpg)](docs/screenshots/progress-squad.jpg)<br>**Progress · Squad**: leaderboard, you vs your squad* |
+| [![Progress tactics](docs/screenshots/progress-tactics.jpg)](docs/screenshots/progress-tactics.jpg)<br>**Progress · Tactics**: plans and holds per map over time* | |
+
+<sub>Names anonymised. *Sample data: the tactics pages and pro grenades are illustrative, and the progress pages are built from one real match varied into 14.</sub>
 
 ---
 
@@ -93,7 +105,7 @@ The `.bat` files in `scripts/` are thin wrappers around these. Finding your CS2 
 | ⚔️ **Duels & rounds** | Win % (peek/hold, distance, weapon) · when you die · damage dealt vs taken · trades & clutches |
 | 💣 **Utility** | Every grenade judged on a map · flashes that worked · utility damage · money you died holding · lobby comparison |
 | 🤝 **Squad** | You + the friends you queued with: trading, spacing, flash-supported vs dry fights, good & bad habits · site holds, retakes and post-plants per player · **a full report for each friend** |
-| ♟️ **Tactics** | Every round classified: buy, T plan (rush / execute / default / late hit, which site, utility), CT setup and what the enemy did, result · what worked, what didn't, **what you could have tried** (with standard pro approaches for the map) · holds / retakes / post-plants per player and what cost the lost ones · best spots and a suggested CT setup |
+| ♟️ **Tactics** | Every round classified: buy, T plan (rush / execute / contact / default / late hit, which site, utility), CT setup and what the enemy did, result · what worked, what didn't, **what you could have tried** (with standard pro approaches for the map) · **fights**: duels flashed for vs dry, fights that work, **grenades to learn next** for spots you keep dying to dry, what wins by buy (pistol / eco / half / full) · holds / retakes / post-plants per player and what cost the lost ones · best spots and a suggested CT setup · what pros do here (with a pro playbook) |
 | 🗺️ **2D review** | Top-down replay of every round with grenade flights, smokes, fires and your hesitations |
 | 📋 **Scoreboard** | All 10 players · K/D · ADR · KAST · Swing · Rating 2.0≈ / 3.0≈ · **Premier CS Rating** and its change |
 
@@ -107,7 +119,7 @@ The `.bat` files in `scripts/` are thin wrappers around these. Finding your CS2 
 - **Reaction:** median seen → on target, → first shot, → first damage, → kill · hesitation (crosshair on him, no click yet) · hesitation rate · hit-first rate · freezes · list of worst duels with **▶ 2D** and `demo_gototick` buttons
 - **Duels & rounds:** duel win % overall, peeking vs holding, close/mid/long, per weapon type · deaths by time into the round · damage dealt/taken per round and ratio · trade kills, deaths traded, clutches · damage per round chart
 - **Utility:** grenades thrown and per round, rounds without utility · utility damage · enemies flashed (1 s+), blind time · what each flash did (blinded an enemy / only teammates / nobody) · kills on flashed enemies, flash assists · team flashes, team damage · HE vs molotov damage · per-round strip · by side · radar map: every grenade with a ✅/❌ verdict, filter by type · "worked best / didn't work" rewatch list · utility economy: money thrown vs money died holding · all 10 players compared
-- **Squad:** who's in your squad and why · good / bad as a squad · deaths traded, opening deaths traded, fights won after a mate's flash · spacing when someone died (stacked / trade range / far / alone) and how often each got traded · win rate after a mate's flash, own flash, dry · per member: traded, trade kills, died alone, distance to nearest mate, opening K/D, flash assists, team flashes · where each member died (callouts) · who trades whom, who flashes for whom, team flashes, each with **▶ R#** buttons into the 2D review · every squad death with **▶ 2D** · *Open report →* for each friend
+- **Squad:** who's in your squad and why · good / bad as a squad · deaths traded, opening deaths traded, fights won after a mate's flash · spacing when someone died (close / trade range / far / alone / last alive, in metres and run time) · caught together and how often each got traded · win rate after a mate's flash, own flash, dry · per member: traded, trade kills, died alone, distance to nearest mate, opening K/D, flash assists, team flashes · where each member died (callouts) · who trades whom, who flashes for whom, team flashes, each with **▶ R#** buttons into the 2D review · every squad death with **▶ 2D** · *Open report →* for each friend
 - **2D review:** all 10 players, your view cone, kills, your shots · grenades fly along their real path with an icon per type, smokes as grey clouds, fires burning · flagged hesitations/freezes · round picker, speed, timeline markers · Space = play/pause, ←/→ = 2 s
 - **Scoreboard:** K, D, A, +/−, K/D, ADR, KAST, Impact, Swing, Rating 2.0≈, Rating 3.0≈
 
@@ -125,7 +137,7 @@ The `.bat` files in `scripts/` are thin wrappers around these. Finding your CS2 
 | 📉 **Trends** | One bar per match from a dotted reference line (green = good side, red = bad side, brighter = further) · 3-match average · squad trading, spacing and flash support |
 | 📋 **All metrics** | Every stat: before → now · *Improved / Worse / Steady* |
 | 🗺️ **Maps** | Win % and rating per map · heatmaps of your kills, deaths and grenades |
-| ♟️ **Tactics** | Per map: T plans and CT site results over the period · what to try next · squad strategy (CT setup from your results, where each player wins on T, plans that work) · holds / retakes / post-plants per squad member · **deeper breakdowns that sharpen with more matches** (hit timing, hitting into stacks, buys, opening kills, retakes by numbers, your setups, post-plant spots, your recurring grenades) · **fights**: duels flashed for vs dry, fights that work, **grenades to learn next** for spots you keep dying to dry (a few at a time, from the pro playbook), what wins by buy (pistol / eco / half / full) · **what pros do here** (from your pro playbook) |
+| ♟️ **Tactics** | Per map over the period: T plans and CT site results · what to try next · squad strategy (CT setup from your results, where each player wins on T, plans that work) · holds / retakes / post-plants per squad member · **fights** and **grenades to learn next**, 3 at a time (one you throw regularly is marked and the next comes up) · what wins by buy · what pros do here · **deeper breakdowns that sharpen with more matches** (hit timing, hitting into stacks, buys, opening kills, retakes by numbers, your setups, post-plant spots, your recurring grenades) |
 | 🤝 **Squad** | Leaderboard of you and the friends in your squad list (randoms never appear) · you vs your squad · Rating 3.0≈ sub-ratings · squad vs a benchmark team, switchable: **FACEIT Level 10** (default) or **Premier 20k–25k** · what to work on together · problems that keep coming back · **per map**: what goes right and wrong · **where each player struggles** (callouts with untraded deaths) · win rate solo / duo / stack · spacing, trading, flash-supported peeks · per friend: trades each way, flash help |
 | 🗂️ **Matches** | Every match with a link to its report |
 
@@ -191,12 +203,15 @@ Also needs **Node.js** (LTS, nodejs.org). Valve deletes demos after a while, so 
 | **Moving** | Faster than 75 units/s when you fire |
 | **Flash worked** | Blinded an enemy for 1 s or more |
 | **HE / fire worked well** | 40+ / 30+ damage to enemies |
-| **Squad** | Teammates you queued with: the friends in *Settings › Your squad*, plus teammates who were on your team in another match you checked · randoms excluded |
+| **Squad** | The friends in *Settings › Your squad*. Only while that list is empty, a guess: teammates who were on your team in other matches you checked · randoms excluded |
 | **Traded** | A teammate killed your killer within 5 s |
 | **Spacing** | Distance to the nearest living teammate when you die, in metres and rifle run time: under 8 m (<1.5 s) close · 8–23 m (1.5–4 s) trade range · 23–38 m (4–7 s) far · more = alone. 1 game unit ≈ 1 inch; a rifle runs ~220 units/s |
 | **Round plans** | From positions and bomb events: *rush* = 2+ Ts on a site within 25 s, *execute* = 3+ grenades on the site just before, *contact* = no utility, walking in, *late hit* = after 60 s. Sites come from the map's callouts. Heuristics: check the ▶ 2D replay when a label looks off |
 | **Caught together** | Two squad members dead within 3 s, under 8 m apart, to the same enemy or a grenade. Only this is flagged; standing close in a choke or for an instant trade is not |
-| **Flash-supported fight** | A teammate's flash went off within 2.5 s and 30 m before the kill/death |
+| **Flash-supported fight** | A teammate's flash went off within 2.5 s and 30 m before the kill/death (Squad tab) |
+| **Flashed for / dry** | Tactics tab: the enemy in the duel was blinded (0.7 s+) by your team in the 2 s before, or sat in your team's smoke; otherwise dry. Spots are callouts |
+| **Learn next** | Enemy spots your squad died to dry 2+ times in a match (3+ in a progress period), matched to the pro flash that blinds that spot and the pro smoke onto it, preferring ones thrown from where your player stood |
+| **Buy** | Average gear value of your team 20 s in: eco < $1,500 · half buy < $3,800 · full buy. Pistol = first round of each half |
 | **CS Rating** | Read from the demo (the rating each player had going in + what the server predicted for a win/loss). Premier matches show the CS Rating, Competitive the skill group |
 | **Benchmarks** | FACEIT Level 10 (default) or Premier 20,000–24,999. ADR and K/D are the published averages for each (metabot.gg); teamplay targets are coaching rules of thumb (edit `BENCHMARKS` in `src/squad_progress.py`) |
 
@@ -207,7 +222,7 @@ Also needs **Node.js** (LTS, nodejs.org). Valve deletes demos after a while, so 
 - Line of sight is the game's own approximation; smokes and flashes don't block it in duel detection.
 - Eye height is fixed at standing height (crouch duels are a degree or two off).
 - **First demo ever?** With nothing to compare against, the tool can't tell friends from randoms, so the Squad tab says so. *Settings › Your squad* then lists every teammate from that match: add your friends and analyse the demo again. From 3 analysed matches on, only regular teammates are suggested.
-- CS2 doesn't record who queued together: not in the `.dem`, and not in Valve's match file (`.dem.info`: its player list has no party IDs for CS2 matches). So the squad is your list in *Settings › Your squad* plus a guess from your match history; use *never in my squad* for a random who keeps showing up. If Valve ever adds party IDs back, `src/parties.py` picks them up automatically.
+- CS2 doesn't record who queued together: not in the `.dem`, and not in Valve's match file (`.dem.info`: its player list has no party IDs for CS2 matches). So the squad is your list in *Settings › Your squad*; with an empty list it is guessed from your match history (use *never in my squad* for a random who keeps showing up). If Valve ever adds party IDs back, `src/parties.py` picks them up automatically.
 - Timing resolution is one server tick (15.6 ms).
 - Radar images are downloaded once per map into `maps/`. Offline, the 2D view uses a traced outline.
 - Match dates come from the `.dem.info` file CS2 saves next to each demo. Without it the download date is used (marked ≈).
@@ -247,7 +262,9 @@ Learn from pro matches on your maps:
 2. Run **scripts/pro_playbook.bat**. New demos are parsed once and cached.
 3. The Tactics tabs then suggest pro flashes and smokes for the fights your squad keeps taking dry (with the demo and tick to watch them), and show **What pros do here**: their plans per site, the grenades thrown in their hits (from → lands at), flashes that blinded CTs, post-plant spots, CT setups and early utility.
 
-The readable summary is `proDemo/pro_playbook.md`: share it to refine the standard approaches in `src/tactics/playbook.py`.
+The readable summary is `proDemo/pro_playbook.md` (plans, grenades per site, flashes by the spot they blind, smokes by the spot they cover, CT setups): share it to refine the standard approaches in `src/tactics/playbook.py`. Same `proDemo/` folder as the Rating 3.0 calibration; adding demos later only parses the new ones.
+
+---
 
 ## 📁 Files
 
@@ -257,7 +274,7 @@ The readable summary is `proDemo/pro_playbook.md`: share it to refine the standa
 | `config.example.json` · `rating3_params.json` | Steam details template · Rating 3.0 calibration |
 | `scripts/` | Command-line shortcuts (`check.bat`, `progress.bat`, `get_latest.bat`, …) |
 | `src/` | The tool's code · `src/tactics/` = the optional Tactics add-on (the tool works without it) |
-| `docs/` · `tests/` | Dev story, screenshots · automated tests |
+| `docs/` · `tests/` | Dev story, screenshots (`docs/screenshots/`) · automated tests |
 | `results/<date>_<map>/` | One folder per match: `report.html`, `stats.json`, `duels.csv`, `shots.csv` · `players/<friend>/report.html` for each squad mate |
 | `results/_progress/` | Progress reports |
 | `demos/` · `maps/` | Downloaded/unpacked demos · radar images |
@@ -274,6 +291,7 @@ scripts\get_latest.bat [--all] [--setup]
 scripts\rerun_all.bat [--yes]
 scripts\rating3_calibrate.bat [--dry-run] [--no-swing-tune]
 scripts\compare_ratings.bat [--limit 20] [--dir FOLDER]
+scripts\pro_playbook.bat
 ```
 
 </details>
