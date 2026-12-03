@@ -164,6 +164,7 @@ every player, so the demo became the source of truth.
 - **Tactics** tab (match and progress): each round classified from positions, grenades and bomb events (rush / execute / default / late hit, CT setup, held / retaken / lost), what worked and what could have been tried, with standard pro approaches per map; per-player site holds, retakes and post-plants with the habits that cost the lost ones; best spots and a suggested CT setup.
 - Tactics moved into an optional add-on package (`src/tactics/`) the base tool only calls into; *contact* plays (no utility, walking in) recognised; the progress Tactics tab gained breakdowns that sharpen with more matches; `pro_playbook.bat` turns pro demos into a per-map pro playbook (plans, grenades, flashes, post-plant spots, CT setups).
 - Fights: every squad duel tagged with both callouts and whether the enemy was flashed or smoked first; spots lost dry repeatedly are matched to pro flashes/smokes for that spot and served a few at a time, alongside fights that work and what wins per buy.
+- README screenshots (`docs/screenshots/`): rendered by the tool itself from an anonymised real match; tactics and progress pages from sample data.
 - Repo layout: code in `src/`, shortcuts in `scripts/`, docs in `docs/`; only `Demo Checker.bat`, the config template and the calibration stay in the root.
 - First-run squad setup: with a single analysed demo, Settings lists every teammate from it so friends
   can be added straight away (later only players seen in 3+ matches are suggested).

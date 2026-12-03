@@ -642,9 +642,9 @@ def squad_section(m, replay):
     head = card("Your squad this match", f'<div class="sq-list">{chips}</div>{back}'
                 + ('<p class="desc">Squad = the teammates you queued with, not the randoms: taken from Valve\'s match data '
                    '(party list), plus your squad list in Settings.</p>' if q.get("source") == "valve" else
-                   '<p class="desc">Squad = teammates you queued with, not the randoms. CS2 doesn\'t record who queued '
-                   'together, so it is '
-                   'guessed from teammates who were with you in other checked matches, plus your squad list in Settings.</p>'), 12)
+                   '<p class="desc">Squad = the friends in your squad list (Settings), not the randoms. CS2 doesn\'t record '
+                   'who queued together, so with an empty list it is guessed from teammates who were with you in other '
+                   'checked matches.</p>'), 12)
 
     tend = "".join(f'<li class="st {STATUS[s][1]}"><span class="ic" aria-hidden="true">{STATUS[s][2]}</span>'
                    f'<span class="tl">{STATUS[s][0]}</span><span class="tx">{_e(x)}</span></li>'

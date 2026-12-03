@@ -123,7 +123,7 @@ def squad_card(m, names, links=None):
 # ----------------------------------------------------------------------------- fights & utility
 
 def _watch(o):
-    return (f' <span class="muted small">watch: {_e(o["demo"])}, <code>demo_gototick {max(0, int(o["tick"]) - 320)}</code></span>'
+    return (f' <span class="muted small">· watch: {_e(o["demo"])}, <code>demo_gototick {max(0, int(o["tick"]) - 320)}</code></span>'
             if o.get("demo") and o.get("tick") is not None else "")
 
 
