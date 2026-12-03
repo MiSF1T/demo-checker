@@ -262,6 +262,16 @@ def main():
             except Exception as e:                       # never let the squad analysis break a report
                 print(f"  (squad analysis skipped: {e})")
                 m["squad"] = None
+        try:                                             # optional add-on (src/tactics)
+            import tactics
+            sq_members = (m.get("squad") or {}).get("members") or [str(player)]
+            m["tactics"] = tactics.analyse_match(ticks, deaths, events, m["rounds_list"], player, view.team_of,
+                                                 sq_members, names, s.tickrate, mapname)
+        except ImportError:
+            m["tactics"] = None
+        except Exception as e:                           # never fatal
+            print(f"  (tactics skipped: {e})")
+            m["tactics"] = None
         (folder / "source.txt").write_text(str(dem.resolve()), encoding="utf-8")
         pd.DataFrame([d.row() for d in duels]).to_csv(folder / "duels.csv", index=False)
         shots.to_csv(folder / "shots.csv", index=False)
@@ -310,6 +320,7 @@ def member_report(sid, folder, meta, m, ticks, fires, hurts, deaths, events, s, 
     r3 = m.get("rating3")
     mm["rating3"] = dict(r3, me=(r3.get("players") or {}).get(str(sid))) if r3 else None
     mm["match"] = m.get("match")
+    mm["tactics"] = m.get("tactics")
     owner = next((x["name"] for x in m.get("scoreboard") or [] if x.get("me")), "you")
     if m.get("squad"):
         links = {k: f"../{Path(v).parent.name}/report.html" for k, v in m["squad"]["reports"].items() if k != str(sid)}

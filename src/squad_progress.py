@@ -23,7 +23,7 @@ _e = lambda s: html.escape(str(s), quote=True)
 MEASURES = [
     ("traded", "Squad deaths traded (5 s)", True, "pct"),
     ("open_traded", "Opening deaths traded", True, "pct"),
-    ("spread", "Deaths with no mate within 900 u", False, "pct"),
+    ("spread", "Deaths with no mate within 23 m (~4 s run)", False, "pct"),
     ("supported", "Fights after a mate's flash", True, "pct"),
     ("sup_wr", "Fights won after a mate's flash", True, "pct"),
     ("tf_pm", "Team flashes per player per match", False, "num"),
@@ -50,11 +50,11 @@ def target(bench: str, key: str):
 
 
 ADVICE = {
-    "traded": "Play in pairs: the second player stays 300–900 u behind the first contact and swings on the first shot "
+    "traded": "Play in pairs: the second player stays 8–23 m (1.5–4 s) behind the first contact and swings on the first shot "
               "they hear, instead of waiting for info.",
     "open_traded": "Give every entry a trader. On T, decide the entry + trade pair before the execute; on CT, "
                    "don't take solo duels at the start of the round without someone ready to swing.",
-    "spread": "Fewer solo lurks and far rotations. If you are more than ~900 u from everyone, make the play "
+    "spread": "Fewer solo lurks and far rotations. If nobody can reach you within ~4 s, make the play "
               "information-only (peek, call, fall back) rather than taking the duel.",
     "supported": "Buy and plan one flash per execute or retake. Pop-flash for the entry player instead of "
                  "peeking dry: entries after a team flash win more often.",
@@ -73,7 +73,7 @@ PROBLEMS = [
     ("Spread too thin", r"^Spread too thin"),
     ("Opening deaths left untraded", r"^Opening deaths left"),
     ("Mostly dry fights (no flash)", r"^Mostly dry"),
-    ("Stacked too close", r"^Stacked"),
+    ("Caught together (two deaths at once)", r"^Caught together"),
     ("Flashing each other", r"Call your flashes"),
     ("A player keeps dying alone", r"often dies alone"),
     ("Deaths rarely traded", r"^Deaths rarely traded"),

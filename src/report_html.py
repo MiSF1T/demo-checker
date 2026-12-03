@@ -7,6 +7,7 @@ import math
 
 from analysis import weapon_name
 from report_replay import REPLAY_CSS, replay_section
+from units import far, metres
 
 OUTCOME = {"kill": "you killed him", "died": "you died", "traded_damage": "both took damage", "none": "no damage"}
 WCLASS = {"rifle": "Rifles", "smg": "SMGs", "pistol": "Pistols", "sniper": "Snipers", "shotgun": "Shotguns",
@@ -593,8 +594,9 @@ def utility_section(m, replay):
             + '</div>')
 
 
-SPACE_LABELS = [("stacked", "Stacked", "under 300 u", "warning"), ("trade range", "Trade range", "300–900 u", "good"),
-                ("far", "Far", "900–1500 u", "series"), ("alone", "Alone", "over 1500 u", "critical"),
+SPACE_LABELS = [("stacked", "Close", "under 8 m · <1.5 s run", "series"),
+                ("trade range", "Trade range", "8–23 m · 1.5–4 s run", "good"),
+                ("far", "Far", "23–38 m · 4–7 s run", "warning"), ("alone", "Alone", "over 38 m · >7 s run", "critical"),
                 ("last alive", "Last alive", "no teammate left", "neutral")]
 
 
@@ -661,17 +663,18 @@ def squad_section(m, replay):
     good_bad = card("At a glance", f'<div class="kpis">{kp}</div>', 12) + card("Good and bad as a squad", f'<ul class="tend">{tend}</ul>', 12)
 
     sp = q.get("spacing") or {}
-    parts = [(f'{lab} ({rng})', (sp.get(k) or {}).get("n", 0), c) for k, lab, rng, c in SPACE_LABELS]
+    parts = [(lab, (sp.get(k) or {}).get("n", 0), c) for k, lab, rng, c in SPACE_LABELS]
     rows = [[lab, rng, str((sp.get(k) or {}).get("n", 0)),
              pct((sp[k]["traded"] / sp[k]["n"]) if (sp.get(k) or {}).get("n") else None)] for k, lab, rng, _ in SPACE_LABELS]
     spacing = card("Spacing when a squad member died",
-                   stack_bar(parts, "", str) + table(["Nearest teammate", "Distance", "Deaths", "Traded"], rows, "sb", (2, 3))
-                   + '<p class="desc">Distance from the player who died to the nearest living teammate. 300–900 units is '
-                     'usually close enough to trade without both being caught by one spray or molotov. "Last alive" = '
+                   stack_bar(parts, "", str) + table(["Nearest teammate", "Distance · rifle run", "Deaths", "Traded"], rows, "sb", (2, 3))
+                   + '<p class="desc">Distance from the player who died to the nearest living teammate, and how long a rifle takes to run it. '
+                     '8–23 m (about half a site, 1.5–4 s) is close enough to trade without both being caught by one spray '
+                     'or molotov. "Last alive" = '
                      'the rest of the team was already dead, so spacing doesn\'t apply.</p>', 6)
     fights = card("Fights with and without flash support", metric_bars([
         ("After a teammate\'s flash", sup.get("rate"), f'{pct(sup.get("rate"))} · {sup.get("w", 0)}–{sup.get("l", 0)}',
-         grade(sup.get("rate"), .55, .45), None, "A team flash went off within 2.5 s and 1200 units before the kill/death"),
+         grade(sup.get("rate"), .55, .45), None, "A team flash went off within 2.5 s and 30 m before the kill/death"),
         ("After own flash", own.get("rate"), f'{pct(own.get("rate"))} · {own.get("w", 0)}–{own.get("l", 0)}',
          grade(own.get("rate"), .55, .45), None, "Only the player's own flash went off nearby just before"),
         ("Dry (no flash)", dry.get("rate"), f'{pct(dry.get("rate"))} · {dry.get("w", 0)}–{dry.get("l", 0)}',
@@ -684,7 +687,7 @@ def squad_section(m, replay):
         mrows.append([f'<b>{nm(x["sid"])}</b>' + (f' <a href="{_e(links[x["sid"]])}" class="small">report</a>' if links.get(x["sid"]) else ""),
                       f'{x["kills"]}/{x["deaths"]}', f'{x["traded"]} <span class="muted">({pct(x["traded_rate"])})</span>',
                       str(x["trade_kills"]), f'<span class="{"neg" if x["deaths"] and x["alone"] / x["deaths"] > .5 else ""}">{x["alone"]}</span>',
-                      "—" if x["median_dist"] is None else f'{x["median_dist"]:.0f} u', f'{x["open_k"]}/{x["open_d"]}',
+                      "—" if x["median_dist"] is None else far(x["median_dist"]), f'{x["open_k"]}/{x["open_d"]}',
                       str(x["flash_help"]), f'<span class="{"neg" if x["team_flashes"] >= 2 else ""}">{x["team_flashes"]}</span>',
                       f'{x["sup_w"]}–{x["sup_l"]}' if n_sup else "—"])
     members = card("Squad members", table(["Player", "K/D", "Deaths traded", "Trade kills", "Died alone", "Mate distance",
@@ -711,8 +714,10 @@ def squad_section(m, replay):
     ev = q.get("events") or []
     sup_lab = {"mate": "mate\'s flash", "self": "own flash", "dry": "dry"}
     erows = [[(f'<button type="button" class="rw" onclick="rpJump({x["tick"]})">▶ 2D</button>' if replay else ""),
-              str(x.get("round") or "—"), nm(x["who"]) + (' <span class="pill neutral">opening</span>' if x.get("opening") else ""),
-              _e(x["spacing"]) + ("" if x.get("dist") is None else f' <span class="muted">({x["dist"]} u)</span>'),
+              str(x.get("round") or "—"), nm(x["who"]) + (' <span class="pill neutral">opening</span>' if x.get("opening") else "")
+              + (f' <span class="pill warning" title="Died within 3 s of {nm(x["caught_with"])}, same enemy or grenade">'
+                 f'caught with {nm(x["caught_with"])}</span>' if x.get("caught_with") else ""),
+              _e(x["spacing"]) + ("" if x.get("dist") is None else f' <span class="muted">({far(x["dist"])})</span>'),
               (f'<span class="pos">by {nm(x["trader"]) if x["trader"] in names else "random"}</span>' if x["traded"]
                else '<span class="neg">no</span>'), _e(sup_lab.get(x.get("support"), "dry")), _e(x.get("place") or "—")]
              for x in ev]
@@ -738,7 +743,13 @@ def squad_section(m, replay):
         where = card("Where each squad member died", table(["Player", "Most deaths at (callout)"], rows, "sb")
                      + '<p class="desc">Callouts come from the map\'s own place names. Repeated untraded deaths at one '
                        'spot are the first thing to fix together.</p>', 12)
-    return '<div class="grid">' + head + good_bad + spacing + fights + members + where + pairs + log + '</div>'
+    try:
+        import tactics as _tac
+        holds = _tac.squad_card(m, names, links)
+    except ImportError:
+        holds = ""
+    return '<div class="grid">' + head + good_bad + spacing + fights + members + holds + where + pairs + log + '</div>'
+
 
 
 def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict | None = None) -> str:
@@ -918,7 +929,7 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
     worst = sorted([d for d in duels if "FREEZE" in d.flags or "hesitation" in d.flags],
                    key=lambda d: ("FREEZE" not in d.flags, -(d.on_to_shot_ms or 0)))[:14]
     worst_rows = [[(f'<button type="button" class="rw" onclick="rpJump({d.seen_tick})">▶ 2D</button>' if replay else ""),
-                   f'<code>demo_gototick {d.seen_tick}</code>', _e(d.enemy_name), _e(d.weapon), f"{d.distance:.0f}u",
+                   f'<code>demo_gototick {d.seen_tick}</code>', _e(d.enemy_name), _e(d.weapon), metres(d.distance),
                    '<span class="pill critical">never fired</span>' if d.on_to_shot_ms is None else
                    f'<span class="pill {"critical" if d.on_to_shot_ms > 250 else "warning"}">{d.on_to_shot_ms:.0f} ms</span>',
                    OUTCOME.get(d.outcome, _e(d.outcome))] for d in worst]
@@ -944,8 +955,8 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
         rate = w["rate"] if w and w["n"] else None
         return (lab, rate, f'{pct(rate)} ({w["wins"]}/{w["n"]})' if rate is not None else "no duels",
                 cls or grade(rate, .55, .45))
-    dist_rows = [wr_row(k.split(" (")[0].capitalize() + f' ({k.split(" (")[1]}' if " (" in k else k, v)
-                 for k, v in du["by_distance"].items()]
+    dist_lab = {"close (<500u)": "Close (under 13 m)", "mid (500-1500u)": "Mid (13–38 m)", "long (1500u+)": "Long (over 38 m)"}
+    dist_rows = [wr_row(dist_lab.get(k, k), v) for k, v in du["by_distance"].items()]
     dtb = rs.get("death_time_buckets", {})
     cl = rs.get("clutches", [])
     dw = du["overall"]
@@ -981,6 +992,11 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
     utility_tab = utility_section(m, replay)
 
     squad_tab = squad_section(m, replay)
+    try:                                             # optional add-on (src/tactics)
+        import tactics as _tac
+        tactics_tab = _tac.match_tab(m, replay)
+    except ImportError:
+        tactics_tab = None
 
     # ---------- scoreboard & 2D
     score_tab = '<div class="grid">' + card("Scoreboard", scoreboard_html(m), 12) + '</div>'
@@ -990,7 +1006,8 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
 
     tabs = [("overview", "Overview", overview), ("aim", "Aim", aim), ("reaction", "Reaction", reaction),
             ("duels", "Duels & rounds", duels_tab), ("utility", "Utility", utility_tab),
-            ("squad", "Squad", squad_tab), ("review", "2D review", review_tab),
+            ("squad", "Squad", squad_tab)] + ([("tactics", "Tactics", tactics_tab)] if tactics_tab else []) + [
+            ("review", "2D review", review_tab),
             ("scoreboard", "Scoreboard", score_tab)]
     nav = "".join(f'<button role="tab" type="button" data-tab="{k}" aria-selected="{"true" if i == 0 else "false"}">{lab}</button>'
                   for i, (k, lab, _) in enumerate(tabs))
@@ -1192,6 +1209,10 @@ details{margin-top:10px} summary{cursor:pointer;color:var(--accent);font-size:13
 """
 
 CSS_OVERRIDES = r"""
+.pro-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px 24px} .pro-cols h4{margin:0 0 6px;font-size:13px;color:var(--text-secondary);font-weight:500}
+details.deeper{grid-column:1/-1;margin-top:4px} details.deeper>summary{cursor:pointer;color:var(--text-secondary);font-size:14px;padding:8px 0}
+details.deeper>.grid{margin-top:8px}
+
 :root{--gold:#f2c14e}
 .gold{color:var(--gold);font-weight:600} .kpi-v.gold{color:var(--gold);text-shadow:0 0 18px rgba(242,193,78,.35)}
 .kpi-v.gold::after{content:" ★";font-size:.5em;vertical-align:super}
@@ -1210,6 +1231,7 @@ CSS_OVERRIDES = r"""
 .sq-m.me{border-color:var(--series-1)} .sq-m small{color:var(--muted);font-size:12px}
 .sq-m .btn.sm{align-self:flex-start;text-decoration:none;font-size:12px;padding:4px 10px;border-radius:6px;background:var(--series-1);color:#fff}
 .kpis.col{display:flex;flex-direction:column;gap:14px}
+ul.tend.one{grid-template-columns:1fr}
 ul.plain{list-style:none;margin:0;padding:0;display:grid;gap:8px} ul.plain li{font-size:14px}
 .jumps{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px} .jumps .rw{font-size:11px;padding:2px 6px}
 
@@ -1275,4 +1297,4 @@ document.querySelectorAll('[data-tip]').forEach(el=>{
 # pieces of the report styling the progress page reuses (stacked bars, legends, status-coloured bars)
 SHARED_CSS = "\n".join(l for l in CSS_OVERRIDES.splitlines()
                         if l.startswith((".legend", ".lg", ".sbar", ".hb.mb", ".mb-ref", ".hb-f.", "td.pos", ".pill", ".tend", ".st",
-                                          ".cs-r", ".hero-k .cs-r", ".sq-", ".rw", "ul.plain", ".kpi", ".jumps")))
+                                          ".cs-r", ".hero-k .cs-r", ".sq-", ".rw", "ul.plain", ".kpi", ".jumps", ".pro-cols", "details.deeper")))

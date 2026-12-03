@@ -15,12 +15,15 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+CAUGHT_S = 3.0          # two stacked deaths this close, same enemy or a grenade = caught together
+NADE_WEAPONS = {"hegrenade", "inferno", "molotov", "incgrenade"}
 TRADE_S = 5.0           # a death is traded if a teammate kills the killer within this many seconds
 SUPPORT_S = 2.5         # a fight is flash-supported if a team flash went off this long before it ...
 SUPPORT_RANGE = 1200    # ... within this distance (units) of the player
 BLIND_MIN = 1.0
-SPACING = [(0, 300, "stacked", "under 300 u"), (300, 900, "trade range", "300–900 u"),
-           (900, 1500, "far", "900–1500 u"), (1500, 10 ** 9, "alone", "over 1500 u")]
+# nearest living teammate at death; labels: metres + rifle run time (see units.py)
+SPACING = [(0, 300, "stacked", "under 8 m, <1.5 s run"), (300, 900, "trade range", "8–23 m, 1.5–4 s run"),
+           (900, 1500, "far", "23–38 m, 4–7 s run"), (1500, 10 ** 9, "alone", "over 38 m, >7 s run")]
 # deaths with no teammate left alive say nothing about spacing: they get their own bucket
 LAST = "last alive"
 
@@ -191,7 +194,8 @@ def squad_stats(view, ticks, deaths, events, rounds, squad: list[str], names: di
             xy = where(v, t)
             events_out.append(dict(tick=t, round=_round_no(rounds, t), who=v, kind="death", traded=bool(trader),
                                    trader=trader, dist=None if dist is None else round(dist), spacing=b,
-                                   support=sp or "dry", opening=opening, place=place_of(v, t),
+                                   support=sp or "dry", opening=opening, place=place_of(v, t), by=a, near=near,
+                                   weapon=str(getattr(row, "weapon", "") or ""),
                                    x=None if xy is None else round(xy[0]), y=None if xy is None else round(xy[1])))
         if a in mem:                                     # a squad member got a kill
             m = mem[a]
@@ -241,8 +245,28 @@ def squad_stats(view, ticks, deaths, events, rounds, squad: list[str], names: di
                pairs_flash=_pairs(pairs_flash, "by", "to", rounds),
                pairs_team_flash=_pairs(pairs_tf, "by", "on", rounds), kill_spots=kill_spots,
                events=events_out)
+    mark_caught(events_out, tps)
     out["tendencies"] = squad_tendencies(out, names)
     return out
+
+
+def mark_caught(events: list[dict], tps: float):
+    """Flag stacked deaths where the nearest teammate also died within CAUGHT_S to the same enemy
+    or to a grenade: evidence that standing together cost both, not just that they were close."""
+    for e in events:
+        if e.get("spacing") != "stacked" or not e.get("near"):
+            continue
+        for o in events:
+            if o["who"] == e["near"] and o is not e and abs(o["tick"] - e["tick"]) <= CAUGHT_S * tps \
+                    and (o.get("by") == e.get("by") or {o.get("weapon"), e.get("weapon")} & NADE_WEAPONS):
+                e["caught_with"] = o["who"]
+                o["caught_with"] = e["who"]
+
+
+def caught_pairs(events: list[dict]) -> int:
+    present = {(e["who"], e["round"]) for e in events}
+    return len({(frozenset((e["who"], e["caught_with"])), e["round"]) for e in events
+                if e.get("caught_with") and (e["caught_with"], e["round"]) in present})
 
 
 def _pairs(acc: dict, a: str, b: str, rounds) -> list[dict]:
@@ -273,18 +297,24 @@ def squad_tendencies(q: dict, names: dict) -> list[tuple[str, str]]:
     alone = sp["alone"]["n"] + sp["far"]["n"]
     with_mates = q["deaths"] - sp.get(LAST, {}).get("n", 0)    # a teammate was still alive somewhere
     if with_mates >= 6 and alone / with_mates >= 0.5:
-        out.append(("bad", f"Spread too thin: {alone} of {with_mates} deaths with teammates still alive had none within 900 units "
+        out.append(("bad", f"Spread too thin: {alone} of {with_mates} deaths with teammates still alive had none within 23 m (~4 s run) "
                            f"(only {sp['alone']['traded'] + sp['far']['traded']} traded)."))
     tr_range = sp["trade range"]
     if tr_range["n"] >= 4:
         r = tr_range["traded"] / tr_range["n"]
         if r >= 0.45:
-            out.append(("good", f"In trade range (300–900 u) the squad trades well: {tr_range['traded']} of {tr_range['n']} deaths traded."))
+            out.append(("good", f"In trade range (8–23 m, 1.5–4 s run) the squad trades well: {tr_range['traded']} of {tr_range['n']} deaths traded."))
         elif r < 0.25:
             out.append(("warn", f"Teammate close enough but no trade: {tr_range['n'] - tr_range['traded']} of {tr_range['n']} deaths "
-                                "at 300–900 u weren't traded. Be ready to swing right after a teammate's contact."))
-    if sp["stacked"]["n"] >= 3 and sp["stacked"]["n"] >= 0.12 * q["deaths"]:
-        out.append(("warn", f"Stacked: {sp['stacked']['n']} deaths with a teammate under 300 u away: one spray or molotov can catch both."))
+                                "8–23 m away (1.5–4 s run) weren't traded. Be ready to swing right after a teammate's contact."))
+    st = sp.get("stacked", {})
+    if st.get("n", 0) >= 4 and st["traded"] / st["n"] >= 0.4:
+        out.append(("good", f"Tight pairs trade: {st['traded']} of {st['n']} deaths with a teammate under 8 m away "
+                            "were traded straight away."))
+    caught = caught_pairs(q.get("events") or [])          # stacking only flagged when it actually cost two lives
+    if caught >= 2 and caught * 2 >= 0.08 * q["deaths"]:
+        out.append(("warn", f"Caught together {caught} times: two of you died within {CAUGHT_S:.0f} s, under 8 m apart, "
+                            "to the same enemy or grenade. Leave a gap through chokes, or clear them with utility first."))
     sup, dry = f["supported"], f["dry"]
     if sup["n"] >= 4 and dry["n"] >= 4 and sup["rate"] is not None and dry["rate"] is not None:
         if sup["rate"] - dry["rate"] >= 0.12:

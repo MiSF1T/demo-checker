@@ -49,7 +49,7 @@ METRICS = [
     ("freezes", "Freezes per match", "Reaction", False, "num", None, 0.25),
     ("dmg_first", "Duels where you hit first", "Reaction", True, "pct", "duels", 0.04),
     ("duel_wr", "Duels won", "Duels", True, "pct", "decided", 0.04),
-    ("close_wr", "Close duels won (<500u)", "Duels", True, "pct", "close_n", 0.08),
+    ("close_wr", "Close duels won (under 13 m)", "Duels", True, "pct", "close_n", 0.08),
     ("dmg_ratio", "Damage ratio (dealt ÷ taken)", "Duels", True, "num", "rounds", 0.08),
     ("bullet_eff", "Bullets that did damage", "Aim", True, "pct", "shots", 0.02),
     ("dmg_bullet", "Damage per bullet", "Aim", True, "num", "shots", 0.4),
@@ -61,12 +61,12 @@ METRICS = [
     ("nade_fail", "Grenades that did nothing (flash/HE/fire)", "Utility", False, "pct", "nades", 0.05),
     ("unused_pr", "Utility died holding ($ per round)", "Utility", False, "num0", "rounds", 15),
     ("sq_traded", "Squad deaths traded", "Squad", True, "pct", "sq_deaths", 0.05),
-    ("sq_alone", "Squad deaths with no mate within 900u", "Squad", False, "pct", "sq_deaths", 0.05),
+    ("sq_alone", "Squad deaths, no mate within 23 m", "Squad", False, "pct", "sq_deaths", 0.05),
     ("sq_open_traded", "Squad opening deaths traded", "Squad", True, "pct", "sq_open", 0.08),
     ("sq_supported", "Squad fights with a mate's flash", "Squad", True, "pct", "sq_fights", 0.04),
     ("sq_sup_wr", "Fights won after a mate's flash", "Squad", True, "pct", "sq_sup", 0.08),
     ("sq_dry_wr", "Dry fights won (no flash)", "Squad", True, "pct", "sq_dry", 0.05),
-    ("me_alone", "Your deaths with no mate within 900u", "Squad", False, "pct", "deaths", 0.05),
+    ("me_alone", "Your deaths, no mate within 23 m", "Squad", False, "pct", "deaths", 0.05),
 ]
 TRENDS = ["cs_rating", "rating3", "rating2", "flash_eff", "ud_pr", "unused_pr", "kd", "adr", "spotted_acc", "first_acc", "moving", "cp_deg",
           "on_shot", "ttd", "duel_wr", "opening", "sq_traded", "sq_alone", "sq_supported"]
@@ -215,10 +215,16 @@ def load_matches(player: str | None):
         m.update(_squad_flat(q or {}, s.get("player")))
         out.append(dict(time=when, map=_map(s, f), path=f, player=str(s.get("player")),
                         name=s.get("player_name", ""), m=m, lobby=lobby_rows(s, saved),
-                        pos=s.get("positions") or {}, util=_util_summary(s.get("utility") or {}), squad=q))
+                        pos=s.get("positions") or {}, util=_util_summary(s.get("utility") or {}), squad=q,
+                        tac=s.get("tactics")))
     out.sort(key=lambda x: x["time"])
     _chain_cs_rating(out)
     return out
+
+
+def _far(u):
+    from units import far
+    return far(u)
 
 
 def _squad_for(s: dict, saved: set[str]):
@@ -582,16 +588,16 @@ def squad_together(cur, player, bench: str | None = None) -> str:
 
     sp = q["spacing"]
     from report_html import SPACE_LABELS
-    parts = [(f"{lab} ({rng})", sp[k]["n"], c) for k, lab, rng, c in SPACE_LABELS]
+    parts = [(lab, sp[k]["n"], c) for k, lab, rng, c in SPACE_LABELS]
     rows = [[lab, rng, str(sp[k]["n"]), pc(sp[k]["traded"] / sp[k]["n"] if sp[k]["n"] else None)] for k, lab, rng, _ in SPACE_LABELS]
     spacing = card("Spacing and trading", stack_bar(parts, "", str)
-                   + table(["Nearest teammate", "Distance", "Squad deaths", "Traded"], rows, "sb", (2, 3))
+                   + table(["Nearest teammate", "Distance · rifle run", "Squad deaths", "Traded"], rows, "sb", (2, 3))
                    + f'<p class="desc">{q["traded"]} of {q["deaths"]} squad deaths traded ({pc(q["traded_rate"])}); opening deaths '
                      f'traded {q["open_d_traded"]} of {q["open_d"]}.</p>', 6)
     f = q["fights"]
     sup = card("Utility-supported peeks", metric_bars([
         ("After a teammate's flash", f["supported"]["rate"], f'{pc(f["supported"]["rate"])} · {f["supported"]["w"]}–{f["supported"]["l"]}',
-         grade(f["supported"]["rate"], .55, .45), .5, "A team flash went off within 2.5 s and 1200 u before the fight"),
+         grade(f["supported"]["rate"], .55, .45), .5, "A team flash went off within 2.5 s and 30 m before the fight"),
         ("After own flash", f["self"]["rate"], f'{pc(f["self"]["rate"])} · {f["self"]["w"]}–{f["self"]["l"]}',
          grade(f["self"]["rate"], .55, .45), .5, None),
         ("Dry (no flash)", f["dry"]["rate"], f'{pc(f["dry"]["rate"])} · {f["dry"]["w"]}–{f["dry"]["l"]}',
@@ -607,7 +613,7 @@ def squad_together(cur, player, bench: str | None = None) -> str:
         mrows.append([("<b>you</b>" if sid == me else nm(sid)), str(x["matches"]),
                       f'{pc(x["traded_rate"])} <span class="muted">({x["traded"]}/{x["deaths"]})</span>',
                       f'<span class="{"neg" if al is not None and al > .5 else ""}">{pc(al)}</span>',
-                      "—" if x["median_dist"] is None else f'{x["median_dist"]:.0f} u',
+                      "—" if x["median_dist"] is None else _far(x["median_dist"]),
                       str(x.get("trade_kills", 0)),
                       "—" if sid == me else str(trade_by.get((sid, me), 0)),
                       "—" if sid == me else str(trade_by.get((me, sid), 0)),
@@ -617,12 +623,12 @@ def squad_together(cur, player, bench: str | None = None) -> str:
     members = card("Each squad member, playing with you", table(
         ["Player", "Matches", "Deaths traded", "Died alone", "Mate distance", "Trade kills", "Traded you", "You traded",
          "Flash help (to you / from you)", "Team flashes", "Supported W–L"], mrows, "sb", tuple(range(1, 11)))
-        + '<p class="desc">Died alone = no living teammate within 900 units. Mate distance = average of the per-match median '
+        + '<p class="desc">Died alone = no living teammate within 23 m (~4 s run with a rifle). Mate distance = average of the per-match median '
           'distance to the nearest teammate at death. Flash help = enemies flashed by one and killed by the other.</p>', 12)
 
     ms = [x for x in cur if x.get("squad")]
     sparks = ""
-    for k, lab, hib in (("sq_traded", "Squad deaths traded", True), ("sq_alone", "Squad deaths with no mate within 900u", False),
+    for k, lab, hib in (("sq_traded", "Squad deaths traded", True), ("sq_alone", "Squad deaths, no mate within 23 m", False),
                         ("sq_supported", "Fights with a mate's flash", True), ("sq_sup_wr", "Fights won after a mate's flash", True)):
         ov = None
         if bench:
@@ -634,6 +640,18 @@ def squad_together(cur, player, bench: str | None = None) -> str:
     return (card("Win rate by squad size", size_bars + '<p class="desc">Your match win rate when you queued solo, as a duo, '
                  'and so on. The tick marks 50%.</p>', 12)
             + right + wrong + spacing + sup + members + sparks)
+
+
+def _tactics_tab(cur):
+    try:
+        import tactics
+    except ImportError:
+        return None
+    try:
+        return tactics.progress_tab(cur, _saved_squad())
+    except Exception as e:
+        from report_html import card
+        return '<div class="grid">' + card("Tactics", f'<p class="muted">Tactics tab failed: {_e(e)}</p>', 12) + "</div>"
 
 
 def _squad_tab(cur):
@@ -1039,8 +1057,9 @@ def render(title, period_txt, prev_txt, cur, prev, profile, player_name):
                    + '</div>')
 
     tabs = [("overview", "Overview", overview), ("trends", "Trends", trends), ("metrics", "All metrics", metrics),
-            ("maps", "Maps", maps_tab(cur)), ("squad", "Squad", _squad_tab(cur)),
+            ("maps", "Maps", maps_tab(cur)), ("squad", "Squad", _squad_tab(cur)), ("tactics", "Tactics", _tactics_tab(cur)),
             ("matches", "Matches", matches_tab)]
+    tabs = [x for x in tabs if x[2] is not None]
     nav = "".join(f'<button role="tab" type="button" data-tab="{k}" aria-selected="{"true" if i == 0 else "false"}">{lab}</button>'
                   for i, (k, lab, _) in enumerate(tabs))
     panels = "".join(f'<div class="panel" role="tabpanel" id="tab-{k}" {"" if i == 0 else "hidden"}>{b}</div>'
