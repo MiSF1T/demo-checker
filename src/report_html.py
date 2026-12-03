@@ -7,6 +7,7 @@ import math
 
 from analysis import weapon_name
 from report_replay import REPLAY_CSS, replay_section
+from units import far, metres
 
 OUTCOME = {"kill": "you killed him", "died": "you died", "traded_damage": "both took damage", "none": "no damage"}
 WCLASS = {"rifle": "Rifles", "smg": "SMGs", "pistol": "Pistols", "sniper": "Snipers", "shotgun": "Shotguns",
@@ -593,8 +594,9 @@ def utility_section(m, replay):
             + '</div>')
 
 
-SPACE_LABELS = [("stacked", "Stacked", "under 300 u", "warning"), ("trade range", "Trade range", "300–900 u", "good"),
-                ("far", "Far", "900–1500 u", "series"), ("alone", "Alone", "over 1500 u", "critical"),
+SPACE_LABELS = [("stacked", "Stacked", "under 8 m · <1.5 s run", "warning"),
+                ("trade range", "Trade range", "8–23 m · 1.5–4 s run", "good"),
+                ("far", "Far", "23–38 m · 4–7 s run", "series"), ("alone", "Alone", "over 38 m · >7 s run", "critical"),
                 ("last alive", "Last alive", "no teammate left", "neutral")]
 
 
@@ -661,17 +663,18 @@ def squad_section(m, replay):
     good_bad = card("At a glance", f'<div class="kpis">{kp}</div>', 12) + card("Good and bad as a squad", f'<ul class="tend">{tend}</ul>', 12)
 
     sp = q.get("spacing") or {}
-    parts = [(f'{lab} ({rng})', (sp.get(k) or {}).get("n", 0), c) for k, lab, rng, c in SPACE_LABELS]
+    parts = [(lab, (sp.get(k) or {}).get("n", 0), c) for k, lab, rng, c in SPACE_LABELS]
     rows = [[lab, rng, str((sp.get(k) or {}).get("n", 0)),
              pct((sp[k]["traded"] / sp[k]["n"]) if (sp.get(k) or {}).get("n") else None)] for k, lab, rng, _ in SPACE_LABELS]
     spacing = card("Spacing when a squad member died",
-                   stack_bar(parts, "", str) + table(["Nearest teammate", "Distance", "Deaths", "Traded"], rows, "sb", (2, 3))
-                   + '<p class="desc">Distance from the player who died to the nearest living teammate. 300–900 units is '
-                     'usually close enough to trade without both being caught by one spray or molotov. "Last alive" = '
+                   stack_bar(parts, "", str) + table(["Nearest teammate", "Distance · rifle run", "Deaths", "Traded"], rows, "sb", (2, 3))
+                   + '<p class="desc">Distance from the player who died to the nearest living teammate, and how long a rifle takes to run it. '
+                     '8–23 m (about half a site, 1.5–4 s) is close enough to trade without both being caught by one spray '
+                     'or molotov. "Last alive" = '
                      'the rest of the team was already dead, so spacing doesn\'t apply.</p>', 6)
     fights = card("Fights with and without flash support", metric_bars([
         ("After a teammate\'s flash", sup.get("rate"), f'{pct(sup.get("rate"))} · {sup.get("w", 0)}–{sup.get("l", 0)}',
-         grade(sup.get("rate"), .55, .45), None, "A team flash went off within 2.5 s and 1200 units before the kill/death"),
+         grade(sup.get("rate"), .55, .45), None, "A team flash went off within 2.5 s and 30 m before the kill/death"),
         ("After own flash", own.get("rate"), f'{pct(own.get("rate"))} · {own.get("w", 0)}–{own.get("l", 0)}',
          grade(own.get("rate"), .55, .45), None, "Only the player's own flash went off nearby just before"),
         ("Dry (no flash)", dry.get("rate"), f'{pct(dry.get("rate"))} · {dry.get("w", 0)}–{dry.get("l", 0)}',
@@ -684,7 +687,7 @@ def squad_section(m, replay):
         mrows.append([f'<b>{nm(x["sid"])}</b>' + (f' <a href="{_e(links[x["sid"]])}" class="small">report</a>' if links.get(x["sid"]) else ""),
                       f'{x["kills"]}/{x["deaths"]}', f'{x["traded"]} <span class="muted">({pct(x["traded_rate"])})</span>',
                       str(x["trade_kills"]), f'<span class="{"neg" if x["deaths"] and x["alone"] / x["deaths"] > .5 else ""}">{x["alone"]}</span>',
-                      "—" if x["median_dist"] is None else f'{x["median_dist"]:.0f} u', f'{x["open_k"]}/{x["open_d"]}',
+                      "—" if x["median_dist"] is None else far(x["median_dist"]), f'{x["open_k"]}/{x["open_d"]}',
                       str(x["flash_help"]), f'<span class="{"neg" if x["team_flashes"] >= 2 else ""}">{x["team_flashes"]}</span>',
                       f'{x["sup_w"]}–{x["sup_l"]}' if n_sup else "—"])
     members = card("Squad members", table(["Player", "K/D", "Deaths traded", "Trade kills", "Died alone", "Mate distance",
@@ -712,7 +715,7 @@ def squad_section(m, replay):
     sup_lab = {"mate": "mate\'s flash", "self": "own flash", "dry": "dry"}
     erows = [[(f'<button type="button" class="rw" onclick="rpJump({x["tick"]})">▶ 2D</button>' if replay else ""),
               str(x.get("round") or "—"), nm(x["who"]) + (' <span class="pill neutral">opening</span>' if x.get("opening") else ""),
-              _e(x["spacing"]) + ("" if x.get("dist") is None else f' <span class="muted">({x["dist"]} u)</span>'),
+              _e(x["spacing"]) + ("" if x.get("dist") is None else f' <span class="muted">({far(x["dist"])})</span>'),
               (f'<span class="pos">by {nm(x["trader"]) if x["trader"] in names else "random"}</span>' if x["traded"]
                else '<span class="neg">no</span>'), _e(sup_lab.get(x.get("support"), "dry")), _e(x.get("place") or "—")]
              for x in ev]
@@ -918,7 +921,7 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
     worst = sorted([d for d in duels if "FREEZE" in d.flags or "hesitation" in d.flags],
                    key=lambda d: ("FREEZE" not in d.flags, -(d.on_to_shot_ms or 0)))[:14]
     worst_rows = [[(f'<button type="button" class="rw" onclick="rpJump({d.seen_tick})">▶ 2D</button>' if replay else ""),
-                   f'<code>demo_gototick {d.seen_tick}</code>', _e(d.enemy_name), _e(d.weapon), f"{d.distance:.0f}u",
+                   f'<code>demo_gototick {d.seen_tick}</code>', _e(d.enemy_name), _e(d.weapon), metres(d.distance),
                    '<span class="pill critical">never fired</span>' if d.on_to_shot_ms is None else
                    f'<span class="pill {"critical" if d.on_to_shot_ms > 250 else "warning"}">{d.on_to_shot_ms:.0f} ms</span>',
                    OUTCOME.get(d.outcome, _e(d.outcome))] for d in worst]
@@ -944,8 +947,8 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
         rate = w["rate"] if w and w["n"] else None
         return (lab, rate, f'{pct(rate)} ({w["wins"]}/{w["n"]})' if rate is not None else "no duels",
                 cls or grade(rate, .55, .45))
-    dist_rows = [wr_row(k.split(" (")[0].capitalize() + f' ({k.split(" (")[1]}' if " (" in k else k, v)
-                 for k, v in du["by_distance"].items()]
+    dist_lab = {"close (<500u)": "Close (under 13 m)", "mid (500-1500u)": "Mid (13–38 m)", "long (1500u+)": "Long (over 38 m)"}
+    dist_rows = [wr_row(dist_lab.get(k, k), v) for k, v in du["by_distance"].items()]
     dtb = rs.get("death_time_buckets", {})
     cl = rs.get("clutches", [])
     dw = du["overall"]
