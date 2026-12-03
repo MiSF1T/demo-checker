@@ -6,7 +6,8 @@ flashes that blinded CTs, post-plant spots) and what pro CT sides do (setups, ea
 retakes), and writes:
   proDemo/pro_playbook.json   read by the Tactics tabs ("What pros do here")
   proDemo/pro_playbook.md     readable summary (share it to refine playbook.py)
-Each demo's extraction is cached in cache/pro/, so adding demos only parses the new ones.
+Each demo's extraction is cached in cache/pro/ and the playbook is built from all of it: adding demos parses only
+the new ones, and deleting a .dem keeps what it taught (delete its cache/pro/ file to drop it).
 """
 from __future__ import annotations
 
@@ -180,15 +181,18 @@ def write_md(pbs: dict):
     OUT_MD.write_text("\n".join(lines), encoding="utf-8")
 
 
-def main():
+def main(argv=None):
+    """New demos are parsed and cached in cache/pro/; the playbook is built from every cached demo, so deleting
+    a .dem afterwards keeps what it taught. --only-present builds from the demos in proDemo/ only.
+    To drop one demo for good, delete its cache/pro/<demo>.json."""
+    argv = sys.argv[1:] if argv is None else argv
+    only_present = "--only-present" in argv
     demos = sorted(PRO.glob("*.dem"))
-    if not demos:
-        print(f"No demos in {PRO.resolve()}. Put pro match .dem files there and run this again.")
-        return 1
     CACHE.mkdir(parents=True, exist_ok=True)
-    extracts = []
+    extracts, seen = [], set()
     for i, dem in enumerate(demos, 1):
         c = CACHE / (dem.stem + ".json")
+        seen.add(c.name)
         if c.exists() and c.stat().st_mtime >= dem.stat().st_mtime:
             ex = json.loads(c.read_text(encoding="utf-8"))
             if ex.get("v") == VERSION:
@@ -206,12 +210,28 @@ def main():
               f"({ex['blinds']} blind events in the demo)")
         c.write_text(json.dumps(ex, default=str), encoding="utf-8")
         extracts.append(ex)
+    kept = old = 0
+    if not only_present:                       # demos already deleted: keep what they taught
+        for c in sorted(CACHE.glob("*.json")):
+            if c.name in seen:
+                continue
+            try:
+                ex = json.loads(c.read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            extracts.append(ex)
+            kept += 1
+            old += ex.get("v") != VERSION
+    if not extracts:
+        print(f"No demos in {PRO.resolve()} and nothing cached. Put pro match .dem files there and run this again.")
+        return 1
     pbs = aggregate(extracts)
     OUT_JSON.write_text(json.dumps(pbs, indent=1), encoding="utf-8")
     write_md(pbs)
     for mp, pb in sorted(pbs.items()):
         print(f"  {mp}: {pb['demos']} demos, {pb['rounds']} rounds")
+    if kept:
+        print(f"\n{kept} demo(s) no longer in proDemo/ included from cache/pro/."
+              + (f" {old} of them were read by an older version (some sections may miss them)." if old else ""))
     print(f"\nWrote {OUT_JSON} and {OUT_MD}.")
     return 0
-
-
