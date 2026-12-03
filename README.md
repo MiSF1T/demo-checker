@@ -1,6 +1,6 @@
 # 🎯 CS2 Demo Checker
 
-[![tests](https://github.com/MiSF1T/cs2-demo-checker/actions/workflows/tests.yml/badge.svg)](https://github.com/MiSF1T/cs2-demo-checker/actions/workflows/tests.yml)
+[![tests](https://github.com/MiSF1T/demo-checker/actions/workflows/tests.yml/badge.svg)](https://github.com/MiSF1T/demo-checker/actions/workflows/tests.yml)
 ![platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-blue)
 ![python](https://img.shields.io/badge/python-3.10–3.13-blue)
 ![license](https://img.shields.io/badge/license-MIT-green)
@@ -36,8 +36,8 @@ Runs 100% on your PC. Nothing is uploaded.
 
 | Option | How |
 |---|---|
-| 📥 Download | Green **Code** button → **Download ZIP** → unzip, e.g. into `Documents\cs2-demo-checker` |
-| 🐙 Git | `git clone https://github.com/MiSF1T/cs2-demo-checker.git` |
+| 📥 Download | Green **Code** button → **Download ZIP** → unzip, e.g. into `Documents\demo-checker` |
+| 🐙 Git | `git clone https://github.com/MiSF1T/demo-checker.git` |
 
 **3. Start it:** double-click **`Demo Checker.bat`**. The first start installs the Python libraries (`demoparser2`, `pandas`, `numpy`, ~2 min), then the app opens in your browser. Keep the black window open while you use it.
 
