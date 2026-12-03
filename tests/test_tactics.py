@@ -101,3 +101,33 @@ def test_pro_aggregate():
     assert pb["exec_nades"]["B|smoke|Palace|CT"] == [4, 0]
     html = pro.summary_html(pb)
     assert "Palace → CT" in html and "rush A" in html
+
+
+def test_fights_and_learn_list():
+    from tactics import fights
+    rows = [dict(round=1, side="T", start=0, won=False, buy=None, style="rush", site="A", setup={}, nades=[]),
+            dict(round=2, side="T", start=1000, won=True, buy="full", style="execute", site="B", setup={},
+                 nades=[("T", "flash", "Jungle", "Connector", 5.0, "1", 1)] * 2),
+            dict(round=3, side="T", start=2000, won=False, buy="full", style="rush", site="A", setup={}, nades=[])]
+    deaths = pd.DataFrame([dict(tick=100, attacker="8", victim="1"),       # dry death to Connector
+                           dict(tick=1500, attacker="1", victim="8"),      # flashed-for kill
+                           dict(tick=2100, attacker="8", victim="2")])     # dry death to Connector again
+    places = pd.DataFrame([dict(tick=t - 1, steamid=s, place=p) for t in (100, 1500, 2100)
+                           for s, p in (("1", "Jungle"), ("2", "Jungle"), ("8", "Connector"))])
+    blind = pd.DataFrame([dict(tick=1450, attacker="2", victim="8", duration=2.0)])
+    team = lambda sid, t: 2 if sid in ("1", "2") else 3
+    ds = fights.duels(dict(places=places, player_blind=blind), deaths, rows, team, ["1", "2"], 64)
+    assert [(d["res"], d["sup"], d["en"], d["buy"]) for d in ds] == [("d", None, "Connector", "pistol"),
+                                                                      ("k", "flash", "Connector", "full"),
+                                                                      ("d", None, "Connector", "full")]
+    st = fights.fight_stats(ds)
+    assert st["sup"]["flash"] == [1, 1] and st["sup"]["dry"] == [2, 0]
+    m = {}
+    fights.pro_aggregate(m, "pro.dem", [dict(side="T", kind="flash", frm="Jungle", to="Connector", tick=500,
+                                             blinded=["Connector", "Connector"], won=True)] * 3
+                         + [dict(side="T", kind="smoke", frm="Top Mid", to="Connector", tick=600, blinded=[], won=True)] * 2)
+    items = fights.learn_list(st, m, fights.own_throws(rows, ["1"]))
+    assert items[0]["en"] == "Connector" and items[0]["flash"]["frm"] == "Jungle" and items[0]["flash"]["known"]
+    assert items[0]["smoke"]["frm"] == "Top Mid" and not items[0]["smoke"]["known"]
+    bp = fights.buy_plays(rows, ds)
+    assert bp["pistol"]["T"]["n"] == 1 and bp["full"]["T"]["k"] == 1

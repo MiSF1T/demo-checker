@@ -106,7 +106,8 @@ def match_tab(m, replay):
     book = card("Standard approaches on this map", f'<ul class="plain">{pb_html}</ul>'
                 '<p class="desc">Common pro-level patterns; learn the exact smokes for your setups.</p>', 5)
     from .progress_tab import pro_card
-    return ('<div class="grid">' + head + t_card + ct_card + worked + failed + ideas + rounds + holds + spots_card + book
+    fc = fights_cards(rows, tac.get("duels") or [], list((tac.get("names") or {}).keys()), tac.get("map", ""), names)
+    return ('<div class="grid">' + head + t_card + ct_card + worked + failed + ideas + fc + rounds + holds + spots_card + book
             + pro_card(tac.get("map", ""), card) + '</div>')
 
 
@@ -117,3 +118,90 @@ def squad_card(m, names, links=None):
         return ""
     return card("Site holds, retakes and post-plants", holds_table(tac, names, links)
                 + '<p class="desc">Per squad member; details per round on the <b>Tactics</b> tab.</p>', 12)
+
+
+# ----------------------------------------------------------------------------- fights & utility
+
+def _watch(o):
+    return (f' <span class="muted small">watch: {_e(o["demo"])}, <code>demo_gototick {max(0, int(o["tick"]) - 320)}</code></span>'
+            if o.get("demo") and o.get("tick") is not None else "")
+
+
+def _learn_li(x, names):
+    who = ", ".join(_e(names.get(s, s)) for s, _ in x["who"].most_common(2))
+    frm = f' from {_e(" / ".join(x["frm"]))}' if x["frm"] else ""
+    head = (f'<b>{x["side"]}: dying dry to {_e(x["en"])}</b>{frm} · {x["n"]} deaths'
+            + (f', {x["blind"]} while blind' if x["blind"] else "") + f' <span class="muted">({who})</span>')
+    tips = []
+    for kind, verb in (("flash", "Flash"), ("smoke", "Smoke")):
+        o = x.get(kind)
+        if not o:
+            continue
+        what = (f'{verb} {_e(o["frm"])} → {_e(o["to"])}' if kind == "flash" else f'Smoke {_e(o["to"])} from {_e(o["frm"])}')
+        stat = (f'{o["stat"] / o["n"]:.1f} blinded per throw' if kind == "flash" else f'round won {o["stat"] / o["n"] * 100:.0f}%')
+        tips.append(f'{what} <span class="muted">· pros {o["n"]}×, {stat}</span>'
+                    + (' <span class="pill good">you already throw it: use it before this fight</span>' if o["known"] else "")
+                    + _watch(o))
+    if not tips:
+        tips.append('<span class="muted">Take it with a teammate\'s flash, or jiggle for info instead of swinging. '
+                    'Pro demos (scripts/pro_playbook.bat) add the flash and smoke pros use here.</span>')
+    return f'<li class="st warning"><span class="ic">→</span><span class="tx">{head}<br>' + "<br>".join(tips) + "</span></li>"
+
+
+def fights_cards(rows, ds, members, mp, names, few=3, min_n=2) -> str:
+    """Flashed-for vs dry duels, fights that work, grenades to learn next (a few at a time), what wins by buy."""
+    from . import fights, pro
+    if not ds:
+        return card("Fights", '<p class="muted">No duel data: analyse the demo again with the current version.</p>', 12)
+    st = fights.fight_stats(ds)
+    lab = {"flash": "after your team flashed them", "smoke": "into your team's smoke", "dry": "dry (no flash or smoke)"}
+    sup = metric_bars([(lab[k], v[1] / v[0], f'{v[1]}–{v[0] - v[1]}', grade(v[1] / v[0], .55, .45), .5, None)
+                       for k, v in st["sup"].items() if v[0]])
+    op = ("<p>Opening duels: " + " · ".join(f'{side} <b>{v[1]}–{v[0] - v[1]}</b>' for side, v in sorted(st["opening"].items()))
+          + "</p>") if st["opening"] else ""
+    c1 = card("Duels: flashed for vs dry", sup + op + '<p class="desc">Kills–deaths of your squad. Flashed for = the enemy '
+              f'was blinded by your team in the {fights.FLASH_S:.0f} s before.</p>', 5)
+
+    good = fights.good_fights(st, min_n=min_n + 1)
+    grows = [[side, f'{_e(me)} → {_e(en)}', f'{f["k"]}–{f["d"]}',
+              ", ".join(_e(names.get(s, s)) for s, k in f["who"].most_common(2) if k)] for (side, me, en), f in good]
+    c2 = card("Fights that work", (table(["Side", "Your spot → enemy spot", "K–D", "Who"], grows, "sb", (2,)) if grows else
+              '<p class="muted">No fight won often enough yet.</p>')
+              + '<p class="desc">Keep taking these; build setups around them.</p>', 7)
+
+    pb = pro.load().get(mp)
+    thrown = fights.own_throws(rows, members)
+    items = fights.learn_list(st, pb, thrown, min_n)
+    now, later = items[:few], items[few:]
+    body = ('<ul class="tend one">' + "".join(_learn_li(x, names) for x in now) + "</ul>") if now else \
+        '<p class="muted">No fight lost dry repeatedly. 👍</p>'
+    if later:
+        body += (f'<details><summary>{len(later)} more</summary><ul class="tend one">'
+                 + "".join(_learn_li(x, names) for x in later) + "</ul></details>")
+    used = []
+    if pb:
+        pro_keys = {(k.split("|")[0], "flash", *o.split("|")) for k, d in pb.get("flash_on", {}).items() for o in d}
+        pro_keys |= {(k.split("|")[0], "smoke", *o.split("|")) for k, d in pb.get("smoke_to", {}).items() for o in d}
+        used = [k for k, n in thrown.most_common() if n >= 2 and k in pro_keys][:6]
+    if used:
+        body += ('<p><b>Pro grenades you already use:</b> ' + ", ".join(f'{k[0]} {k[1]} {_e(k[2])} → {_e(k[3])}' for k in used) + "</p>")
+    c3 = card("Learn next", body + f'<p class="desc">Enemy spots your squad died to {min_n}+ times without a flash or smoke on '
+              'them, with the pro grenade for that spot (thrown from where you stood, if pros do). A few at a time: '
+              'once you throw one regularly it is marked and the next comes up.</p>', 12)
+
+    bp = fights.buy_plays(rows, ds)
+    brows = []
+    for b in ("pistol", "eco", "force", "full"):
+        for side in ("T", "CT"):
+            a = bp.get(b, {}).get(side)
+            if not a:
+                continue
+            best = (f'{_e(a["best"][0])} <span class="muted">{a["best"][1][1]}–{a["best"][1][0] - a["best"][1][1]}</span>'
+                    if a["best"] else '<span class="muted">—</span>')
+            cls = "pos" if a["w"] / a["n"] >= .55 else "neg" if a["w"] / a["n"] < .4 else ""
+            brows.append([fights.BUY_LABEL[b], side, f'<span class="{cls}">{a["w"]}–{a["n"] - a["w"]}</span>',
+                          f'{a["k"]}–{a["d"]}', best])
+    c4 = card("What wins by buy", (table(["Buy", "Side", "Rounds", "Duels K–D", "Plan that won most"], brows, "sb", (2, 3))
+              if brows else '<p class="muted">No buy data.</p>')
+              + '<p class="desc">Pistol = first round of each half. Eco under $1.5k of gear per player, half buy under $3.8k.</p>', 12)
+    return c1 + c2 + c3 + c4
