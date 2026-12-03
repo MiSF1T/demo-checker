@@ -594,9 +594,9 @@ def utility_section(m, replay):
             + '</div>')
 
 
-SPACE_LABELS = [("stacked", "Stacked", "under 8 m · <1.5 s run", "warning"),
+SPACE_LABELS = [("stacked", "Close", "under 8 m · <1.5 s run", "series"),
                 ("trade range", "Trade range", "8–23 m · 1.5–4 s run", "good"),
-                ("far", "Far", "23–38 m · 4–7 s run", "series"), ("alone", "Alone", "over 38 m · >7 s run", "critical"),
+                ("far", "Far", "23–38 m · 4–7 s run", "warning"), ("alone", "Alone", "over 38 m · >7 s run", "critical"),
                 ("last alive", "Last alive", "no teammate left", "neutral")]
 
 
@@ -714,7 +714,9 @@ def squad_section(m, replay):
     ev = q.get("events") or []
     sup_lab = {"mate": "mate\'s flash", "self": "own flash", "dry": "dry"}
     erows = [[(f'<button type="button" class="rw" onclick="rpJump({x["tick"]})">▶ 2D</button>' if replay else ""),
-              str(x.get("round") or "—"), nm(x["who"]) + (' <span class="pill neutral">opening</span>' if x.get("opening") else ""),
+              str(x.get("round") or "—"), nm(x["who"]) + (' <span class="pill neutral">opening</span>' if x.get("opening") else "")
+              + (f' <span class="pill warning" title="Died within 3 s of {nm(x["caught_with"])}, same enemy or grenade">'
+                 f'caught with {nm(x["caught_with"])}</span>' if x.get("caught_with") else ""),
               _e(x["spacing"]) + ("" if x.get("dist") is None else f' <span class="muted">({far(x["dist"])})</span>'),
               (f'<span class="pos">by {nm(x["trader"]) if x["trader"] in names else "random"}</span>' if x["traded"]
                else '<span class="neg">no</span>'), _e(sup_lab.get(x.get("support"), "dry")), _e(x.get("place") or "—")]

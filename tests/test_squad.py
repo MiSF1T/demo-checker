@@ -175,3 +175,29 @@ if __name__ == "__main__":
     test_progress_lobby_uses_squad()
     test_restrict_to_saved_and_cs_chain()
     print("squad tests passed")
+
+
+def test_caught_together():
+    ev = lambda who, t, by, near, sp="stacked", w="ak47": dict(who=who, tick=t, round=1, by=by, near=near, spacing=sp,
+                                                               weapon=w, traded=False)
+    # A and B die 1 s apart to the same enemy while stacked: caught; C dies stacked but alone to another enemy: not
+    es = [ev("A", 100, "E1", "B"), ev("B", 164, "E1", "A"), ev("C", 1000, "E2", "A")]
+    squad.mark_caught(es, 64)
+    assert es[0]["caught_with"] == "B" and es[1]["caught_with"] == "A" and "caught_with" not in es[2]
+    assert squad.caught_pairs(es) == 1
+    # a molotov counts even with different "killers"; 5 s apart does not
+    es = [ev("A", 0, "E1", "B", w="inferno"), ev("B", 100, "E2", "A")]
+    squad.mark_caught(es, 64)
+    assert es[0].get("caught_with") == "B"
+    es = [ev("A", 0, "E1", "B"), ev("B", 320, "E1", "A")]
+    squad.mark_caught(es, 64)
+    assert squad.caught_pairs(es) == 0
+    # stacking alone (no double death) no longer raises a warning
+    sp = {k: dict(n=0, traded=0) for k in ("stacked", "trade range", "far", "alone", "last alive")}
+    sp["stacked"] = dict(n=10, traded=6)
+    q = dict(spacing=sp, fights={k: dict(w=0, l=0, n=0, rate=None) for k in ("supported", "self", "dry")}, deaths=20,
+             traded=6, traded_rate=.3, open_d=0, open_d_traded=0, pairs_trade=[], pairs_flash=[], pairs_team_flash=[],
+             player_stats=[], events=[ev("A", 0, "E1", None)])
+    t = squad.squad_tendencies(q, {})
+    assert not any("Caught" in x or "Stacked" in x for _, x in t)
+    assert any(s == "good" and x.startswith("Tight pairs trade") for s, x in t)

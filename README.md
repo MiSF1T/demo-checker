@@ -191,7 +191,8 @@ Also needs **Node.js** (LTS, nodejs.org). Valve deletes demos after a while, so 
 | **HE / fire worked well** | 40+ / 30+ damage to enemies |
 | **Squad** | Teammates you queued with: the friends in *Settings › Your squad*, plus teammates who were on your team in another match you checked · randoms excluded |
 | **Traded** | A teammate killed your killer within 5 s |
-| **Spacing** | Distance to the nearest living teammate when you die, in metres and rifle run time: under 8 m (<1.5 s) stacked · 8–23 m (1.5–4 s) trade range · 23–38 m (4–7 s) far · more = alone. 1 game unit ≈ 1 inch; a rifle runs ~220 units/s |
+| **Spacing** | Distance to the nearest living teammate when you die, in metres and rifle run time: under 8 m (<1.5 s) close · 8–23 m (1.5–4 s) trade range · 23–38 m (4–7 s) far · more = alone. 1 game unit ≈ 1 inch; a rifle runs ~220 units/s |
+| **Caught together** | Two squad members dead within 3 s, under 8 m apart, to the same enemy or a grenade. Only this is flagged; standing close in a choke or for an instant trade is not |
 | **Flash-supported fight** | A teammate's flash went off within 2.5 s and 30 m before the kill/death |
 | **CS Rating** | Read from the demo (the rating each player had going in + what the server predicted for a win/loss). Premier matches show the CS Rating, Competitive the skill group |
 | **Benchmarks** | FACEIT Level 10 (default) or Premier 20,000–24,999. ADR and K/D are the published averages for each (metabot.gg); teamplay targets are coaching rules of thumb (edit `BENCHMARKS` in `src/squad_progress.py`) |

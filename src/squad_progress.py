@@ -73,7 +73,7 @@ PROBLEMS = [
     ("Spread too thin", r"^Spread too thin"),
     ("Opening deaths left untraded", r"^Opening deaths left"),
     ("Mostly dry fights (no flash)", r"^Mostly dry"),
-    ("Stacked too close", r"^Stacked"),
+    ("Caught together (two deaths at once)", r"^Caught together"),
     ("Flashing each other", r"Call your flashes"),
     ("A player keeps dying alone", r"often dies alone"),
     ("Deaths rarely traded", r"^Deaths rarely traded"),
