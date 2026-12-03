@@ -27,6 +27,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from paths import SRC
+
 CFG = Path("config.json")
 URLS = Path("demo_urls.jsonl")
 CODE_RE = re.compile(r"^CSGO(-[A-Za-z0-9]{5}){5}$")
@@ -94,7 +96,7 @@ def setup(cfg: dict) -> dict:
     else:
         cfg.pop("bot_pass", None)
     CFG.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
-    print("\nSaved config.json. Run get_latest.bat --setup any time to change these.\n")
+    print("\nSaved config.json. Run scripts/get_latest.bat --setup any time to change these.\n")
     return cfg
 
 
@@ -113,11 +115,11 @@ def resolved_codes() -> dict:
 def gc_lookup(codes: list[str], cfg: dict) -> bool:
     if not shutil.which("node"):
         print("Node.js is needed for the demo lookup.\n  Install the LTS version from https://nodejs.org/en/download "
-              "(default options), then run get_latest.bat again.")
+              "(default options), then run scripts/get_latest.bat again.")
         return False
-    if not Path("node_modules/steam-user").exists() or not Path("node_modules/globaloffensive").exists():
+    if not (SRC / "node_modules/steam-user").exists() or not (SRC / "node_modules/globaloffensive").exists():
         print("installing steam-user and globaloffensive (one time) ...")
-        if subprocess.call("npm install --no-audit --no-fund", shell=True) != 0:
+        if subprocess.call("npm install --no-audit --no-fund", shell=True, cwd=SRC) != 0:
             print("npm install failed")
             return False
     Path("cache").mkdir(exist_ok=True)
@@ -128,7 +130,7 @@ def gc_lookup(codes: list[str], cfg: dict) -> bool:
     if not token.exists():
         env["STEAM_BOT_PASS"] = cfg.get("bot_pass") or os.environ.get("STEAM_BOT_PASS") or getpass.getpass(f"Steam password for {cfg['bot_user']} (first login only): ")
         print("Steam may now ask for a Steam Guard code: check the Steam app on your phone or your email.")
-    return subprocess.call(["node", "gc_demo_urls.js", str(tmp)], env=env) == 0
+    return subprocess.call(["node", str(SRC / "gc_demo_urls.js"), str(tmp)], env=env) == 0
 
 
 def main():
@@ -184,11 +186,13 @@ def main():
         return
     if not args.no_check:
         if len(got) == 1:
-            subprocess.call([sys.executable, "-u", "check_demo.py", str(got[0])] + (["--no-open"] if args.no_open else []))
+            subprocess.call([sys.executable, "-u", str(SRC / "check_demo.py"), str(got[0])] + (["--no-open"] if args.no_open else []))
         else:                                    # several matches: analyse them in parallel
             import batch
             batch.run([str(p) for p in got])
 
 
 if __name__ == "__main__":
+    from paths import to_root
+    to_root()
     main()

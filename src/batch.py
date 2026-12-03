@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 RESULTS = Path("results")
+CHECK = Path(__file__).resolve().parent / "check_demo.py"
 
 
 def _settings() -> dict:
@@ -141,7 +142,7 @@ def run_parallel(files: list, before=None, after=None, cfg: dict | None = None) 
         say(f"\n=== {tag} {Path(f).name}")
         if before:
             before(f)
-        cmd = [sys.executable, "-u", "check_demo.py", str(f), "--no-open"]
+        cmd = [sys.executable, "-u", str(CHECK), str(f), "--no-open"]
         if n == 1:
             rc = subprocess.call(cmd)
         else:
@@ -203,4 +204,6 @@ def main():
 
 
 if __name__ == "__main__":
+    from paths import to_root
+    to_root()
     main()

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import rating3 as R  # noqa: E402
 
 TRUE_WP = dict(b0=-0.2, b_diff=0.9, b_planted=1.1, b_eq=0.08)

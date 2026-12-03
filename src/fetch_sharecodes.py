@@ -74,4 +74,6 @@ def main():
 
 
 if __name__ == "__main__":
+    from paths import to_root
+    to_root()
     main()

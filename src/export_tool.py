@@ -10,9 +10,9 @@ Radar images in maps/ are kept so the other person doesn't have to download them
 import zipfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+from paths import ROOT
 SKIP_DIRS = {"results", "cache", "demos", "proDemo", "myDemos", "node_modules", "__pycache__", ".git", ".pytest_cache"}
-SKIP_FILES = {"checker_settings.json", "config.json", "history.csv", "history_v2.csv",
+SKIP_FILES = {"_preview_report.html", "checker_settings.json", "config.json", "history.csv", "history_v2.csv",
               "sharecodes.txt", "demo_urls.jsonl"}
 SKIP_SUFFIXES = {".dem", ".bz2", ".part", ".pyc", ".info", ".old"}
 
@@ -34,4 +34,6 @@ def main():
 
 
 if __name__ == "__main__":
+    from paths import to_root
+    to_root()
     main()

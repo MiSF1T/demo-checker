@@ -159,6 +159,7 @@ every player, so the demo became the source of truth.
   now only your team's score turns green or red. A **gold accent** is used sparingly for standout
   performances: an MVP, a Rating 3.0≈ of 1.30+, a 3K+ round, exceptional highlights.
 - **Parallel analysis**: several demos at once (half the CPU cores, limited by memory, lower process priority), with settings files written atomically so parallel runs can't corrupt them; squad analysis and squad-mate reports can be switched off. A GPU was considered and rejected: demo parsing is sequential decoding, and the rest is too small to gain from it.
+- Repo layout: code in `src/`, shortcuts in `scripts/`, docs in `docs/`; only `Demo Checker.bat`, the config template and the calibration stay in the root.
 - First-run squad setup: with a single analysed demo, Settings lists every teammate from it so friends
   can be added straight away (later only players seen in 3+ matches are suggested).
 

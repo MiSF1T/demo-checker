@@ -1,5 +1,5 @@
 @echo off
 cd /d "%~dp0"
 title Demo Checker
-call "%~dp0pyrun.bat" app.py %*
+call src\pyrun.bat src\app.py %*
 if errorlevel 1 pause

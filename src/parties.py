@@ -133,6 +133,8 @@ def _dump(b: bytes, depth=0, max_depth=3, out=None):
 
 
 if __name__ == "__main__":
+    from paths import to_root
+    to_root()
     import sys
     if len(sys.argv) < 2:
         print("usage: python parties.py <demo.dem | demo.dem.info>")

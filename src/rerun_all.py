@@ -127,8 +127,10 @@ def main():
     print(f"\nDone: {ok} of {len(demos)} demos re-analysed, {len(legacy)} older report(s) kept. "
           f"Reports are in {RESULTS.resolve()}")
     if ok:
-        print("Run progress.bat for the period report.")
+        print("Run scripts/progress.bat (or the app) for the period report.")
 
 
 if __name__ == "__main__":
+    from paths import to_root
+    to_root()
     main()

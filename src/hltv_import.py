@@ -3,7 +3,7 @@
 
   1. Open the match page on hltv.org (e.g. a BO3), press Ctrl+S, save it into the proDemo
      folder ("Webpage, HTML only" is enough). Several pages are fine.
-  2. python hltv_import.py      (rating3_calibrate.bat does this for you)
+  2. python hltv_import.py      (scripts/rating3_calibrate.bat does this for you)
 
 Each per-map stats table on the page is matched to the right demo and the right player by
 K-D (and name), so map names and table order don't matter. Totals tables for the whole
@@ -214,6 +214,8 @@ def import_pages(verbose=True) -> int:
 
 
 if __name__ == "__main__":
+    from paths import to_root
+    to_root()
     if not REF.exists():
-        sys.exit("Run rating3_calibrate.bat first so it can list the players in your demos.")
+        sys.exit("Run scripts/rating3_calibrate.bat first so it can list the players in your demos.")
     import_pages()

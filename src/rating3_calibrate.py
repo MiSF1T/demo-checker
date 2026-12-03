@@ -3,7 +3,7 @@
 
 Step 1  Put pro demos (one .dem per map, from HLTV match pages) in the proDemo folder.
 Easiest: put the demos AND the HLTV match pages (Ctrl+S in your browser) in proDemo and run
-  python rating3_calibrate.py --auto      (rating3_calibrate.bat)
+  python rating3_calibrate.py --auto      (scripts/rating3_calibrate.bat)
 which lists the players, reads the ratings from the saved pages and calibrates.
 
 Manual alternative:
@@ -454,4 +454,6 @@ def main():
 
 
 if __name__ == "__main__":
+    from paths import to_root
+    to_root()
     main()
