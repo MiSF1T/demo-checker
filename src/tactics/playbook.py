@@ -7,6 +7,8 @@ Mirage, Nuke). They are starting points, not exact lineups: learn the smokes for
 GENERIC = dict(
     execute="Full execute: smoke the CT rotation and the main angle, flash just before the entry, molly the "
             "closest corner, plant with two players watching the entrances.",
+    contact="Contact play: no utility, the whole team shift-walks into a site and opens fire together. Works against "
+            "passive setups that wait for utility; mix it in after a few loud executes.",
     fake="Fake one site with a smoke + a few shots, wait for a rotation call, hit the other site 15–20 s later.",
     slow="Default first: take map control with one or two players per lane, look for a pick, hit late with utility "
          "you kept.",

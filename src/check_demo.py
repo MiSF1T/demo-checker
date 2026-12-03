@@ -262,16 +262,14 @@ def main():
             except Exception as e:                       # never let the squad analysis break a report
                 print(f"  (squad analysis skipped: {e})")
                 m["squad"] = None
-        try:
+        try:                                             # optional add-on (src/tactics)
             import tactics
             sq_members = (m.get("squad") or {}).get("members") or [str(player)]
-            tac = tactics.analyse(ticks, deaths, events, m["rounds_list"], str(player), view.team_of, sq_members,
-                                  names, s.tickrate, mapname)
-            spots = tactics.best_spots(events, deaths, m["rounds_list"], view.team_of, sq_members, events.get("place_track"))
-            tac["spots"] = spots
-            tac["ct_setup"] = tactics.suggest_setup(spots, names)
-            m["tactics"] = tac
-        except Exception as e:                           # optional, never fatal
+            m["tactics"] = tactics.analyse_match(ticks, deaths, events, m["rounds_list"], player, view.team_of,
+                                                 sq_members, names, s.tickrate, mapname)
+        except ImportError:
+            m["tactics"] = None
+        except Exception as e:                           # never fatal
             print(f"  (tactics skipped: {e})")
             m["tactics"] = None
         (folder / "source.txt").write_text(str(dem.resolve()), encoding="utf-8")

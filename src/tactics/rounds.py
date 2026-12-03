@@ -10,7 +10,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-import playbook
+from . import playbook
 
 SITE_R = 750            # u from a site centre counts as "on site"
 SETUP_S = 15            # CT setup read this long after freeze end
@@ -18,6 +18,8 @@ RUSH_S = 25
 LATE_S = 60
 UTIL_WINDOW_S = 15      # T utility before the hit that counts towards an execute
 TRADE_S = 5.0
+WALK_MAX = 150          # u/s; running with a rifle is ~215-250, shift-walking ~110-130
+APPROACH_S = 6
 PRICE = {"flash": 200, "smoke": 300, "he": 300, "molotov": 400, "incendiary": 500}
 
 
@@ -51,6 +53,69 @@ def site_centres(ticks, events) -> dict[str, tuple[float, float]]:
     return out
 
 
+def callout(s):
+    """'BombsiteA' -> 'A site', 'LongA' -> 'Long A', 'CTSpawn' -> 'CT Spawn'."""
+    import re
+    s = str(s or "")
+    m = re.fullmatch(r"Bombsite([A-Z])", s)
+    if m:
+        return f"{m.group(1)} site"
+    return re.sub(r"(?<=[a-z])(?=[A-Z0-9])|(?<=[A-Z])(?=[A-Z][a-z])", " ", s) or None
+
+
+class PlaceGrid:
+    """Callout for any map position: the most common callout of players seen in each 128 u cell."""
+    CELL = 128
+
+    def __init__(self, ticks, place_track):
+        self.cells = {}
+        if place_track is None or not len(place_track):
+            return
+        pos = ticks[["tick", "steamid", "X", "Y"]].merge(place_track, on=["tick", "steamid"])
+        pos = pos[pos["place"].astype(str) != ""]
+        key = list(zip((pos["X"] // self.CELL).astype(int), (pos["Y"] // self.CELL).astype(int)))
+        for k, g in pd.Series(pos["place"].to_numpy(), index=pd.MultiIndex.from_tuples(key)).groupby(level=[0, 1]):
+            self.cells[k] = callout(g.value_counts().index[0])
+
+    def __call__(self, x, y):
+        if not self.cells or x is None or not np.isfinite(x):
+            return None
+        cx, cy = int(x // self.CELL), int(y // self.CELL)
+        for r in range(4):                      # nearest labelled cell within ~0.5k u
+            for dx in range(-r, r + 1):
+                for dy in range(-r, r + 1):
+                    v = self.cells.get((cx + dx, cy + dy))
+                    if v:
+                        return v
+        return None
+
+
+def grenade_list(events, grid, team_of, rounds, tps) -> dict[int, list]:
+    """round no -> [(side, kind, throw_place, land_place, t_from_start, steamid, enemies_blinded)] from flight paths."""
+    gp = events.get("grenade_paths")
+    out = {}
+    if gp is None or not len(gp):
+        return out
+    bl = events.get("player_blind")
+    starts = np.array([r["start"] for r in rounds])
+    for eid, g in gp.groupby("eid"):
+        a, b = g.iloc[0], g.iloc[-1]
+        i = int(np.searchsorted(starts, a["tick"], side="right")) - 1
+        if i < 0 or a["tick"] > rounds[i]["end"] or a["kind"] == "decoy":
+            continue
+        sid = a["steamid"]
+        tm = team_of(sid, int(a["tick"])) if sid else None
+        if tm not in (2, 3):
+            continue
+        blinded = 0
+        if a["kind"] == "flash" and bl is not None and len(bl):
+            bb = bl[(bl["attacker"] == sid) & (abs(bl["tick"] - b["tick"]) <= 8) & (bl["duration"] >= 1.0)]
+            blinded = int(sum(1 for v, t in zip(bb["victim"], bb["tick"]) if team_of(v, int(t)) not in (tm, None)))
+        out.setdefault(i + 1, []).append(("T" if tm == 2 else "CT", a["kind"], grid(a["x"], a["y"]), grid(b["x"], b["y"]),
+                                          round((a["tick"] - rounds[i]["start"]) / tps, 1), sid, blinded))
+    return out
+
+
 class Frames:
     """Alive players' positions at a given tick (nearest earlier tick in the data)."""
 
@@ -70,6 +135,26 @@ class Frames:
         return self.by.get(int(self.all[i]))
 
 
+def approach_speed(fr, hit_tick, centre, start, tps):
+    """Median speed (u/s) of the Ts closing on the site over the APPROACH_S before the hit."""
+    if centre is None:
+        return None
+    step = int(tps // 2) or 32
+    ticks = list(range(max(start, hit_tick - int(APPROACH_S * tps)), hit_tick + 1, step))
+    frames = [f for f in (fr.at(x, floor=start) for x in ticks) if f is not None]
+    if len(frames) < 3:
+        return None
+    last = frames[-1]
+    ids = last.loc[(last["team_num"] == 2) & last["is_alive"].astype(bool) & _near(last, centre, SITE_R * 2), "steamid"]
+    speeds = []
+    for sid in ids:
+        xy = [f.loc[f["steamid"] == sid, ["X", "Y"]].to_numpy() for f in frames]
+        xy = np.array([a[0] for a in xy if len(a)])
+        if len(xy) >= 3:
+            speeds.append(np.hypot(*np.diff(xy, axis=0).T).sum() / ((len(xy) - 1) * step / tps))
+    return float(np.median(speeds)) if speeds else None
+
+
 def _near(df, c, r=SITE_R):
     return np.hypot(df["X"].to_numpy() - c[0], df["Y"].to_numpy() - c[1]) <= r
 
@@ -81,6 +166,8 @@ def analyse(ticks, deaths, events, rounds, player: str, team_of, members: list[s
     bp, bd, be = (events.get(k) for k in ("bomb_planted", "bomb_defused", "bomb_exploded"))
     extra = list(deaths["tick"] - 1) + (list(bp["tick"]) if bp is not None and len(bp) else [])
     fr = Frames(ticks, extra=extra)
+    grid = PlaceGrid(ticks, events.get("place_track"))
+    gl = grenade_list(events, grid, team_of, rounds, tps)
     nades = events.get("grenades")
     blinds = events.get("player_blind")
     inv = events.get("inventory")
@@ -147,8 +234,11 @@ def analyse(ticks, deaths, events, rounds, player: str, team_of, members: list[s
                 n = n[np.array([team_of(s, t) == 2 for s, t in zip(n["steamid"], n["tick"])], dtype=bool)]
                 n = n[np.isfinite(n["x"])]
                 util = int((np.hypot(n["x"] - sites[hit_site][0], n["y"] - sites[hit_site][1]) <= SITE_R * 2).sum())
+        walk = None if hit_tick is None else approach_speed(fr, hit_tick, sites.get(hit_site), r["start"], tps)
         if hit_tick is None:
             style = "no hit"
+        elif util == 0 and walk is not None and walk <= WALK_MAX:
+            style = "contact"                       # no utility, walking in quietly
         elif hit_s <= RUSH_S:
             f = fr.at(hit_tick + int(8 * tps))
             n_on = 0 if f is None else int(_near(f[(f["team_num"] == 2)], sites.get(hit_site, (0, 0))).sum())
@@ -180,11 +270,26 @@ def analyse(ticks, deaths, events, rounds, player: str, team_of, members: list[s
         else:
             result = ("held the hit" if won and hit_tick and plant is None else "retook" if won and plant is not None
                       else "won before a hit" if won else "lost the site" if plant is not None else "lost before a plant")
-        rows.append(dict(round=i, side=side, won=won, buy=buy, style=style, site=hit_site, hit_s=None if hit_s is None
-                         else round(hit_s), util=util, planted=plant is not None, plant_site=p_site,
-                         plant_tick=None if plant is None else int(plant["tick"]), defused=defused, exploded=exploded,
-                         setup=setup, stack=stack, opening=opening, result=result, reason=reason, start=r["start"],
-                         hit_tick=hit_tick))
+        alive, post_spots, ct_spots = {}, [], []
+        if plant is not None:
+            fp = fr.at(int(plant["tick"]))
+            if fp is not None:
+                al = fp[fp["is_alive"].astype(bool)]
+                alive = dict(T=int((al["team_num"] == 2).sum()), CT=int((al["team_num"] == 3).sum()))
+            f5 = fr.at(int(plant["tick"]) + int(5 * tps), floor=r["start"])
+            if f5 is not None:
+                post_spots = [p_ for p_ in (grid(x, y) for x, y in f5.loc[(f5["team_num"] == 2) & f5["is_alive"].astype(bool),
+                                                                         ["X", "Y"]].to_numpy()) if p_]
+        if fs is not None:
+            ct_spots = [p_ for p_ in (grid(x, y) for x, y in fs.loc[(fs["team_num"] == 3) & fs["is_alive"].astype(bool),
+                                                                   ["X", "Y"]].to_numpy()) if p_]
+        rows.append(dict(round=i, side=side, won=won, winner=None if r.get("winner") is None else
+                         ("T" if r["winner"] == 2 else "CT"), buy=buy, style=style, site=hit_site,
+                         hit_s=None if hit_s is None else round(hit_s), util=util, planted=plant is not None,
+                         plant_site=p_site, plant_tick=None if plant is None else int(plant["tick"]), defused=defused,
+                         exploded=exploded, setup=setup, stack=stack, opening=opening, result=result, reason=reason,
+                         start=r["start"], hit_tick=hit_tick, alive_at_plant=alive, post_spots=post_spots,
+                         ct_spots=ct_spots, nades=gl.get(i, [])))
 
         # ---- per player: holds (CT), retakes (CT), post-plants (T)
         if rd is None:
@@ -297,6 +402,8 @@ def summarise(rows) -> dict:
                 rush=dict(n=sum(1 for x in t if x["style"] == "rush"), w=sum(1 for x in t if x["style"] == "rush" and x["won"])),
                 execute=dict(n=sum(1 for x in t if x["style"] in ("execute", "fast execute")),
                              w=sum(1 for x in t if x["style"] in ("execute", "fast execute") and x["won"])),
+                contact=dict(n=sum(1 for x in t if x["style"] == "contact"),
+                             w=sum(1 for x in t if x["style"] == "contact" and x["won"])),
                 stacks={k: sum(1 for x in t if x["stack"] == k) for k in ("A", "B")})
 
 
@@ -333,6 +440,13 @@ def insights(tac: dict, mapname: str) -> dict:
         if s["stacks"].get(k, 0) >= 2:
             ideas.append(f"CTs stacked {k} with 3+ players in {s['stacks'][k]} T rounds: punish it by hitting "
                          f"{other} fast" + (f" ({pb[other]})" if pb.get(other) else "."))
+    contact = [x for x in t if x["style"] == "contact"]
+    loud = [x for x in t if x["style"] in ("execute", "fast execute")]
+    if not contact and len(loud) >= 3 and sum(1 for x in loud if not x["won"]) >= 2:
+        ideas.append(f"Executes lost {sum(1 for x in loud if not x['won'])} of {len(loud)} and no contact plays: CTs may be "
+                     f"waiting for your utility. {G['contact']}")
+    if len(contact) >= 2 and not any(x["won"] for x in contact):
+        failed.append(f"Contact plays lost all {len(contact)}.")
     pp = s["post_plant"]
     if pp["n"] >= 3 and pp["w"] / pp["n"] < 0.5:
         failed.append(f"Post-plant won only {pp['w']} of {pp['n']}.")
@@ -368,7 +482,7 @@ def best_spots(events, deaths, rounds, team_of, members, place_track) -> dict:
         if a is None:
             return None
         i = np.searchsorted(a[0], t, side="right") - 1
-        return a[1][i] if i >= 0 and a[1][i] else None
+        return callout(a[1][i]) if i >= 0 and a[1][i] else None
 
     out = {}
     for r in deaths.itertuples():

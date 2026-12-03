@@ -643,9 +643,12 @@ def squad_together(cur, player, bench: str | None = None) -> str:
 
 
 def _tactics_tab(cur):
-    import tactics_progress
     try:
-        return tactics_progress.tab(cur, _saved_squad())
+        import tactics
+    except ImportError:
+        return None
+    try:
+        return tactics.progress_tab(cur, _saved_squad())
     except Exception as e:
         from report_html import card
         return '<div class="grid">' + card("Tactics", f'<p class="muted">Tactics tab failed: {_e(e)}</p>', 12) + "</div>"
@@ -1056,6 +1059,7 @@ def render(title, period_txt, prev_txt, cur, prev, profile, player_name):
     tabs = [("overview", "Overview", overview), ("trends", "Trends", trends), ("metrics", "All metrics", metrics),
             ("maps", "Maps", maps_tab(cur)), ("squad", "Squad", _squad_tab(cur)), ("tactics", "Tactics", _tactics_tab(cur)),
             ("matches", "Matches", matches_tab)]
+    tabs = [x for x in tabs if x[2] is not None]
     nav = "".join(f'<button role="tab" type="button" data-tab="{k}" aria-selected="{"true" if i == 0 else "false"}">{lab}</button>'
                   for i, (k, lab, _) in enumerate(tabs))
     panels = "".join(f'<div class="panel" role="tabpanel" id="tab-{k}" {"" if i == 0 else "hidden"}>{b}</div>'

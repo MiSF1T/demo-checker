@@ -20,9 +20,9 @@ def side(sid, t):            # my team: T in rounds 1-2, CT in round 3
 
 def where(sid, t):
     """Scripted positions."""
-    if t < 3100:                                            # R1: Ts rush A at 0:17, plant 0:19
+    if t < 3100:                                            # R1: Ts run to A, plant 0:19
         if sid in MINE:
-            f = min(1, max(0, (t - 100) / (1200 - 100)))
+            f = min(1, max(0, (t - 100) / (800 - 100)))     # running (~230 u/s)
             return START[0] + f * (A[0] - START[0]), START[1] + f * (A[1] - START[1])
         return (B if sid == "9" else A)[0], 300.0
     if t < 8100:                                            # R2: Ts walk to B, arrive at 1:05
@@ -72,6 +72,11 @@ def test_tactics():
     assert me["costs"]["hold:died first"] == 1 and me["costs"]["hold:died untraded"] == 1
     s = tac["summary"]
     assert s["t_plans"] == {"rush A": dict(n=1, w=1), "execute B": dict(n=1, w=0)} and s["post_plant"] == dict(n=1, w=1)
+    # same walk into B without utility = contact play
+    events["grenades"] = events["grenades"].iloc[0:0]
+    events.pop("grenade_paths", None)
+    tac = tactics.analyse(ticks, deaths, events, ROUNDS, "1", side, MINE, {}, 64, "de_mirage")
+    assert tac["rounds"][1]["style"] == "contact"
 
 
 def test_best_spots_and_setup():
@@ -81,3 +86,18 @@ def test_best_spots_and_setup():
     sp = tactics.best_spots({}, deaths, ROUNDS, side, MINE, pt)
     assert sp["1"]["CT"][0] == ("Jungle", 2, 0) and sp["2"]["CT"][0] == ("Jungle", 0, 1)
     assert tactics.suggest_setup(sp, {"1": "me"}) == [("me", "Jungle", 2, 0)]
+
+
+def test_pro_aggregate():
+    from tactics import pro
+    ticks, deaths, events = build()
+    tac = tactics.analyse(ticks, deaths, events, ROUNDS, "1", side, MINE, {}, 64, "de_mirage")
+    keep = ("winner", "style", "site", "hit_s", "util", "planted", "plant_site", "setup", "stack", "alive_at_plant",
+            "post_spots", "ct_spots", "nades", "defused", "exploded")
+    rows = [{k: r.get(k) for k in keep} for r in tac["rounds"]]
+    rows[1]["nades"] = [["T", "smoke", "Palace", "CT", rows[1]["hit_s"] - 5, "2", 0]] * 2
+    pb = pro.aggregate([dict(map="de_mirage", demo="x", sites=["A", "B"], rounds=rows)] * 2)["de_mirage"]
+    assert pb["demos"] == 2 and pb["plans"]["rush A"] == [4, 4]      # R1 and R3 (the other team on T)
+    assert pb["exec_nades"]["B|smoke|Palace|CT"] == [4, 0]
+    html = pro.summary_html(pb)
+    assert "Palace → CT" in html and "rush A" in html

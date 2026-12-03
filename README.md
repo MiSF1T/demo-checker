@@ -125,7 +125,7 @@ The `.bat` files in `scripts/` are thin wrappers around these. Finding your CS2 
 | 📉 **Trends** | One bar per match from a dotted reference line (green = good side, red = bad side, brighter = further) · 3-match average · squad trading, spacing and flash support |
 | 📋 **All metrics** | Every stat: before → now · *Improved / Worse / Steady* |
 | 🗺️ **Maps** | Win % and rating per map · heatmaps of your kills, deaths and grenades |
-| ♟️ **Tactics** | Per map: T plans and CT site results over the period · what to try next · squad strategy (CT setup from your results, where each player wins on T, plans that work) · holds / retakes / post-plants per squad member |
+| ♟️ **Tactics** | Per map: T plans and CT site results over the period · what to try next · squad strategy (CT setup from your results, where each player wins on T, plans that work) · holds / retakes / post-plants per squad member · **deeper breakdowns that sharpen with more matches** (hit timing, hitting into stacks, buys, opening kills, retakes by numbers, your setups, post-plant spots, your recurring grenades) · **what pros do here** (from your pro playbook) |
 | 🤝 **Squad** | Leaderboard of you and the friends in your squad list (randoms never appear) · you vs your squad · Rating 3.0≈ sub-ratings · squad vs a benchmark team, switchable: **FACEIT Level 10** (default) or **Premier 20k–25k** · what to work on together · problems that keep coming back · **per map**: what goes right and wrong · **where each player struggles** (callouts with untraded deaths) · win rate solo / duo / stack · spacing, trading, flash-supported peeks · per friend: trades each way, flash help |
 | 🗂️ **Matches** | Every match with a link to its report |
 
@@ -194,7 +194,7 @@ Also needs **Node.js** (LTS, nodejs.org). Valve deletes demos after a while, so 
 | **Squad** | Teammates you queued with: the friends in *Settings › Your squad*, plus teammates who were on your team in another match you checked · randoms excluded |
 | **Traded** | A teammate killed your killer within 5 s |
 | **Spacing** | Distance to the nearest living teammate when you die, in metres and rifle run time: under 8 m (<1.5 s) close · 8–23 m (1.5–4 s) trade range · 23–38 m (4–7 s) far · more = alone. 1 game unit ≈ 1 inch; a rifle runs ~220 units/s |
-| **Round plans** | From positions and bomb events: *rush* = 2+ Ts on a site within 25 s, *execute* = 3+ grenades on the site just before, *late hit* = after 60 s. Sites come from the map's callouts. Heuristics: check the ▶ 2D replay when a label looks off |
+| **Round plans** | From positions and bomb events: *rush* = 2+ Ts on a site within 25 s, *execute* = 3+ grenades on the site just before, *contact* = no utility, walking in, *late hit* = after 60 s. Sites come from the map's callouts. Heuristics: check the ▶ 2D replay when a label looks off |
 | **Caught together** | Two squad members dead within 3 s, under 8 m apart, to the same enemy or a grenade. Only this is flagged; standing close in a choke or for an instant trade is not |
 | **Flash-supported fight** | A teammate's flash went off within 2.5 s and 30 m before the kill/death |
 | **CS Rating** | Read from the demo (the rating each player had going in + what the server predicted for a win/loss). Premier matches show the CS Rating, Competitive the skill group |
@@ -239,6 +239,16 @@ Results: `proDemo/calibration_report.txt`. To compare 2.0≈ and 3.0≈ on your 
 
 ---
 
+## ♟️ Pro playbook (optional)
+
+Learn from pro matches on your maps:
+
+1. Download pro demos (HLTV match pages → *GOTV Demo*), unzip the `.dem` files into **`proDemo/`**.
+2. Run **scripts/pro_playbook.bat**. New demos are parsed once and cached.
+3. The Tactics tabs then show **What pros do here**: their plans per site, the grenades thrown in their hits (from → lands at), flashes that blinded CTs, post-plant spots, CT setups and early utility.
+
+The readable summary is `proDemo/pro_playbook.md`: share it to refine the standard approaches in `src/tactics/playbook.py`.
+
 ## 📁 Files
 
 | Where | What |
@@ -246,7 +256,7 @@ Results: `proDemo/calibration_report.txt`. To compare 2.0≈ and 3.0≈ on your 
 | **`Demo Checker.bat`** | Start here |
 | `config.example.json` · `rating3_params.json` | Steam details template · Rating 3.0 calibration |
 | `scripts/` | Command-line shortcuts (`check.bat`, `progress.bat`, `get_latest.bat`, …) |
-| `src/` | The tool's code |
+| `src/` | The tool's code · `src/tactics/` = the optional Tactics add-on (the tool works without it) |
 | `docs/` · `tests/` | Dev story, screenshots · automated tests |
 | `results/<date>_<map>/` | One folder per match: `report.html`, `stats.json`, `duels.csv`, `shots.csv` · `players/<friend>/report.html` for each squad mate |
 | `results/_progress/` | Progress reports |

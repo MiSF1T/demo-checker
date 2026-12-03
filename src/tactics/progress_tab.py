@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import html
 
-import tactics
+from . import playbook, rounds as tactics
 
 _e = lambda s: html.escape(str(s), quote=True)
 
@@ -43,10 +43,109 @@ def _merge_spots(tacs, keep):
                   for side, s in sides.items()} for sid, sides in acc.items()}
 
 
+MIN = 4          # rounds before a breakdown row is shown as a result rather than "needs more data"
+
+
+def _wl_rows(groups: dict, label_order=None):
+    """{label: [won bools]} -> rows for metric_bars; thin groups greyed out with how many rounds they need."""
+    from report_html import grade
+    out = []
+    for lab in (label_order or sorted(groups, key=lambda k: -len(groups[k]))):
+        v = groups.get(lab) or []
+        if not v:
+            continue
+        w = sum(v)
+        if len(v) < MIN:
+            out.append((lab, 0, f"{w}–{len(v) - w} · needs {MIN - len(v)} more", "neutral", None, None))
+        else:
+            out.append((lab, w / len(v), f"{w / len(v) * 100:.0f}% · {w}–{len(v) - w}", grade(w / len(v), .55, .45), .5, None))
+    return out
+
+
+def deeper(rows, card, metric_bars, table) -> str:
+    """Breakdowns that sharpen as more matches come in."""
+    t = [x for x in rows if x["side"] == "T" and x["won"] is not None]
+    ct = [x for x in rows if x["side"] == "CT" and x["won"] is not None]
+    n = len(rows)
+    level = "early read" if n < 30 else "taking shape" if n < 80 else "reliable"
+    meter = (f'<p><b>{n} rounds</b> analysed on this map ({len(t)} T, {len(ct)} CT): <b>{level}</b>. '
+             f'Rows with fewer than {MIN} rounds are greyed out until there is enough data.</p>')
+    blocks = []
+
+    def bars(title, groups, order=None, desc=""):
+        rr = _wl_rows(groups, order)
+        if rr:
+            blocks.append(card(title, metric_bars(rr) + (f'<p class="desc">{desc}</p>' if desc else ""), 6))
+
+    tb = {"rush (≤25 s)": [], "25–45 s": [], "45–60 s": [], "after 60 s": [], "no hit": []}
+    for x in t:
+        h = x.get("hit_s")
+        k = "no hit" if h is None else "rush (≤25 s)" if h <= 25 else "25–45 s" if h <= 45 else "45–60 s" if h <= 60 else "after 60 s"
+        tb[k].append(bool(x["won"]))
+    bars("T: when you hit", tb, list(tb), "Round win % by the time your team reached a site.")
+    st = {}
+    for x in t:
+        if x.get("stack") and x.get("site"):
+            st.setdefault("into the stack" if x["site"] == x["stack"] else "away from the stack", []).append(bool(x["won"]))
+    bars("T: CTs stacked a site", st, ["into the stack", "away from the stack"],
+         "Rounds where 3+ CTs sat on one site at 0:15.")
+    for side, rr in (("T", t), ("CT", ct)):
+        g = {}
+        for x in rr:
+            if x.get("buy"):
+                g.setdefault(x["buy"], []).append(bool(x["won"]))
+        bars(f"{side}: by buy", g, ["full", "force", "eco"])
+        g = {}
+        for x in rr:
+            if x.get("opening"):
+                g.setdefault(f"opening kill {x['opening']}", []).append(bool(x["won"]))
+        bars(f"{side}: after the opening kill", g, ["opening kill won", "opening kill lost"],
+             "How often the first kill of the round turns into the round.")
+    g = {}
+    for x in ct:
+        a = x.get("alive_at_plant") or {}
+        if x["planted"] and a:
+            d = a.get("CT", 0) - a.get("T", 0)
+            g.setdefault("more CTs" if d > 0 else "even" if d == 0 else "fewer CTs", []).append(bool(x["won"]))
+    bars("CT: retakes by numbers", g, ["more CTs", "even", "fewer CTs"], "Players alive on each side when the bomb went down.")
+    g = {}
+    for x in ct:
+        s = x.get("setup") or {}
+        if s:
+            g.setdefault(" · ".join(f"{v} {k}" for k, v in s.items() if k != "other"), []).append(bool(x["won"]))
+    bars("CT: your setups", g, None, "Players per site at 0:15.")
+    g = {}
+    for x in t:
+        if x["planted"]:
+            for spot in set(x.get("post_spots") or []):
+                g.setdefault(spot, []).append(bool(x["won"]))
+    bars("T: post-plant spots", g, None, "Callouts your team held 5 s after planting, and how those rounds ended.")
+
+    # your own utility: throw spot -> landing spot, in T hits
+    lu = {}
+    for x in t:
+        for side, kind, frm, to, secs, sid, blinded in (tuple(v) for v in x.get("nades") or []):
+            if side != "T" or not frm or not to or kind not in ("smoke", "flash", "molotov", "he"):
+                continue
+            a = lu.setdefault((kind, frm, to), dict(n=0, w=0, bl=0))
+            a["n"] += 1
+            a["w"] += bool(x["won"])
+            a["bl"] += blinded
+    top = sorted(((k, a) for k, a in lu.items() if a["n"] >= 2), key=lambda kv: (-kv[1]["n"], -kv[1]["w"]))[:12]
+    if top:
+        rows_ = [[k[0], f"{k[1]} → {k[2]}", str(a["n"]), f'{a["w"] / a["n"] * 100:.0f}%',
+                  f'{a["bl"] / a["n"]:.1f}' if k[0] == "flash" else ""] for k, a in top]
+        blocks.append(card("T: your grenades that keep coming up", table(["", "Thrown from → lands at", "Times", "Round won",
+                                                                           "Enemies blinded"], rows_, "sb", (2, 3, 4))
+                           + '<p class="desc">Grouped by callout. Compare with the pro list when you have a pro playbook '
+                             '(scripts/pro_playbook.bat).</p>', 12))
+    return card("How much data", meter, 12) + "".join(blocks)
+
+
 def tab(cur, saved: set[str]) -> str:
     import progress as P
-    from report_html import card, kpi, grade, table, holds_table, metric_bars
-    import playbook
+    from report_html import card, kpi, grade, table, metric_bars
+    from .report import holds_table
 
     ms = [x for x in cur if x.get("tac") and x["tac"].get("rounds")]
     if not ms:
@@ -110,5 +209,17 @@ def tab(cur, saved: set[str]) -> str:
                        + '</ul>', 6)
                 + card("Squad strategy", plan or '<p class="muted">Needs more kills per callout to suggest spots.</p>', 12)
                 + (card("Site holds, retakes and post-plants", holds_table(dict(players=players, names=names), names)
-                        + '<p class="desc">Your squad over these matches.</p>', 12) if players else ""))
+                        + '<p class="desc">Your squad over these matches.</p>', 12) if players else "")
+                + pro_card(mp, card)
+                + f'<details class="deeper"><summary>Deeper breakdowns for {_e(label)}</summary><div class="grid">'
+                + deeper(rows, card, metric_bars, table) + '</div></details>')
     return '<div class="grid">' + out + "</div>"
+
+
+def pro_card(mp, card) -> str:
+    """What pros do on this map, from proDemo/pro_playbook.json (scripts/pro_playbook.bat)."""
+    from . import pro
+    pb = pro.load().get(mp)
+    if not pb:
+        return ""
+    return card("What pros do here", pro.summary_html(pb), 12, sub=f'{pb.get("rounds", 0)} pro rounds analysed')
