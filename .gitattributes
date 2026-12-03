@@ -1,0 +1,7 @@
+* text=auto
+# Windows batch files must keep CRLF line endings or cmd.exe misreads them
+*.bat text eol=crlf
+*.py  text eol=lf
+*.js  text eol=lf
+*.md  text eol=lf
+*.png binary

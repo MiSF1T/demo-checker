@@ -1,0 +1,356 @@
+"""The single-page interface served by app.py (same theme as the match reports)."""
+from report_html import CSS as THEME
+
+
+def page(token: str) -> str:
+    return (HTML.replace("__THEME__", THEME).replace("__CSS__", CSS).replace("__JS__", JS)
+            .replace("__TOKEN__", token))
+
+
+HTML = r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0a1220">
+<title>Demo Checker</title><style>__THEME____CSS__</style></head>
+<body><div class="viz-root"><div class="stars" aria-hidden="true"></div>
+<div class="app">
+ <aside class="side">
+  <div class="brand"><span class="logo">◎</span><div><b>Demo Checker</b><small>CS2 match analysis</small></div></div>
+  <nav id="nav">
+   <button data-v="home" class="on"><i>⌂</i>Home</button>
+   <button data-v="demos"><i>▤</i>Demos <span class="badge" id="nb-new" hidden></span></button>
+   <button data-v="reports"><i>◫</i>Match reports</button>
+   <button data-v="progress"><i>↗</i>Progress</button>
+   <button data-v="download"><i>⇣</i>Download latest</button>
+   <button data-v="settings"><i>⚙</i>Settings <span class="badge warn" id="nb-set" hidden>!</span></button>
+   <button data-v="tools"><i>⚒</i>Tools</button>
+  </nav>
+  <div class="me" id="me"></div>
+ </aside>
+ <main>
+  <div id="toast" role="status"></div>
+  <section class="view" id="v-home"></section>
+  <section class="view" id="v-demos" hidden></section>
+  <section class="view" id="v-reports" hidden></section>
+  <section class="view" id="v-progress" hidden></section>
+  <section class="view" id="v-download" hidden></section>
+  <section class="view" id="v-settings" hidden></section>
+  <section class="view" id="v-tools" hidden></section>
+ </main>
+</div>
+<div class="console" id="console" hidden>
+ <div class="c-head"><span class="c-dot" id="c-dot"></span><b id="c-title">Console</b><span class="muted" id="c-time"></span>
+  <span class="grow"></span>
+  <button class="btn ghost sm" id="c-stop">Stop</button><button class="btn ghost sm" id="c-size" title="Expand / shrink">⤢</button>
+  <button class="btn ghost sm" id="c-hide" title="Hide">✕</button></div>
+ <pre id="c-log"></pre>
+ <form class="c-in" id="c-form"><span class="muted">Answer a question from the running task:</span>
+  <input id="c-input" autocomplete="off" placeholder="type and press Enter (e.g. a Steam Guard code)">
+  <label class="chk"><input type="checkbox" id="c-secret"> hide</label><button class="btn sm">Send</button></form>
+</div>
+<div class="modal" id="modal" hidden><div class="m-box"><h3 id="m-title"></h3><div id="m-body"></div>
+ <div class="m-act"><button class="btn ghost" id="m-cancel">Cancel</button><button class="btn danger" id="m-ok">Continue</button></div></div></div>
+</div>
+<script>const TOKEN="__TOKEN__";__JS__</script></body></html>"""
+
+CSS = r"""
+[hidden]{display:none!important}
+body{overflow-x:hidden}
+.app{position:relative;display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100vh}
+.side{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:18px;padding:22px 14px;
+background:linear-gradient(180deg,rgba(10,20,32,.92),rgba(10,20,32,.75));border-right:1px solid var(--border);backdrop-filter:blur(8px)}
+.brand{display:flex;gap:10px;align-items:center;padding:0 8px}
+.logo{width:38px;height:38px;border-radius:8px;display:grid;place-items:center;font-size:20px;color:#fff;
+background:linear-gradient(135deg,#35adbd,#2a6fd6 55%,#7a1c2a)}
+.brand b{display:block;color:#fff;font-weight:600} .brand small{color:var(--text-secondary);font-size:11.5px}
+#nav{display:flex;flex-direction:column;gap:2px}
+#nav button{all:unset;cursor:pointer;display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:6px;color:#b9c9d4;font-size:14px}
+#nav button i{font-style:normal;width:20px;text-align:center;color:var(--text-secondary)}
+#nav button:hover{background:rgba(255,255,255,.05);color:#fff}
+#nav button.on{background:linear-gradient(90deg,rgba(53,173,189,.28),rgba(53,173,189,.06));color:#fff;box-shadow:inset 2px 0 0 var(--accent)}
+#nav button.on i{color:var(--accent)}
+.badge{margin-left:auto;background:var(--series-1);color:#041014;font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px}
+.badge.warn{background:var(--warning)}
+.me{margin-top:auto;display:flex;gap:10px;align-items:center;padding:10px;border-radius:8px;background:rgba(255,255,255,.04)}
+.me .av{width:42px;height:42px;padding:2px;border-radius:4px} .me .av .initials{font-size:15px}
+.me b{display:block;color:#fff;font-size:13.5px} .me small{color:var(--text-secondary);font-size:11.5px}
+main{padding:26px 28px 200px;max-width:1500px;width:100%}
+.view h1.vt{font-size:24px;font-weight:400;color:#fff;margin:0 0 4px} .vsub{color:var(--text-secondary);margin:0 0 18px}
+.btn{font:inherit;font-size:14px;border:0;border-radius:6px;padding:9px 16px;cursor:pointer;color:#fff;
+background:linear-gradient(90deg,#1f9fb0,#2a6fd6);display:inline-flex;align-items:center;gap:8px}
+.btn{text-decoration:none} .btn:hover{filter:brightness(1.12)} .btn:disabled{opacity:.45;cursor:not-allowed;filter:none}
+.btn.ghost{background:rgba(255,255,255,.06);border:1px solid var(--border)} .btn.danger{background:linear-gradient(90deg,#b8323a,#7a1c2a)}
+.btn.sm{padding:5px 10px;font-size:12.5px} .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grow{flex:1}
+.hero-mini{display:flex;gap:18px;align-items:center;padding:20px 22px;border-radius:8px;margin-bottom:18px;border:1px solid var(--border);
+background:linear-gradient(100deg,rgba(53,173,189,.22),rgba(10,20,32,.65) 45%,rgba(110,26,38,.35))}
+.hero-mini .av{width:84px;height:84px} .hero-mini h2{margin:0;font-size:24px;font-weight:400;color:#fff}
+.kpis{margin-left:auto;display:flex;gap:26px}
+.kpis span{display:flex;flex-direction:column;font-size:11px;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.08em;text-align:right}
+.kpis b{font-size:26px;color:#fff;font-weight:600;text-transform:none;letter-spacing:0}
+.checklist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.checklist li{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:6px;background:var(--panel-2)}
+.checklist li.ok{opacity:.65} .checklist .ic{flex:none}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.mcard{display:block;text-decoration:none;color:inherit;border-radius:8px;padding:14px 16px;border:1px solid var(--border);
+background:var(--panel);transition:transform .12s,border-color .12s}
+.mcard:hover{transform:translateY(-2px);border-color:rgba(87,203,222,.5)}
+.mc-top{display:flex;align-items:center;gap:8px} .mc-map{color:#fff;font-size:17px;text-transform:capitalize}
+.mc-date{color:var(--text-secondary);font-size:12px;margin-top:2px} .mc-score{margin-left:auto} .mc-score .pill{margin:0;white-space:nowrap}
+.mc-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px}
+.mc-stats span{font-size:11px;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.05em}
+.mc-stats b{display:block;font-size:18px;color:#fff;font-weight:500;text-transform:none;letter-spacing:0}
+.rate{height:4px;border-radius:2px;background:rgba(255,255,255,.07);margin-top:12px;overflow:hidden}
+.rate i{display:block;height:100%;border-radius:2px}
+.rate i.good{background:var(--good)} .rate i.critical{background:var(--critical)} .rate i.neutral{background:var(--series-1)}
+.tbl-wrap{overflow:auto;max-height:62vh;border-radius:6px}
+table.dem td,table.dem th{white-space:nowrap} table.dem td.fn{max-width:340px;overflow:hidden;text-overflow:ellipsis}
+table.dem thead th{position:sticky;top:0;background:#0d1828;z-index:1}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:6px;overflow:hidden}
+.seg button{all:unset;cursor:pointer;padding:6px 12px;font-size:13px;color:#b9c9d4} .seg button.on{background:rgba(53,173,189,.25);color:#fff}
+.field{display:grid;gap:6px;margin-bottom:14px} .field label{font-size:12.5px;color:#c9d6df}
+.field input{font:inherit;font-size:14px;color:#fff;background:rgba(0,0,0,.35);border:1px solid var(--border);border-radius:6px;padding:9px 11px;outline:none}
+.field input:focus{border-color:var(--accent)} .help{font-size:12px;color:var(--text-secondary)} .help a{color:var(--accent)}
+.plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:10px}
+.plist button{all:unset;cursor:pointer;padding:9px 12px;border-radius:6px;background:var(--panel-2);border:1px solid var(--border)}
+.plist button:hover{border-color:var(--accent)} .plist small{color:var(--text-secondary);margin-left:6px}
+.dirs{list-style:none;padding:0;margin:0 0 10px;display:grid;gap:6px}
+.chk{display:flex;align-items:center;gap:8px;cursor:pointer;color:#fff;font-weight:500} .chk input{width:16px;height:16px}
+#s-workers{font:inherit;color:#fff;background:rgba(0,0,0,.35);border:1px solid var(--border);border-radius:6px;padding:8px 10px;width:100%}
+.sugg{width:100%;border-collapse:collapse;font-size:13px}.sugg th{text-align:left;color:var(--text-secondary);font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.04em;padding:6px 8px;border-bottom:1px solid var(--border)}.sugg td{padding:8px;border-bottom:1px solid rgba(255,255,255,.05);vertical-align:middle}
+.dirs li{display:flex;gap:8px;align-items:center;padding:7px 10px;border-radius:6px;background:var(--panel-2);font-size:13px;word-break:break-all}
+.period{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px} @media(max-width:1200px){.period{grid-template-columns:repeat(3,1fr)}}
+.period button{all:unset;cursor:pointer;padding:16px;border-radius:8px;background:var(--panel);border:1px solid var(--border);text-align:center}
+.period button:hover{border-color:var(--accent)} .period b{display:block;font-size:20px;color:#fff;font-weight:500} .period span{font-size:12px;color:var(--text-secondary)}
+.empty{padding:30px;text-align:center;color:var(--text-secondary)}
+#toast{position:fixed;top:16px;right:20px;z-index:60;max-width:420px;padding:10px 14px;border-radius:6px;background:#e6eef4;color:#0a1220;
+font-size:13.5px;opacity:0;transform:translateY(-6px);transition:.18s;pointer-events:none} #toast.on{opacity:1;transform:none}
+#toast.err{background:#ffd9d9;color:#5a0b0b}
+.console{position:fixed;left:240px;right:0;bottom:0;z-index:40;background:rgba(6,11,20,.96);border-top:1px solid var(--border);
+backdrop-filter:blur(8px);display:flex;flex-direction:column;height:260px}
+.console.big{height:70vh}
+.c-head{display:flex;align-items:center;gap:10px;padding:8px 16px;border-bottom:1px solid var(--border)} .c-head b{color:#fff;font-weight:500}
+.c-dot{width:9px;height:9px;border-radius:50%;background:var(--neutral)} .c-dot.run{background:var(--series-1);box-shadow:0 0 0 0 rgba(53,173,189,.6);animation:pulse 1.4s infinite}
+.c-dot.ok{background:var(--good)} .c-dot.bad{background:var(--critical)}
+@keyframes pulse{70%{box-shadow:0 0 0 8px rgba(53,173,189,0)}100%{box-shadow:0 0 0 0 rgba(53,173,189,0)}}
+#c-log{flex:1;margin:0;padding:10px 16px;overflow:auto;font:12.5px/1.5 ui-monospace,Consolas,monospace;color:#c9d6df;white-space:pre-wrap}
+.c-in{display:flex;gap:8px;align-items:center;padding:8px 16px;border-top:1px solid var(--border);font-size:12.5px}
+.c-in input#c-input{flex:1;font:inherit;font-size:13px;color:#fff;background:rgba(0,0,0,.4);border:1px solid var(--border);border-radius:5px;padding:6px 9px}
+.chk{display:inline-flex;gap:5px;align-items:center;color:var(--text-secondary)}
+.modal{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.6);display:grid;place-items:center}
+.m-box{width:min(560px,92vw);background:#0e1828;border:1px solid var(--border);border-radius:10px;padding:20px 22px}
+.m-box h3{margin:0 0 10px;color:#fff;font-weight:500} .m-act{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+.note{font-size:12.5px;color:var(--text-secondary);margin-top:10px}
+.ready{display:flex;align-items:center;gap:14px;padding:14px 18px;margin-bottom:16px;border-radius:8px;border:1px solid rgba(10,172,35,.45);
+background:linear-gradient(90deg,rgba(10,172,35,.16),rgba(10,20,32,.6))} .ready b{display:block;color:#fff;font-weight:500} .ready small{color:var(--text-secondary)}
+@media(max-width:900px){.app{grid-template-columns:1fr}.side{position:relative;height:auto}.console{left:0}#nav{flex-direction:row;flex-wrap:wrap}.me{display:none}}
+"""
+
+JS = r"""
+const $=s=>document.querySelector(s), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S=null, logNext=0, polling=null, demoFilter='new', lastTask='', progReady=null;
+const api=async(path,body)=>{const r=await fetch(path,{method:body?'POST':'GET',headers:{'X-Token':TOKEN,'Content-Type':'application/json'},
+  body:body?JSON.stringify(body):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.statusText);return j;};
+function toast(m,err){const t=$('#toast');t.textContent=m;t.className='on'+(err?' err':'');clearTimeout(t._t);t._t=setTimeout(()=>t.className='',3600);}
+const pct=v=>v==null?'—':Math.round(v*100)+'%', f2=v=>v==null?'—':(+v).toFixed(2), f0=v=>v==null?'—':Math.round(v);
+const when=s=>{if(!s)return'';const d=new Date(s);return isNaN(d)?s:d.toLocaleDateString(undefined,{day:'2-digit',month:'short',year:'numeric'})+' '+d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})};
+const rcls=r=>r==null?'neutral':r>=1.15?'good':r<0.85?'critical':'neutral';
+function avatar(p){const n=(p.name||S.settings.player||'?');return `<div class="av">${p.avatar?`<img src="${p.avatar}" alt="">`:`<span class="initials">${esc(n.slice(0,2).toUpperCase())}</span>`}</div>`;}
+function card(t,body,span=12,sub=''){return `<section class="card s${span}"><header><h2>${esc(t)}</h2>${sub?`<small>${esc(sub)}</small>`:''}</header><div class="cb">${body}</div></section>`;}
+function show(v){document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  document.querySelectorAll('.view').forEach(x=>x.hidden=x.id!=='v-'+v);history.replaceState(null,'','#'+v);}
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+
+async function load(){try{S=await api('/api/state');}catch(e){toast('Could not load: '+e.message,true);return;}render();
+  if(S.task.running){openConsole();poll();}}
+async function run(body,okMsg){try{await api('/api/run',body);openConsole(true);poll();if(okMsg)toast(okMsg);}catch(e){toast(e.message,true);}}
+async function save(body,msg){try{await api('/api/run',body);toast(msg||'Saved');await load();}catch(e){toast(e.message,true);}}
+
+/* ---------------- console ---------------- */
+function openConsole(reset){$('#console').hidden=false;if(reset){logNext=0;$('#c-log').textContent='';}}
+async function poll(){clearTimeout(polling);try{const t=await api('/api/log?since='+logNext);
+  if(t.reset){$('#c-log').textContent='';}const pre=$('#c-log'),atEnd=pre.scrollTop+pre.clientHeight>=pre.scrollHeight-30;
+  pre.textContent+=t.text;logNext=t.next;if(atEnd)pre.scrollTop=pre.scrollHeight;
+  $('#c-title').textContent=t.label||'Console';$('#c-dot').className='c-dot '+(t.running?'run':t.rc===0?'ok':t.rc==null?'':'bad');
+  $('#c-stop').hidden=!t.running;$('#c-form').style.display=t.running?'flex':'none';
+  if(t.running){polling=setTimeout(poll,600);lastTask=t.name;}
+  else if(lastTask){const n=lastTask;lastTask='';await load();finished(n,t.rc);}
+ }catch(e){polling=setTimeout(poll,2000);}}
+function finished(name,rc){if(rc!==0){toast('Stopped before finishing: see the console',true);return;}
+  if(name==='progress'&&S.progress[0]){progReady=S.progress[0];renderProgress();toast('Progress report ready');show('progress');}
+  else if(['analyse','analyse_new','download','rerun_all'].includes(name)){toast('Done: new reports are under Match reports');}
+  else toast('Done');}
+$('#c-stop').onclick=()=>api('/api/run',{action:'stop'}).then(()=>toast('Stopping…'));
+$('#c-hide').onclick=()=>$('#console').hidden=true; $('#c-size').onclick=()=>$('#console').classList.toggle('big');
+$('#c-form').onsubmit=async e=>{e.preventDefault();const i=$('#c-input');try{await api('/api/run',{action:'input',text:i.value,secret:$('#c-secret').checked});i.value='';poll();}catch(x){toast(x.message,true);}};
+
+/* ---------------- modal ---------------- */
+function confirmBox(title,html,okText){return new Promise(res=>{$('#m-title').textContent=title;$('#m-body').innerHTML=html;$('#m-ok').textContent=okText||'Continue';
+  $('#modal').hidden=false;const done=v=>{$('#modal').hidden=true;res(v);};$('#m-ok').onclick=()=>done(true);$('#m-cancel').onclick=()=>done(false);});}
+
+/* ---------------- views ---------------- */
+function render(){
+  const p=S.profile||{}, demos=S.demos, nNew=demos.filter(d=>!d.analysed).length, m=S.matches;
+  $('#me').innerHTML=avatar(p)+`<div><b>${esc(p.name||S.settings.player||'No player set')}</b><small>${esc(p.location||(S.settings.player?'':'set it in Settings'))}</small></div>`;
+  const nb=$('#nb-new');nb.hidden=!nNew;nb.textContent=nNew;$('#nb-set').hidden=!!S.settings.player;
+  renderHome(p,demos,nNew,m);renderDemos();renderReports();renderProgress();renderDownload();renderSettings();renderTools();
+}
+
+function matchCard(x){const res=x.won>x.lost?'good':x.lost>x.won?'critical':'neutral';
+  const w=x.rating==null?0:Math.max(4,Math.min(100,(x.rating-0.4)/1.4*100));
+  return `<a class="mcard" href="${esc(x.url)}" target="_blank" rel="noopener"><div class="mc-top"><span class="mc-map">${esc(x.map.replace('de_',''))}</span>
+  <span class="mc-score"><span class="pill ${res}">${x.won??'?'} : ${x.lost??'?'}</span></span></div><div class="mc-date">${esc(when(x.time))}</div>
+  <div class="mc-stats"><span><b>${f2(x.rating)}</b>rating ${esc(x.rating_kind||'')}</span><span><b>${x.kills??'—'}/${x.deaths??'—'}</b>K/D</span><span><b>${f0(x.adr)}</b>ADR</span></div>
+  <div class="rate" title="Rating ${esc(x.rating_kind||'')}"><i class="${rcls(x.rating)}" style="width:${w}%"></i></div></a>`;}
+
+function renderHome(p,demos,nNew,m){
+  const last=m[0], avg=m.slice(0,10).filter(x=>x.rating!=null), avgR=avg.length?avg.reduce((a,x)=>a+x.rating,0)/avg.length:null;
+  const steps=[[!!S.settings.player,'Choose your player','settings'],[demos.length>0,'Download a match in CS2 (Watch › Your Matches) or set up automatic download','download'],
+    [m.length>0,'Analyse your first demo','demos'],[S.config.has_api_key&&!!S.config.bot_user,'Optional: set up automatic download of your latest match','settings']];
+  const todo=steps.slice(0,3).filter(s=>!s[0]).length;
+  $('#v-home').innerHTML=`<div class="hero-mini">${avatar(p)}<div><h2>${esc(p.name||S.settings.player||'Welcome')}</h2>
+   <div class="muted">${esc(p.location||'')}${p.level!=null?' · Steam level '+esc(p.level):''}</div></div>
+   <div class="kpis"><span><b>${demos.length}</b>demos found</span><span><b>${demos.length-nNew}</b>analysed</span><span><b>${nNew}</b>new</span>
+   <span><b>${f2(avgR)}</b>avg rating (last ${avg.length})</span></div></div>
+  <div class="grid">
+   ${card('Quick actions',`<div class="row">
+     <button class="btn" ${nNew&&S.settings.player?'':'disabled'} onclick="run({action:'analyse_new'})">${nNew?`▶ Analyse ${nNew} new demo${nNew==1?'':'s'}`:'✓ No new demos'}</button>
+     <button class="btn ghost" onclick="show('download')">⇣ Download latest match</button>
+     <button class="btn ghost" ${m.length?'':'disabled'} onclick="run({action:'progress',days:7})">↗ Progress: last 7 days</button>
+     ${last?`<a class="btn ghost" href="${esc(last.url)}" target="_blank" rel="noopener">◫ Open latest report</a>`:''}</div>`,todo?8:12)}
+   ${todo?card('Getting started',`<ul class="checklist">${steps.map(s=>`<li class="${s[0]?'ok':''}"><span class="ic ${s[0]?'good':''}" style="${s[0]?'background:var(--good)':''}">${s[0]?'✓':''}</span>
+     <span class="grow">${esc(s[1])}</span>${s[0]?'':`<button class="btn sm ghost" onclick="show('${s[2]}')">Go</button>`}</li>`).join('')}</ul>`,4):''}
+   ${card('Recent matches',m.length?`<div class="mgrid">${m.slice(0,8).map(matchCard).join('')}</div>`:'<div class="empty">No reports yet.</div>',12,m.length?'click a match to open its report':'')}
+  </div>`;
+}
+
+function renderDemos(){
+  const d=S.demos, rows=d.filter(x=>demoFilter==='all'||(demoFilter==='new'?!x.analysed:x.analysed));
+  const body=rows.length?`<div class="tbl-wrap"><table class="dem"><thead><tr><th><input type="checkbox" id="sel-all" aria-label="select all"></th><th>Played</th><th>Status</th>
+   <th>Map</th><th class="n">Rating</th><th class="n">Size</th><th>File</th><th></th></tr></thead><tbody>${rows.map(x=>`<tr>
+   <td><input type="checkbox" class="sel" value="${esc(x.path)}" ${x.analysed?'':'checked'}></td><td>${esc(when(x.played))}${x.time_source==='file'?' <span class="muted" title="No match info file next to this demo: this is when the file was downloaded, not when the match was played">≈</span>':''}</td>
+   <td>${x.analysed?'<span class="pill good">analysed</span>':'<span class="pill warning">new</span>'}</td><td>${esc(x.map||'')}</td>
+   <td class="n">${f2(x.rating)}</td><td class="n">${x.size_mb} MB</td><td class="fn" title="${esc(x.path)}">${esc(x.name)}</td>
+   <td>${x.report_url?`<a href="${esc(x.report_url)}" target="_blank" rel="noopener">report →</a>`:''}</td></tr>`).join('')}</tbody></table></div>`
+   :`<div class="empty">${demoFilter==='new'?'Every demo already has a report. 🎯':'No demos found.'}</div>`;
+  $('#v-demos').innerHTML=`<h1 class="vt">Demos</h1><p class="vsub">Every demo found on this PC. New ones have no report yet.</p>
+  <div class="grid">${card('Demos on this PC',`<div class="row" style="margin-bottom:12px">
+    <div class="seg">${['new','analysed','all'].map(f=>`<button class="${demoFilter===f?'on':''}" onclick="demoFilter='${f}';renderDemos()">${f[0].toUpperCase()+f.slice(1)} (${f==='all'?d.length:d.filter(x=>f==='new'?!x.analysed:x.analysed).length})</button>`).join('')}</div>
+    <span class="grow"></span><button class="btn ghost" onclick="load().then(()=>toast('Refreshed'))">↻ Refresh</button>
+    <button class="btn ghost" onclick="analyseSel()">Analyse selected</button>
+    <button class="btn" ${d.some(x=>!x.analysed)?'':'disabled'} onclick="run({action:'analyse_new'})">▶ Analyse all new</button></div>${body}
+    <p class="note">Selecting an analysed demo analyses it again and replaces its report. ≈ = no match info file next to the demo, so the date is when it was downloaded. ${S.demo_error?'Error: '+esc(S.demo_error):''}</p>`,12,
+    `searching ${S.searched_dirs.length} folder(s)`)}</div>`;
+  const sa=$('#sel-all');if(sa)sa.onchange=()=>document.querySelectorAll('.sel').forEach(c=>c.checked=sa.checked);
+}
+window.analyseSel=()=>{const f=[...document.querySelectorAll('.sel:checked')].map(c=>c.value);if(!f.length)return toast('Select at least one demo',true);run({action:'analyse',files:f});};
+
+function renderReports(){const m=S.matches;
+  $('#v-reports').innerHTML=`<h1 class="vt">Match reports</h1><p class="vsub">${m.length} match${m.length==1?'':'es'} analysed. Each opens in a new tab.</p>
+  ${m.length?`<div class="mgrid">${m.map(matchCard).join('')}</div>`:'<div class="empty">No reports yet: analyse some demos first.</div>'}`;}
+
+function renderProgress(){const pp=S.progress, n=S.matches.length;
+  const opts=[[7,'7 days'],[14,'2 weeks'],[30,'1 month'],[90,'3 months'],['all','All time']];
+  $('#v-progress').innerHTML=`<h1 class="vt">Progress</h1><p class="vsub">What improved and what didn't over a period, compared with the same length of time before it.</p>
+  ${progReady?`<div class="ready"><span class="ic" style="background:var(--good)">✓</span><div class="grow"><b>Your progress report is ready</b><small>${esc(progReady.name)}</small></div>
+   <a class="btn" href="${esc(progReady.url)}" target="_blank" rel="noopener" onclick="progReady=null;setTimeout(renderProgress,50)">Open report ↗</a></div>`:''}
+  <div class="grid">${card('New progress report',`<div class="period">${opts.map(o=>`<button ${n?'':'disabled'} onclick="run(${o[0]==='all'?"{action:'progress',all:true}":`{action:'progress',days:${o[0]}}`})"><b>${o[1]}</b><span>${o[0]==='all'?'every match':'vs the '+o[1]+' before'}</span></button>`).join('')}</div>
+   <div class="row" style="margin-top:14px"><div class="field" style="margin:0"><label>From</label><input type="date" id="p-from"></div>
+   <div class="field" style="margin:0"><label>To</label><input type="date" id="p-to"></div><button class="btn ghost" style="align-self:end" onclick="customProg()">Custom period</button></div>`,7)}
+  ${card('Saved progress reports',pp.length?`<ul class="dirs">${pp.map((x,i)=>`<li><span class="grow">${i==0?'<span class="pill good">latest</span> ':''}${esc(x.name)}</span><a href="${esc(x.url)}" target="_blank" rel="noopener">open →</a></li>`).join('')}</ul>`:'<div class="empty">None yet.</div>',5)}</div>`;}
+window.customProg=()=>{const f=$('#p-from').value,t=$('#p-to').value;if(!f)return toast('Pick a start date',true);run({action:'progress',from:f,to:t});};
+
+function renderDownload(){const c=S.config, ready=c.has_api_key&&c.steamid64&&c.auth_code&&c.known_code&&c.bot_user;
+  $('#v-download').innerHTML=`<h1 class="vt">Download latest match</h1><p class="vsub">Gets your newest Premier/Competitive demo from Valve, saves it in <code>demos</code> and analyses it.</p>
+  <div class="grid">${card('Download',ready?`
+   <label class="chk" style="margin-bottom:12px"><input type="checkbox" id="d-all"> every new match since the last download (not just the newest)</label>
+   ${c.has_login_token||c.has_bot_pass?`<p class="help">Signed in as <b>${esc(c.bot_user)}</b> (saved login).</p>`:`<div class="field"><label>Steam password for ${esc(c.bot_user)} (first login only, not saved)</label><input type="password" id="d-pw" autocomplete="current-password"></div>`}
+   ${S.node?'':'<p class="help" style="color:#ffd166">Node.js is required: install the LTS version from <a href="https://nodejs.org/en/download" target="_blank" rel="noopener">nodejs.org</a>, then reopen Demo Checker.</p>'}
+   <button class="btn" ${S.node&&S.settings.player?'':'disabled'} onclick="dl()">⇣ Download and analyse</button>
+   <p class="note">If Steam asks for a Steam Guard code, type it into the console at the bottom and press Enter. Valve keeps demos only for a limited time, so download soon after playing.</p>`
+   :`<p>Steam details are missing. Fill them in under <a href="#" onclick="show('settings');return false">Settings › Demo download</a> first.</p>`,7)}
+  ${card('How it works',`<ol class="help" style="padding-left:18px;line-height:1.7;margin:0"><li>The Steam Web API gives the share code of each new match.</li>
+   <li>CS2's matchmaking servers turn it into a download link; this needs a Steam login (use a secondary account if you can, a main-account login kicks you out of a running game).</li>
+   <li>The demo is downloaded to <code>demos</code> and analysed.</li></ol>`,5)}</div>`;}
+window.dl=()=>run({action:'download',all:$('#d-all')?.checked,password:$('#d-pw')?.value||''});
+
+function renderSettings(){const s=S.settings,c=S.config, latest=S.demos[0];
+  $('#v-settings').innerHTML=`<h1 class="vt">Settings</h1><p class="vsub">Saved in this folder: <code>checker_settings.json</code> and <code>config.json</code> (keep that one private).</p>
+  <div class="grid">
+  ${card('Your player',`<div class="field"><label>SteamID64 or in-game name</label><input id="s-player" value="${esc(s.player)}" placeholder="7656119…"></div>
+    <div class="row"><button class="btn" onclick="save({action:'settings',player:$('#s-player').value},'Player saved')">Save</button>
+    <button class="btn ghost" ${latest?'':'disabled'} onclick="detect()">Pick from my latest demo</button></div><div id="s-players"></div>
+    <p class="note">Your reports are built for this player. Use your SteamID64 if your name changes often.</p>`,6)}
+  ${card('Demo folders',`<p class="help" style="margin-top:0">Your CS2 folders and <code>demos</code> are always searched. Add any other folder with demos:</p>
+    <ul class="dirs">${s.demo_dirs.map((d,i)=>`<li><span class="grow">${esc(d)}</span><button class="btn sm ghost" onclick="rmDir(${i})">Remove</button></li>`).join('')||'<li class="muted">No extra folders.</li>'}</ul>
+    <div class="row"><input id="s-dir" class="grow" style="font:inherit;color:#fff;background:rgba(0,0,0,.35);border:1px solid var(--border);border-radius:6px;padding:8px 10px" placeholder="D:\\path\\to\\demos">
+    <button class="btn ghost" onclick="addDir()">Add</button></div>
+    <details><summary>Folders being searched (${S.searched_dirs.length})</summary><ul class="dirs" style="margin-top:8px">${S.searched_dirs.map(d=>`<li>${esc(d)}</li>`).join('')}</ul></details>`,6)}
+  ${card('Analysis',`<div class="grid" style="gap:0 18px">
+    <div class="field s4"><label>Demos analysed at once</label><select id="s-workers">
+      <option value="0" ${!s.workers?'selected':''}>Automatic (${s.auto_workers} on this PC)</option>
+      ${[1,2,3,4,6,8].map(n=>`<option value="${n}" ${s.workers==n?'selected':''}>${n}</option>`).join('')}</select>
+      <span class="help">More is faster but needs ~2 GB of memory each. Automatic uses half your CPU cores, limited by memory.</span></div>
+    <div class="field s4"><label class="chk"><input type="checkbox" id="s-sqa" ${s.squad_analysis!==false?'checked':''} onchange="$('#s-sqr').disabled=!this.checked"> Squad analysis</label>
+      <span class="help">Trading, spacing and flash support with the friends you queued with (the Squad tab).</span></div>
+    <div class="field s4"><label class="chk"><input type="checkbox" id="s-sqr" ${s.squad_reports!==false?'checked':''} ${s.squad_analysis===false?'disabled':''}> Full reports for squad mates</label>
+      <span class="help">A complete match report for each friend. Adds a few seconds and a few MB per match.</span></div></div>
+    <button class="btn" onclick="save({action:'settings',workers:+$('#s-workers').value,squad_analysis:$('#s-sqa').checked,squad_reports:$('#s-sqr').checked},'Analysis settings saved')">Save</button>
+    <p class="note">Applies to demos analysed from now on.</p>`,12)}
+  ${card('Your squad',`<p class="help" style="margin-top:0">Teammates you queue with get the <b>Squad</b> tab and their own match report. Anyone who was on your team in another checked match counts automatically; list friends here to include them from the first match, or exclude someone who just happened to be on your team twice.</p>
+    <div class="grid" style="gap:0 18px"><div class="field s6"><label>Always in my squad (names or SteamID64, comma separated)</label><input id="s-squad" value="${esc((s.squad||[]).join(', '))}"></div>
+    <div class="field s6"><label>Never in my squad</label><input id="s-nosquad" value="${esc((s.not_squad||[]).join(', '))}"></div></div>
+    <button class="btn" onclick="save({action:'settings',squad:$('#s-squad').value.split(','),not_squad:$('#s-nosquad').value.split(',')},'Squad saved')">Save</button>
+    <h3 style="margin:18px 0 6px;font-size:15px">Suggested: players often on your team</h3>
+    <div id="s-suggest"><p class="muted">Loading…</p></div>
+    <p class="note">Takes effect for newly analysed demos. To apply it to matches you already analysed, tick them under Demos and click Analyse selected (or use Re-analyse everything).</p>`,12)}
+  ${card('Demo download (Steam)',`<div class="grid" style="gap:0 18px">
+    <div class="field s6"><label>Steam Web API key ${c.has_api_key?'<span class="pill good">saved</span>':''}</label><input id="c-key" type="password" placeholder="${c.has_api_key?'leave empty to keep the saved key':'32 characters'}">
+     <span class="help">Get it at <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noopener">steamcommunity.com/dev/apikey</a> (any domain name, e.g. localhost).</span></div>
+    <div class="field s6"><label>Your SteamID64</label><input id="c-sid" value="${esc(c.steamid64)}" placeholder="7656119…">
+     <span class="help">Find it at <a href="https://steamid.io" target="_blank" rel="noopener">steamid.io</a>.</span></div>
+    <div class="field s6"><label>Match history authentication code</label><input id="c-auth" value="${esc(c.auth_code)}" placeholder="AAAA-AAAAA-AAAA">
+     <span class="help"><a href="https://help.steampowered.com/en/wizard/HelpWithGameIssue/?appid=730&issueid=128" target="_blank" rel="noopener">Create it here</a> under "Access to Your Match History".</span></div>
+    <div class="field s6"><label>Share code of your most recent match</label><input id="c-code" value="${esc(c.known_code)}" placeholder="CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx">
+     <span class="help">Same page as the authentication code, or CS2 › Watch › Your Matches › copy share code.</span></div>
+    <div class="field s6"><label>Steam login name for the lookup</label><input id="c-bot" value="${esc(c.bot_user)}" placeholder="login name, not display name">
+     <span class="help">Preferably a secondary account. The password is asked once on the Download page.</span></div></div>
+    <button class="btn" onclick="saveCfg()">Save Steam details</button>`,12)}
+  </div>`;loadSuggest();}
+window.saveCfg=()=>save({action:'config',steam_api_key:$('#c-key').value,steamid64:$('#c-sid').value,auth_code:$('#c-auth').value,known_code:$('#c-code').value,bot_user:$('#c-bot').value},'Steam details saved');
+async function loadSuggest(){const box=$('#s-suggest');if(!box)return;let r;
+  try{r=await api('/api/squad_suggest');}catch(e){box.innerHTML=`<p class="muted">${esc(e.message)}</p>`;return;}
+  const s=S.settings;
+  if(!r.players.length){box.innerHTML=r.matches?'<p class="muted">Nobody has been on your team in 3+ analysed matches yet.</p>'
+    :'<p class="muted">Analyse a demo first: your teammates from it will show up here.</p>';return;}
+  const few=r.matches<r.min?`<p class="note" style="margin-top:0">Only ${r.matches} match${r.matches==1?'':'es'} analysed so far, so these are all your teammates from ${r.matches==1?'it':'them'}. Add the ones you queued with; from ${r.min} matches on, only regulars are suggested.</p>`:'';
+  box.innerHTML=few+`<table class="sugg"><thead><tr><th>Player</th><th>Matches together</th><th>W–L</th><th>Last</th><th></th></tr></thead><tbody>${r.players.map(p=>`<tr>
+    <td><b>${esc(p.name)}</b><br><small class="muted">${esc(p.steamid)}</small></td><td>${p.matches}</td><td>${p.wins}–${p.losses}</td>
+    <td>${esc((p.last||'').slice(0,10))}</td><td style="text-align:right">${p.in_squad?'<span class="pill good">in squad</span> '+`<button class="btn sm ghost" onclick="sqSet('${p.steamid}','remove')">Remove</button>`
+      :p.excluded?'<span class="pill">excluded</span> '+`<button class="btn sm ghost" onclick="sqSet('${p.steamid}','remove')">Undo</button>`
+      :`<button class="btn sm" onclick="sqSet('${p.steamid}','add')">+ Add to squad</button> <button class="btn sm ghost" onclick="sqSet('${p.steamid}','never')">Not my squad</button>`}</td></tr>`).join('')}</tbody></table>`;}
+window.sqSet=async(sid,how)=>{const s=S.settings;let sq=(s.squad||[]).filter(x=>x!==sid),no=(s.not_squad||[]).filter(x=>x!==sid);
+  if(how==='add')sq.push(sid);if(how==='never')no.push(sid);
+  await save({action:'settings',squad:sq,not_squad:no},how==='add'?'Added to your squad':how==='never'?'Marked as not your squad':'Removed');};
+window.addDir=()=>{const v=$('#s-dir').value.trim();if(!v)return;save({action:'settings',demo_dirs:[...S.settings.demo_dirs,v]},'Folder added');};
+window.rmDir=i=>save({action:'settings',demo_dirs:S.settings.demo_dirs.filter((_,j)=>j!==i)},'Folder removed');
+window.detect=async()=>{const box=$('#s-players');box.innerHTML='<p class="note">Reading the demo…</p>';
+  try{const r=await api('/api/players?demo='+encodeURIComponent(S.demos[0].path));
+   box.innerHTML=`<p class="note">Players in ${esc(S.demos[0].name)}: click yourself.</p><div class="plist">${r.players.map(p=>`<button onclick="save({action:'settings',player:'${p.steamid}'},'Player saved: ${esc(p.name).replace(/'/g,'')}')">${esc(p.name)}<small>${p.team}</small></button>`).join('')}</div>`;
+  }catch(e){box.innerHTML='';toast(e.message,true);}};
+
+function renderTools(){
+  $('#v-tools').innerHTML=`<h1 class="vt">Tools</h1><p class="vsub">Maintenance and sharing.</p><div class="grid">
+  ${card('Re-analyse everything',`<p class="help" style="margin-top:0">Analyses every demo on this PC again with the current version, replacing their reports. Reports whose demo is gone are kept as they are, so your progress history stays complete.</p>
+    <button class="btn danger" onclick="rerun()">Re-analyse everything…</button>`,4)}
+  ${card('Share with a friend',`<p class="help" style="margin-top:0">Creates <code>demo-checker_share.zip</code> next to this folder, without your settings, Steam details, reports or demos.</p>
+    <button class="btn ghost" onclick="run({action:'export'})">Create share zip</button>`,4)}
+  ${card('Files',`<p class="help" style="margin-top:0">Open the folder with all reports and data files.</p>
+    <button class="btn ghost" onclick="save({action:'open_folder'},'Opened in Explorer')">Open results folder</button>`,4)}</div>`;}
+window.rerun=async()=>{let pv;try{pv=await api('/api/rerun_preview');}catch(e){return toast(e.message,true);}
+  const ok=await confirmBox('Re-analyse everything?',`<p>${pv.demos} demo(s) will be analysed again with the current version; each one's old report is replaced.</p>
+   ${pv.lost.length?`<p class="help">${pv.lost.length} older report(s) have no demo on this PC. They are kept as they are and stay in your progress report:</p><ul class="dirs">${pv.lost.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<p class="help">Every report has its demo.</p>'}`,'Re-analyse');
+  if(ok)run({action:'rerun_all'});};
+
+addEventListener('keydown',e=>{if(e.key==='Escape')$('#modal').hidden=true;});
+const h=location.hash.slice(1);if(h&&$('#v-'+h))show(h);
+load();
+"""

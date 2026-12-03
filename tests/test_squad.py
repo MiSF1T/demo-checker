@@ -1,0 +1,152 @@
+"""Squad (queued teammates) analysis on the synthetic match: trades, spacing, flash support, detection."""
+import json
+import sys
+import tempfile
+from pathlib import Path
+
+import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from analysis import Settings, compute_view, find_duels  # noqa: E402
+from stats import match_stats  # noqa: E402
+from report_html import render  # noqa: E402
+import squad  # noqa: E402
+from test_analysis import P, E1, E2  # noqa: E402
+from test_stats import build_match, MATE  # noqa: E402
+
+M2 = "400"
+
+
+def build_squad_match():
+    ticks, fires, hurts, deaths, events = build_match()
+    m2 = ticks[ticks["steamid"] == P].copy()
+    m2["steamid"], m2["name"], m2["X"], m2["Y"], m2["is_alive"] = M2, "mate2", 500.0, 0.0, True
+    ticks = pd.concat([ticks, m2], ignore_index=True)
+    # M2 kills E2 50 ticks after E2 killed you and 180 after he killed the first mate: both traded
+    # (a kill after the round ended, at 3300, is ignored)
+    deaths = pd.concat([deaths, pd.DataFrame([dict(tick=3080, attacker=M2, victim=E2, weapon="ak47", headshot=False,
+                                                   assister=None),
+                                              dict(tick=3300, attacker=M2, victim=E2, weapon="ak47", headshot=False,
+                                                   assister=None)])], ignore_index=True)
+    events["grenades"] = pd.DataFrame([dict(tick=1040, steamid=MATE, kind="flash", x=100.0, y=0.0)])
+    events["player_blind"] = pd.DataFrame([dict(tick=1040, attacker=MATE, victim=E1, duration=2.0),
+                                           dict(tick=1040, attacker=MATE, victim=M2, duration=1.5)])
+    return ticks, fires, hurts, deaths, events
+
+
+def test_squad_stats():
+    ticks, fires, hurts, deaths, events = build_squad_match()
+    s = Settings()
+    view = compute_view(ticks, P, s)
+    duels = find_duels(ticks, fires, hurts, deaths, P, s, view=view)
+    m, _ = match_stats(view, duels, ticks, fires, hurts, deaths, events, s)
+    names = {P: "me", MATE: "mate", M2: "mate2"}
+    q = squad.squad_stats(view, ticks, deaths, events, m["rounds_list"], [P, MATE, M2], names, s.tickrate)
+    ps = {x["sid"]: x for x in q["player_stats"]}
+    assert q["deaths"] == 2 and q["traded"] == 2 and q["traded_rate"] == 1.0
+    assert ps[P]["traded"] == 1 and ps[MATE]["traded"] == 1 and ps[MATE]["alone"] == 1
+    assert ps[M2]["trade_kills"] == 1 and ps[M2]["kills"] == 1 and ps[P]["sup_w"] == 1 and ps[MATE]["dry_l"] == 1
+    assert q["spacing"]["trade range"] == dict(n=1, traded=1) and q["spacing"]["alone"] == dict(n=1, traded=1)
+    assert q["spacing"]["last alive"]["n"] == 0
+    assert ps[MATE]["flash_help"] == 1 and {k: v for k, v in q["pairs_flash"][0].items() if k != "events"} == dict(by=MATE, to=P, n=1)
+    assert q["pairs_flash"][0]["events"] == [dict(tick=1050, round=1)]
+    assert ps[MATE]["team_flashes"] == 1 and any(x["by"] == M2 and x["of"] == P and x["n"] == 1 for x in q["pairs_trade"])
+    assert ps[MATE]["open_d"] == 1 and q["open_d_traded"] == 1
+    m["squad"] = dict(q, how={MATE: "saved squad"}, reports={MATE: "players/mate/report.html"}, owner=P)
+    page = render(dict(map="de_test", demo="synthetic.dem"), m, duels)
+    assert "Squad members" in page and "players/mate/report.html" in page and "Who trades whom" in page
+
+
+def test_detect_squad():
+    sb = [dict(steamid=P, name="me", team=2), dict(steamid=MATE, name="Mate", team=2),
+          dict(steamid=M2, name="Rando", team=2), dict(steamid="500", name="Pal", team=2), dict(steamid=E2, name="e", team=3)]
+    with tempfile.TemporaryDirectory() as d:
+        for i, mates in enumerate([[MATE], [MATE, M2]]):
+            f = Path(d) / f"m{i}" / "stats.json"
+            f.parent.mkdir()
+            f.write_text(json.dumps(dict(match=dict(demo=f"m{i}.dem"), scoreboard=[dict(steamid=P, team=3)]
+                                         + [dict(steamid=x, team=3) for x in mates])))
+        hist = squad.teammate_history(P, Path(d), skip_demo="m1.dem")
+    assert hist == {MATE: 1}
+    sq = squad.detect_squad(P, sb, dict(squad=["pal"], not_squad=[]), hist)
+    assert sq["members"] == [P, MATE, "500"] and sq["how"]["500"] == "in your squad list" and sq["source"] == "guess"
+    sq = squad.detect_squad(P, sb, dict(not_squad=[MATE]), hist)
+    assert sq["members"] == [P]
+    # Valve's party data wins over the guess: M2 queued with you, MATE (seen before) didn't this time
+    sq = squad.detect_squad(P, sb, {}, hist, party=[P, M2])
+    assert sq["members"] == [P, M2] and sq["source"] == "valve" and "Valve" in sq["how"][M2]
+    sq = squad.detect_squad(P, sb, dict(squad=["pal"]), hist, party=[P])        # solo queue + saved friend
+    assert sq["members"] == [P, "500"]
+
+
+def test_suggestions():
+    with tempfile.TemporaryDirectory() as d:
+        for i, (mates, won) in enumerate([([MATE, M2], 13), ([MATE], 5), ([MATE, "500"], 13)]):
+            f = Path(d) / f"m{i}" / "stats.json"
+            f.parent.mkdir()
+            f.write_text(json.dumps(dict(match=dict(time=f"2026-11-0{i + 1}T20:00"), rounds=dict(rounds_won=won, rounds_lost=8),
+                                         scoreboard=[dict(steamid=P, team=2, name="me")]
+                                         + [dict(steamid=x, team=2, name=f"n{x}") for x in mates]
+                                         + [dict(steamid=E2, team=3, name="e")])))
+        got = squad.suggestions(P, Path(d), dict(squad=[MATE]))
+    assert [g["steamid"] for g in got] == [MATE]             # 3+ matches only, opponents never
+    assert got[0]["matches"] == 3 and got[0]["wins"] == 2 and got[0]["losses"] == 1 and got[0]["in_squad"]
+    # a brand-new user with a single analysed demo sees every teammate from it
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "m0" / "stats.json"
+        f.parent.mkdir()
+        f.write_text(json.dumps(dict(match=dict(demo="m0.dem"), scoreboard=[dict(steamid=P, team=2), dict(steamid=MATE, team=2),
+                                                                             dict(steamid=E2, team=3)])))
+        assert [g["steamid"] for g in squad.suggestions(P, Path(d))] == [MATE]
+        assert squad.checked_matches(P, Path(d)) == 1 and squad.checked_matches(P, Path(d), skip_demo="m0.dem") == 0
+
+
+def _vint(n):
+    out = b""
+    while True:
+        b = n & 0x7F
+        n >>= 7
+        out += bytes([b | (0x80 if n else 0)])
+        if not n:
+            return out
+
+
+def _ld(field, payload):
+    return _vint(field << 3 | 2) + _vint(len(payload)) + payload
+
+
+def test_parties_from_match_info():
+    import parties
+    acc = [11, 22, 33, 44]
+    pids = [7, 7, 0, 9]
+    reserve = _ld(1, b"".join(_vint(a) for a in acc)) + _ld(8, b"".join(_vint(x) for x in pids))
+    roundstats = _vint(1 << 3) + _vint(5) + _ld(2, reserve)
+    info = _vint(1 << 3) + _vint(123) + _vint(2 << 3) + _vint(1764000000) + _ld(5, b"") + _ld(5, roundstats)
+    got = parties.from_match_info(info)
+    sid = lambda a: str(parties.STEAM64 + a)
+    assert got == {sid(11): 7, sid(22): 7, sid(33): 0, sid(44): 9}
+    assert parties.party_of(sid(11), got) == [sid(11), sid(22)]
+    assert parties.party_of(sid(33), got) == [sid(33)]               # party id 0 = solo
+    assert parties.party_of(sid(55), got) is None and parties.from_match_info(b"\x10\x05") == {}
+
+
+def test_progress_lobby_uses_squad():
+    import progress
+    s = dict(scoreboard=[dict(steamid=P, name="me", me=True, team=2), dict(steamid=MATE, name="Mate", team=2),
+                         dict(steamid=M2, name="Rando", team=2), dict(steamid=E2, name="e", team=3)],
+             squad=dict(members=[P, MATE], size=2), rounds=dict(rounds=20, rounds_won=13, rounds_lost=7))
+    rel = {r["sid"]: r["rel"] for r in progress.lobby_rows(s)}
+    assert rel == {P: "me", MATE: "mate", M2: "random", E2: "opp"}
+    del s["squad"]
+    rel = {r["sid"]: r["rel"] for r in progress.lobby_rows(s, {"rando"})}
+    assert rel[M2] == "mate" and rel[MATE] == "maybe"
+
+
+if __name__ == "__main__":
+    test_squad_stats()
+    test_detect_squad()
+    test_suggestions()
+    test_parties_from_match_info()
+    test_progress_lobby_uses_squad()
+    print("squad tests passed")

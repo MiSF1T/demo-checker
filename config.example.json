@@ -1,0 +1,7 @@
+{
+  "steam_api_key": "YOUR_STEAM_WEB_API_KEY",
+  "steamid64": "7656119XXXXXXXXXX",
+  "auth_code": "XXXX-XXXXX-XXXX",
+  "known_code": "CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx",
+  "bot_user": "steam_login_name"
+}

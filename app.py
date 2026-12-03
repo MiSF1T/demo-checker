@@ -1,0 +1,482 @@
+#!/usr/bin/env python3
+"""Demo Checker: one window for everything (runs in your browser, only on this PC).
+
+  python app.py            # opens http://127.0.0.1:8777
+  python app.py --port 9000 --no-browser
+
+Nothing is reachable from other computers: the server listens on 127.0.0.1 only, and
+every action needs a per-session token that only the page it served knows.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import mimetypes
+import os
+import re
+import secrets
+import socket
+import subprocess
+import sys
+import threading
+import time
+import urllib.parse
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+os.chdir(ROOT)
+RESULTS = ROOT / "results"
+SETTINGS = ROOT / "checker_settings.json"
+CONFIG = ROOT / "config.json"
+TOKEN = secrets.token_urlsafe(24)
+PY = sys.executable
+
+
+# ----------------------------------------------------------------------------- background task
+
+class Task:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.proc = None
+        self.name = ""
+        self.label = ""
+        self.text = ""
+        self.rc = None
+        self.started = 0.0
+        self.finished = 0.0
+
+    @property
+    def running(self):
+        return self.proc is not None and self.proc.poll() is None
+
+    def start(self, name, label, cmd, env_extra=None):
+        with self.lock:
+            if self.running:
+                return False, f"'{self.label}' is still running"
+            env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8", **(env_extra or {}))
+            kw = {}
+            if os.name == "nt":
+                kw["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+            else:
+                kw["start_new_session"] = True
+            self.proc = subprocess.Popen(cmd, cwd=ROOT, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                         stderr=subprocess.STDOUT, **kw)
+            self.name, self.label, self.rc = name, label, None
+            self.text = f"$ {label}\n"
+            self.started, self.finished = time.time(), 0.0
+            threading.Thread(target=self._pump, args=(self.proc,), daemon=True).start()
+            return True, ""
+
+    def _pump(self, proc):
+        out = proc.stdout
+        while True:
+            chunk = out.read1(4096) if hasattr(out, "read1") else out.read(1)
+            if not chunk:
+                break
+            s = chunk.decode("utf-8", errors="replace").replace("\r\n", "\n")
+            # progress lines that redraw with \r: keep only the latest version of the line
+            with self.lock:
+                for part in re.split(r"(\r)", s):
+                    if part == "\r":
+                        cut = self.text.rfind("\n")
+                        self.text = self.text[: cut + 1]
+                    else:
+                        self.text += part
+                if len(self.text) > 400_000:
+                    self.text = "…\n" + self.text[-300_000:]
+        proc.wait()
+        with self.lock:
+            self.rc = proc.returncode
+            self.finished = time.time()
+            self.text += f"\n[{'finished' if proc.returncode == 0 else f'stopped (code {proc.returncode})'}]\n"
+
+    def send(self, line, secret=False):
+        if self.running and self.proc.stdin:
+            try:
+                self.proc.stdin.write((line + "\n").encode("utf-8"))
+                self.proc.stdin.flush()
+                with self.lock:
+                    self.text += ("••••" if secret else line) + "\n"
+                return True
+            except OSError:
+                return False
+        return False
+
+    def stop(self):
+        if not self.running:
+            return
+        if os.name == "nt":
+            subprocess.call(["taskkill", "/F", "/T", "/PID", str(self.proc.pid)],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        else:
+            import signal
+            try:
+                os.killpg(self.proc.pid, signal.SIGTERM)
+            except OSError:
+                self.proc.terminate()
+
+    def info(self, since=0):
+        with self.lock:
+            return dict(name=self.name, label=self.label, running=self.running, rc=self.rc,
+                        text=self.text[since:] if since <= len(self.text) else self.text,
+                        reset=since > len(self.text), next=len(self.text), finished=self.finished)
+
+
+TASK = Task()
+
+
+# ----------------------------------------------------------------------------- data
+
+def read_json(p: Path) -> dict:
+    try:
+        return json.loads(p.read_text(encoding="utf-8-sig")) if p.exists() else {}
+    except (json.JSONDecodeError, OSError):
+        return {}
+
+
+def write_json(p: Path, d: dict):
+    p.write_text(json.dumps(d, indent=2), encoding="utf-8")
+
+
+def matches_list():
+    out = []
+    if not RESULTS.exists():
+        return out
+    items = [(f, f"/results/{f.parent.name}/report.html") for f in RESULTS.glob("*/stats.json") if not f.parent.name.startswith("_")]
+    items += [(f, f"/results/{f.name[:-len('_stats.json')]}_report.html") for f in RESULTS.glob("*_stats.json")]
+    for f, url in items:
+        s = read_json(f)
+        if not s:
+            continue
+        mt = s.get("match") or {}
+        when = mt.get("time")
+        if not when:
+            m = re.match(r"(\d{4}-\d{2}-\d{2})_(\d{2})(\d{2})", f.parent.name)
+            if m:
+                when = f"{m.group(1)}T{m.group(2)}:{m.group(3)}"
+        mp = mt.get("map") or (re.match(r"\d{4}-\d{2}-\d{2}_\d{4}_(.+)", f.parent.name) or [None, ""])[1]
+        rs = s.get("rounds") or {}
+        pr = rs.get("per_round") or []
+        won = rs.get("rounds_won", sum(1 for x in pr if x.get("won") is True))
+        lost = rs.get("rounds_lost", sum(1 for x in pr if x.get("won") is False))
+        rt = (s.get("rating") or {}).get("rating2")
+        if rt is None and pr:
+            try:
+                from rating import ratings
+                rt = ratings(pr).get("rating2")
+            except Exception:
+                pass
+        r3 = ((s.get("rating3") or {}).get("me") or {}).get("rating3")
+        kind = "3.0≈" if r3 is not None else "2.0≈"
+        rt = r3 if r3 is not None else rt
+        out.append(dict(url=url, time=when or "", time_source=mt.get("time_source", "?"), map=mp or "?", won=won, lost=lost, rating=rt,
+                        rating_kind=kind,
+                        kills=rs.get("kills"), deaths=rs.get("deaths"), adr=rs.get("adr"), hs=s.get("hs_pct"),
+                        hes=((s.get("reaction") or {}).get("on_to_shot_ms") or {}).get("median"),
+                        freezes=(s.get("reaction") or {}).get("freezes"), player=s.get("player")))
+    out.sort(key=lambda x: x["time"], reverse=True)
+    return out
+
+
+def progress_pages():
+    d = RESULTS / "_progress"
+    if not d.exists():
+        return []
+    return [dict(url=f"/results/_progress/{p.name}", name=p.stem.replace("progress_", "").replace("_", " · "),
+                 mtime=p.stat().st_mtime) for p in sorted(d.glob("*.html"), key=lambda p: p.stat().st_mtime, reverse=True)]
+
+
+def state():
+    import shutil
+    settings = read_json(SETTINGS)
+    cfg = read_json(CONFIG)
+    try:
+        from batch import status
+        demos = status()
+    except Exception as e:
+        demos, err = [], str(e)
+    else:
+        err = ""
+    for d in demos:
+        d["report_url"] = None
+        if d.get("report"):
+            try:
+                rel = Path(d["report"]).resolve().relative_to(RESULTS.resolve())
+                d["report_url"] = "/results/" + urllib.parse.quote(rel.as_posix())
+            except ValueError:
+                pass
+    try:
+        from cs2_paths import cs2_demo_dirs
+        dirs = [str(d) for d in cs2_demo_dirs(settings.get("demo_dirs", []) + [str(ROOT / "demos")])]
+    except Exception:
+        dirs = []
+    profile = {}
+    player = str(settings.get("player") or "")
+    if player.isdigit():
+        try:
+            from steam_profile import get_profile
+            key = cfg.get("steam_api_key") if cfg.get("steam_api_key", "").strip() and not cfg.get("steam_api_key", "").startswith("YOUR") else None
+            profile = get_profile(player, api_key=key)
+        except Exception:
+            profile = {}
+    bot = cfg.get("bot_user") or ""
+    return dict(
+        settings=dict(player=player, demo_dirs=settings.get("demo_dirs", []), squad=settings.get("squad", []),
+                      not_squad=settings.get("not_squad", []), squad_analysis=settings.get("squad_analysis", True),
+                      squad_reports=settings.get("squad_reports", True), workers=int(settings.get("workers") or 0),
+                      auto_workers=_auto_workers()),
+        searched_dirs=dirs,
+        config=dict(has_api_key=bool(cfg.get("steam_api_key")) and not str(cfg.get("steam_api_key")).startswith("YOUR"),
+                    steamid64=cfg.get("steamid64", ""), auth_code=cfg.get("auth_code", ""),
+                    known_code=cfg.get("known_code", ""), bot_user=bot, has_bot_pass=bool(cfg.get("bot_pass")),
+                    has_login_token=bool(bot) and (ROOT / "cache" / f"steam_login_{bot.lower()}.token").exists()),
+        node=shutil.which("node") is not None,
+        profile={k: profile.get(k) for k in ("name", "avatar", "location", "level")},
+        demos=demos, demo_error=err, matches=matches_list(), progress=progress_pages(),
+        task=TASK.info(10 ** 12),
+    )
+
+
+def _auto_workers() -> int:
+    try:
+        import batch
+        return batch.workers({})
+    except Exception:
+        return 1
+
+
+def players_in(demo: str):
+    from demoparser2 import DemoParser
+    p = DemoParser(demo)
+    try:
+        df = p.parse_player_info()
+        team_col = "team_number" if "team_number" in df.columns else ("team_num" if "team_num" in df.columns else None)
+    except Exception:
+        df = p.parse_ticks(["team_num"]).drop_duplicates("steamid")
+        team_col = "team_num"
+    rows = []
+    for r in df.to_dict("records"):
+        team = r.get(team_col) if team_col else None
+        if team not in (2, 3):
+            continue
+        sid = r.get("steamid")
+        sid = str(int(sid)) if isinstance(sid, float) else str(sid)
+        rows.append(dict(steamid=sid, name=str(r.get("name", "")), team="T" if team == 2 else "CT"))
+    return sorted(rows, key=lambda x: (x["team"], x["name"].lower()))
+
+
+# ----------------------------------------------------------------------------- actions
+
+def act(body: dict):
+    a = body.get("action")
+    settings = read_json(SETTINGS)
+    need_player = a in ("analyse", "analyse_new", "progress", "rerun_all", "download")
+    if need_player and not settings.get("player"):
+        return False, "Choose your player under Settings first."
+    if a == "analyse_new":
+        return TASK.start(a, "Analyse all new demos", [PY, "-u", "batch.py", "--new"])
+    if a == "analyse":
+        files = [f for f in body.get("files", []) if f.lower().endswith(".dem") and Path(f).exists()]
+        if not files:
+            return False, "No demo files selected."
+        return TASK.start(a, f"Analyse {len(files)} demo(s)", [PY, "-u", "batch.py", "--files", *files])
+    if a == "progress":
+        cmd = [PY, "-u", "progress.py", "--no-open"]
+        if body.get("all"):
+            cmd.append("--all"); lab = "all time"
+        elif body.get("from"):
+            cmd += ["--from", body["from"]] + (["--to", body["to"]] if body.get("to") else [])
+            lab = f'{body["from"]} – {body.get("to") or "today"}'
+        else:
+            d = int(body.get("days") or 7); cmd += ["--days", str(d)]; lab = f"last {d} days"
+        return TASK.start(a, f"Progress report ({lab})", cmd)
+    if a == "download":
+        cfg = read_json(CONFIG)
+        bot = cfg.get("bot_user") or ""
+        token = bot and (ROOT / "cache" / f"steam_login_{bot.lower()}.token").exists()
+        pw = body.get("password") or ""
+        if not token and not cfg.get("bot_pass") and not pw:
+            return False, "First login: enter the Steam password for the lookup account."
+        cmd = [PY, "-u", "get_latest.py", "--no-setup", "--no-open"] + (["--all"] if body.get("all") else [])
+        return TASK.start(a, "Download latest match" + ("es" if body.get("all") else ""), cmd,
+                          {"STEAM_BOT_PASS": pw} if pw else None)
+    if a == "rerun_all":
+        return TASK.start(a, "Re-analyse everything", [PY, "-u", "rerun_all.py", "--yes"])
+    if a == "export":
+        return TASK.start(a, "Export a clean copy", [PY, "-u", "export_tool.py"])
+    if a == "stop":
+        TASK.stop()
+        return True, ""
+    if a == "input":
+        return (TASK.send(str(body.get("text", "")), bool(body.get("secret"))), "Nothing is running.")
+    if a == "settings":
+        s = read_json(SETTINGS)
+        if "player" in body:
+            s["player"] = str(body["player"]).strip()
+        if "demo_dirs" in body:
+            s["demo_dirs"] = [d for d in body["demo_dirs"] if d.strip()]
+        for k in ("squad", "not_squad"):
+            if k in body:
+                s[k] = [str(v).strip() for v in body[k] if str(v).strip()]
+        for k in ("squad_analysis", "squad_reports"):
+            if k in body:
+                s[k] = bool(body[k])
+        if "workers" in body:
+            try:
+                s["workers"] = max(0, min(16, int(body["workers"])))   # 0 = automatic
+            except (TypeError, ValueError):
+                pass
+        write_json(SETTINGS, s)
+        return True, ""
+    if a == "config":
+        cfg = read_json(CONFIG)
+        for k in ("steam_api_key", "steamid64", "auth_code", "known_code", "bot_user"):
+            v = str(body.get(k, "")).strip()
+            if v:
+                cfg[k] = v
+        errs = []
+        if cfg.get("steam_api_key") and not re.fullmatch(r"[0-9A-Fa-f]{32}", cfg["steam_api_key"]):
+            errs.append("API key should be 32 letters/digits")
+        if cfg.get("steamid64") and not re.fullmatch(r"7656\d{13}", cfg["steamid64"]):
+            errs.append("SteamID64 should be 17 digits starting with 7656")
+        if cfg.get("auth_code") and not re.fullmatch(r"[A-Za-z0-9]{4}-[A-Za-z0-9]{5}-[A-Za-z0-9]{4}", cfg["auth_code"]):
+            errs.append("authentication code looks like AAAA-AAAAA-AAAA")
+        if cfg.get("known_code") and not re.fullmatch(r"CSGO(-[A-Za-z0-9]{5}){5}", cfg["known_code"]):
+            errs.append("share code looks like CSGO-xxxxx-xxxxx-xxxxx-xxxxx-xxxxx")
+        if errs:
+            return False, "Not saved: " + "; ".join(errs) + "."
+        write_json(CONFIG, cfg)
+        return True, ""
+    if a == "open_folder":
+        target = RESULTS if RESULTS.exists() else ROOT
+        try:
+            if os.name == "nt":
+                os.startfile(str(target))  # noqa
+            elif sys.platform == "darwin":
+                subprocess.Popen(["open", str(target)])
+            else:
+                subprocess.Popen(["xdg-open", str(target)])
+            return True, ""
+        except Exception as e:
+            return False, str(e)
+    return False, f"unknown action {a}"
+
+
+# ----------------------------------------------------------------------------- http
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def _send(self, code, body, ctype="application/json; charset=utf-8", headers=None):
+        data = body if isinstance(body, bytes) else (json.dumps(body) if not isinstance(body, str) else body).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        for k, v in (headers or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _authed(self):
+        return secrets.compare_digest(self.headers.get("X-Token", ""), TOKEN)
+
+    def do_GET(self):
+        u = urllib.parse.urlparse(self.path)
+        q = urllib.parse.parse_qs(u.query)
+        if u.path in ("/", "/index.html"):
+            from app_ui import page
+            return self._send(200, page(TOKEN), "text/html; charset=utf-8")
+        if u.path.startswith("/results/"):
+            rel = urllib.parse.unquote(u.path[len("/results/"):])
+            f = (RESULTS / rel).resolve()
+            if RESULTS.resolve() not in f.parents or not f.is_file():
+                return self._send(404, "not found", "text/plain")
+            ctype = mimetypes.guess_type(f.name)[0] or "application/octet-stream"
+            if ctype.startswith("text/") or ctype.endswith("json"):
+                ctype += "; charset=utf-8"
+            return self._send(200, f.read_bytes(), ctype)
+        if not u.path.startswith("/api/"):
+            return self._send(404, "not found", "text/plain")
+        if not self._authed():
+            return self._send(403, {"error": "bad token"})
+        try:
+            if u.path == "/api/state":
+                return self._send(200, state())
+            if u.path == "/api/log":
+                return self._send(200, TASK.info(int(q.get("since", ["0"])[0])))
+            if u.path == "/api/players":
+                return self._send(200, {"players": players_in(q["demo"][0])})
+            if u.path == "/api/squad_suggest":
+                import squad
+                s = read_json(SETTINGS)
+                player = str(s.get("player") or "")
+                if player and not player.isdigit():         # a name: look up the SteamID from any report
+                    player = squad.resolve_from_reports(player, RESULTS) or player
+                return self._send(200, {"players": squad.suggestions(player, RESULTS, s),
+                                        "matches": squad.checked_matches(player, RESULTS), "min": squad.SUGGEST_MIN})
+            if u.path == "/api/rerun_preview":
+                import rerun_all
+                demos = rerun_all.all_demos(read_json(SETTINGS))
+                stems = {d.name.split(".dem")[0] for d in demos}
+                return self._send(200, {"demos": len(demos), "lost": sorted(k for k in rerun_all.report_index() if k not in stems)})
+        except SystemExit as e:
+            return self._send(500, {"error": str(e)})
+        except Exception as e:
+            return self._send(500, {"error": f"{type(e).__name__}: {e}"})
+        return self._send(404, {"error": "unknown"})
+
+    def do_POST(self):
+        if not self._authed():
+            return self._send(403, {"error": "bad token"})
+        n = int(self.headers.get("Content-Length") or 0)
+        try:
+            body = json.loads(self.rfile.read(n) or b"{}")
+            ok, msg = act(body)
+        except Exception as e:
+            ok, msg = False, f"{type(e).__name__}: {e}"
+        return self._send(200 if ok else 400, {"ok": ok, "error": msg})
+
+
+def free_port(start):
+    for p in range(start, start + 30):
+        with socket.socket() as s:
+            try:
+                s.bind(("127.0.0.1", p))
+                return p
+            except OSError:
+                continue
+    raise SystemExit("no free port")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--port", type=int, default=8777)
+    ap.add_argument("--no-browser", action="store_true")
+    args = ap.parse_args()
+    try:
+        from match_time import fix_dates
+        n = fix_dates(verbose=False)
+        if n:
+            print(f"Corrected the match date of {n} report(s).")
+    except Exception as e:
+        print(f"(could not check match dates: {e})")
+    port = free_port(args.port)
+    srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    url = f"http://127.0.0.1:{port}/"
+    print(f"Demo Checker is running at {url}\nKeep this window open while you use it; close it to quit.")
+    if not args.no_browser:
+        threading.Timer(0.6, lambda: webbrowser.open(url)).start()
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        TASK.stop()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,41 @@
+# --- private: Steam details, your settings, logins (never commit these)
+config.json
+checker_settings.json
+cache/
+.env
+
+# --- your data: demos, reports, downloads
+demos/
+proDemo/
+myDemos/
+results/
+*.dem
+*.dem.bz2
+*.dem.info
+*.parties.json
+*.part
+*.tmp
+sharecodes.txt
+demo_urls.jsonl
+history*.csv
+hltv_ratings*.csv
+ratings_compare*.csv
+calibration_*.csv
+calibration_report*.txt
+
+# --- downloaded radar images (fetched on first use)
+maps/*
+!maps/.gitkeep
+
+# --- build / tooling
+node_modules/
+package-lock.json
+__pycache__/
+*.pyc
+.pytest_cache/
+*.zip
+*.old
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

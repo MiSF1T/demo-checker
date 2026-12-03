@@ -1,0 +1,294 @@
+# 🎯 CS2 Demo Checker
+
+[![tests](https://github.com/YOUR_USER/cs2-demo-checker/actions/workflows/tests.yml/badge.svg)](https://github.com/YOUR_USER/cs2-demo-checker/actions/workflows/tests.yml)
+![platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-blue)
+![python](https://img.shields.io/badge/python-3.10–3.13-blue)
+![license](https://img.shields.io/badge/license-MIT-green)
+
+**Your CS2 demos → a clear report on aim, reactions, utility, teamplay and impact, and how you improve over time.**
+Runs 100% on your PC. Nothing is uploaded.
+
+```
+ Download match in CS2  ──►  Demo Checker.bat  ──►  Analyse  ──►  📊 Report in your browser
+```
+
+![Match report: overview tab](docs/report.png)
+
+> 📖 Curious how this was built? [DEV_STORY.md](DEV_STORY.md) tells how the tool grew from one question
+> about hesitating before the click into what it is now, iteration by iteration.
+
+---
+
+## 📦 Installation
+
+**Needs:** Windows 10/11 · Python 3.10–3.13 · *(optional)* Node.js LTS for automatic demo download
+
+**1. Install Python 3.13** (once)
+
+| Option | How |
+|---|---|
+| ✅ Recommended | Microsoft Store → **Python Install Manager** → in a command prompt: `py install 3.13` |
+| Alternative | [python.org/downloads](https://www.python.org/downloads/) → Windows installer 3.13 → tick **Add python.exe to PATH** |
+
+> Newer Python (3.14+) may not have the demo parser yet. Having it installed too is fine: the tool picks 3.13 by itself.
+
+**2. Get the tool**
+
+| Option | How |
+|---|---|
+| 📥 Download | Green **Code** button → **Download ZIP** → unzip, e.g. into `Documents\cs2-demo-checker` |
+| 🐙 Git | `git clone https://github.com/YOUR_USER/cs2-demo-checker.git` |
+
+**3. Start it:** double-click **`Demo Checker.bat`**. The first start installs the Python libraries (`demoparser2`, `pandas`, `numpy`, ~2 min), then the app opens in your browser. Keep the black window open while you use it.
+
+**4. Optional, automatic demo download:** install [Node.js LTS](https://nodejs.org); the app installs the rest the first time you use *Download latest* (see [Getting demos](#-getting-demos)).
+
+**Updating:** *Download ZIP* again and copy it over the old folder, or `git pull`. Your settings, reports and demos are kept (they're never in the repository). After an update, *Settings › Re-analyse everything* refreshes old reports.
+
+<details>
+<summary><b>Manual install / command line (any OS with Python)</b></summary>
+
+```bash
+python -m pip install -r requirements.txt
+python app.py              # the app (browser UI)
+python check_demo.py --latest   # newest demo, no app
+python progress.py --days 14    # progress report
+python -m pytest tests          # run the tests
+```
+
+The `.bat` files are thin wrappers around these. Finding your CS2 demo folders automatically is Windows-only; elsewhere add the folder with `--add-dir`.
+
+</details>
+
+---
+
+## ⚡ TL;DR
+
+| | |
+|---|---|
+| 📊 **Match report** | Rating 3.0 estimate · time to kill · hesitation · accuracy · crosshair placement · every grenade judged · squad teamplay · 2D replay · scoreboard |
+| 📈 **Progress report** | Any period vs the one before · what improved / got worse · per-map results and hotspots · your squad |
+
+---
+
+## 🚀 Quick start
+
+| # | Step | How |
+|:-:|---|---|
+| 1 | **Download a match in CS2** | *Watch › Your Matches* → pick a match → **Download** |
+| 2 | **Start the app** | Double-click **`Demo Checker.bat`** |
+| 3 | **Pick yourself** (first time) | *Settings* → **Pick from my latest demo** |
+| 4 | **Optional: your squad** | *Settings › Your squad* → **+ Add to squad** next to players who were on your team in 3+ matches |
+| 5 | **Analyse** | *Demos* → **Analyse all new** → the report opens 🎉 |
+
+---
+
+## 📊 The match report
+
+| Tab | What it shows |
+|---|---|
+| 🏠 **Overview** | Rating 3.0≈ · trigger discipline · K/D/A, ADR, KAST, HS% · highlights · key takeaways · best weapon · utility summary · rounds |
+| 🎯 **Aim** | Hit rate per bullet · counter-strafing · bullet efficiency · spray control · crosshair placement · weapons |
+| ⏱️ **Reaction** | Seen → aim → shot → damage → kill · hesitation · freezes · duels to rewatch |
+| ⚔️ **Duels & rounds** | Win % (peek/hold, distance, weapon) · when you die · damage dealt vs taken · trades & clutches |
+| 💣 **Utility** | Every grenade judged on a map · flashes that worked · utility damage · money you died holding · lobby comparison |
+| 🤝 **Squad** | You + the friends you queued with: trading, spacing, flash-supported vs dry fights, good & bad habits · **a full report for each friend** |
+| 🗺️ **2D review** | Top-down replay of every round with grenade flights, smokes, fires and your hesitations |
+| 📋 **Scoreboard** | All 10 players · K/D · ADR · KAST · Swing · Rating 2.0≈ / 3.0≈ · **Premier CS Rating** and its change |
+
+🟢 good  🟡 average  🔴 needs work (rough matchmaking guide values)  ·  ★ gold = standout (MVP, Rating 3.0≈ 1.30+, 3K+ rounds, exceptional highlights)
+
+<details>
+<summary><b>Every stat, tab by tab</b></summary>
+
+- **Overview:** Rating 3.0≈ gauge (+ 2.0≈, Swing) · on target → shot time · K/D/A, ADR, Impact, multi-kills · KAST, HS kills, opening duels, deaths traded · highlights: time to kill, time to damage, enemies flashed, kills on flashed enemies, utility damage, bullets that did damage · plain-language takeaways · best weapon · six Rating 3.0 sub-ratings · flash outcomes, grenades/round, unused utility · round strip
+- **Aim:** hit rate for first bullet, bullets 2–3, 4+, enemy in sight, head, all shots · % of first bullets fired while moving, hit rate stopped vs moving · bullets that did damage, damage per bullet / per hit, bullets & hits per kill, bullets before first hit, single-hit kills, where every bullet went · hit % per bullet in a spray · crosshair distance to the head when an enemy appears (too high/low, left/right) · per weapon: kills, shots, hit %, head hits, HS kills, damage
+- **Reaction:** median seen → on target, → first shot, → first damage, → kill · hesitation (crosshair on him, no click yet) · hesitation rate · hit-first rate · freezes · list of worst duels with **▶ 2D** and `demo_gototick` buttons
+- **Duels & rounds:** duel win % overall, peeking vs holding, close/mid/long, per weapon type · deaths by time into the round · damage dealt/taken per round and ratio · trade kills, deaths traded, clutches · damage per round chart
+- **Utility:** grenades thrown and per round, rounds without utility · utility damage · enemies flashed (1 s+), blind time · what each flash did (blinded an enemy / only teammates / nobody) · kills on flashed enemies, flash assists · team flashes, team damage · HE vs molotov damage · per-round strip · by side · radar map: every grenade with a ✅/❌ verdict, filter by type · "worked best / didn't work" rewatch list · utility economy: money thrown vs money died holding · all 10 players compared
+- **Squad:** who's in your squad and why · good / bad as a squad · deaths traded, opening deaths traded, fights won after a mate's flash · spacing when someone died (stacked / trade range / far / alone) and how often each got traded · win rate after a mate's flash, own flash, dry · per member: traded, trade kills, died alone, distance to nearest mate, opening K/D, flash assists, team flashes · where each member died (callouts) · who trades whom, who flashes for whom, team flashes, each with **▶ R#** buttons into the 2D review · every squad death with **▶ 2D** · *Open report →* for each friend
+- **2D review:** all 10 players, your view cone, kills, your shots · grenades fly along their real path with an icon per type, smokes as grey clouds, fires burning · flagged hesitations/freezes · round picker, speed, timeline markers · Space = play/pause, ←/→ = 2 s
+- **Scoreboard:** K, D, A, +/−, K/D, ADR, KAST, Impact, Swing, Rating 2.0≈, Rating 3.0≈
+
+</details>
+
+---
+
+## 📈 The progress report
+
+*App → **Progress*** → pick 7 days · 2 weeks · 1 month · 3 months · all time · custom.
+
+| Tab | What it shows |
+|---|---|
+| 🏠 **Overview** | Premier CS Rating and its change · Rating · focus next · recurring problems · utility progress · improved vs worse |
+| 📉 **Trends** | One bar per match from a dotted reference line (green = good side, red = bad side, brighter = further) · 3-match average · squad trading, spacing and flash support |
+| 📋 **All metrics** | Every stat: before → now · *Improved / Worse / Steady* |
+| 🗺️ **Maps** | Win % and rating per map · heatmaps of your kills, deaths and grenades |
+| 👥 **Lobby** | Leaderboard of you and the friends you queued with (randoms left out) · CS Rating · you vs your squad · win rate together |
+| 🤝 **Squad** | Squad vs a benchmark team, switchable: **FACEIT Level 10** (default) or **Premier 20k–25k** · what to work on together · problems that keep coming back · **per map**: what goes right and wrong · **where each player struggles** (callouts with untraded deaths) · win rate solo / duo / stack · spacing, trading, flash-supported peeks · per friend: trades each way, flash help |
+| 🗂️ **Matches** | Every match with a link to its report |
+
+---
+
+## 🧰 Everyday tasks
+
+| I want to… | Do this |
+|---|---|
+| ✅ Check my newest match | App → *Analyse new demos* · or **check_latest.bat** |
+| 📈 See my progress | App → *Progress* · or **progress.bat** |
+| ⬇️ Get demos automatically | App → *Download latest* · or **get_latest.bat** (setup below) |
+| 🔄 Update the tool | Unzip the new version over the old one → run **rerun_all.bat** |
+| 🤝 Share with a friend | App → *Tools → Create share zip* · or **export_tool.bat** |
+| 👤 Switch player | App → *Settings* |
+| ⚡ Analyse faster / lighter | App → *Settings › Analysis*: demos analysed at once, squad analysis on/off, reports for squad mates on/off |
+
+⚡ **Several demos are analysed at once** (automatic: half your CPU cores, ~1 per 3 GB of memory, max 4), at lower priority so the PC stays usable. A GPU wouldn't help: reading a demo is sequential decoding on the CPU.
+
+🛡️ **Re-analysing never loses history.** Demos still on your PC get fresh reports; reports whose demo is gone are kept and still count in your progress.
+
+🤝 **Share zips** contain no personal data (settings, Steam details, reports). Your friend picks themselves on first use.
+
+---
+
+## 📥 Getting demos
+
+| Source | What to do |
+|---|---|
+| 🎮 **CS2** (*Watch › Your Matches*) | Nothing. The tool finds them automatically. |
+| 🌐 **Steam match page** (`.dem.bz2`) | Leave them in **Downloads**. The tool unpacks them by itself. |
+| 📁 **Any other folder** | App → *Settings → Demo folders* |
+| 🤖 **Automatic download** | App → *Download latest* (needs the one-time setup below) |
+
+<details>
+<summary><b>Automatic download setup</b></summary>
+
+The app asks for these once and links to where each one is:
+
+| Item | Where |
+|---|---|
+| Steam Web API key | https://steamcommunity.com/dev/apikey |
+| SteamID64 | your Steam profile |
+| Match history authentication code | https://help.steampowered.com/en/wizard/HelpWithGameIssue/?appid=730&issueid=128 |
+| Share code of your latest match | CS2 → *Watch › Your Matches* → copy share code |
+| Steam login for the lookup | ⚠️ use a **second account** if you can: logging in with your main account kicks you out of a running game |
+
+Also needs **Node.js** (LTS, nodejs.org). Valve deletes demos after a while, so download soon after playing.
+
+</details>
+
+---
+
+## 🧪 How it measures
+
+| Term | Meaning |
+|---|---|
+| **Seen** | Enemy alive, in your view, and the demo says you have line of sight |
+| **On target** | Your crosshair is on his upper body |
+| **Hesitation** | On target → first shot. 🟢 < 120 ms · 🟡 120–200 ms · 🔴 > 200 ms |
+| **Freeze** | You aimed at him, never fired, and died |
+| **Hit** | A bullet that damaged an enemy (bursts = shots < 0.2 s apart) |
+| **Moving** | Faster than 75 units/s when you fire |
+| **Flash worked** | Blinded an enemy for 1 s or more |
+| **HE / fire worked well** | 40+ / 30+ damage to enemies |
+| **Squad** | Teammates you queued with: the friends in *Settings › Your squad*, plus teammates who were on your team in another match you checked · randoms excluded |
+| **Traded** | A teammate killed your killer within 5 s |
+| **Spacing** | Distance to the nearest living teammate when you die: < 300 u stacked · 300–900 u trade range · 900–1500 u far · more = alone |
+| **Flash-supported fight** | A teammate's flash went off within 2.5 s and 1200 u before the kill/death |
+| **CS Rating** | Read from the demo (the rating each player had going in + what the server predicted for a win/loss). Premier matches show the CS Rating, Competitive the skill group |
+| **Benchmarks** | FACEIT Level 10 (default) or Premier 20,000–24,999. ADR and K/D are the published averages for each (metabot.gg); teamplay targets are coaching rules of thumb (edit `BENCHMARKS` in `squad_progress.py`) |
+
+<details>
+<summary><b>Details and limitations</b></summary>
+
+- Duels where you were already spraying, several enemies were visible, or you held a knife/grenade are left out of the headline numbers (still in `duels.csv`).
+- Line of sight is the game's own approximation; smokes and flashes don't block it in duel detection.
+- Eye height is fixed at standing height (crouch duels are a degree or two off).
+- **First demo ever?** With nothing to compare against, the tool can't tell friends from randoms, so the Squad tab says so. *Settings › Your squad* then lists every teammate from that match: add your friends and analyse the demo again. From 3 analysed matches on, only regular teammates are suggested.
+- CS2 doesn't record who queued together: not in the `.dem`, and not in Valve's match file (`.dem.info`: its player list has no party IDs for CS2 matches). So the squad is your list in *Settings › Your squad* plus a guess from your match history; use *never in my squad* for a random who keeps showing up. If Valve ever adds party IDs back, `parties.py` picks them up automatically.
+- Timing resolution is one server tick (15.6 ms).
+- Radar images are downloaded once per map into `maps/`. Offline, the 2D view uses a traced outline.
+- Match dates come from the `.dem.info` file CS2 saves next to each demo. Without it the download date is used (marked ≈).
+
+</details>
+
+---
+
+## 🏆 Rating 3.0 estimate
+
+HLTV publishes the *structure* of Rating 3.0 but not the formula. The tool rebuilds it from the demo and calibrates it on real HLTV ratings from pro matches.
+
+| Rating | Typical error vs HLTV |
+|---|---|
+| **3.0≈** (main) | ±0.08 |
+| 2.0≈ (community formula) | ±0.12 |
+
+<details>
+<summary><b>Recalibrate with more pro matches (optional)</b></summary>
+
+1. From an HLTV match page, download the demos → extract the `.dem` files into a **`proDemo`** folder next to the tool.
+2. On the same page press **Ctrl+S** → save into `proDemo` (*Webpage, HTML only*).
+3. Repeat for more series (10+ maps), delete `rating3_params.json`, run **rating3_calibrate.bat**.
+4. Run **rerun_all.bat** so every report uses the new calibration.
+
+Results: `proDemo/calibration_report.txt`. To compare 2.0≈ and 3.0≈ on your own matches: **compare_ratings.bat**.
+
+</details>
+
+---
+
+## 📁 Files
+
+| Where | What |
+|---|---|
+| `results/<date>_<map>/` | One folder per match: `report.html`, `stats.json`, `duels.csv`, `shots.csv` · `players/<friend>/report.html` for each squad mate |
+| `results/_progress/` | Progress reports |
+| `demos/` · `maps/` | Downloaded/unpacked demos · radar images |
+| `checker_settings.json` · `config.json` · `cache/` | 🔒 Your settings and Steam details (never shared) |
+| `rating3_params.json` | Rating 3.0 calibration |
+
+<details>
+<summary><b>Command-line options</b></summary>
+
+```text
+check.bat [demo|folder] [--latest] [--player NAME|STEAMID64] [--add-dir FOLDER]
+          [--no-open] [--no-2d] [--offline] [--hesitation-ms 150]
+progress.bat [--days 14 | --from 2026-11-01 --to 2026-11-30 | --all]
+get_latest.bat [--all] [--setup]
+rerun_all.bat [--yes]
+rating3_calibrate.bat [--dry-run] [--no-swing-tune]
+compare_ratings.bat [--limit 20] [--dir FOLDER]
+```
+
+</details>
+
+<details>
+<summary><b>🛠️ Troubleshooting</b></summary>
+
+| Problem | Fix |
+|---|---|
+| "No supported Python found" | Install Python 3.13 (Quick start, step 1) |
+| Dates look wrong | Keep the `.dem.info` file next to each demo |
+| No radar image in 2D review | Go online once, or put `<map>.png` + `<map>.txt` into `maps/` |
+| A section is empty in an old report | Run **rerun_all.bat** |
+
+</details>
+
+---
+
+## 🔒 Privacy
+
+Everything runs locally. Your Steam API key and logins live in `config.json` / `cache/`, which are git-ignored and left out of *Export a clean copy*. Steam profile names/avatars are fetched with your own API key; radar images come from Valve's game files.
+
+## 🙏 Credits
+
+- [demoparser2](https://github.com/LaihoE/demoparser) by LaihoE: the demo parser everything is built on
+- [node-globaloffensive](https://github.com/DoctorMcKay/node-globaloffensive) and [node-steam-user](https://github.com/DoctorMcKay/node-steam-user): match-history lookup
+- Rating 2.0≈ follows the community reverse-engineering of HLTV Rating 2.0; Rating 3.0≈ uses HLTV's published Rating 3.0 description. Not affiliated with HLTV, Valve or Leetify.
+
+## 📖 How it was built
+
+The story of how the tool grew, iteration by iteration: [DEV_STORY.md](DEV_STORY.md)
+
+## 📄 License
+
+[MIT](LICENSE)
