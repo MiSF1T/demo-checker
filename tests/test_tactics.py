@@ -159,7 +159,7 @@ def test_stacked_sites_and_callouts():
     assert g(0.0, 0.0, -400.0) == "A site" and g(0.0, 200.0, -760.0) == "B site"
 
 
-def test_flash_blind_uses_detonation_tick():
+def test_flash_blind_window():
     from tactics.rounds import grenade_list, PlaceGrid
     gp = pd.DataFrame([dict(eid=1, tick=t, x=0.0, y=0.0, z=0.0, steamid="1", kind="flash") for t in (100, 140, 180)])
     events = dict(grenade_paths=gp, grenades=pd.DataFrame([dict(tick=200, steamid="1", kind="flash", x=0.0, y=0.0)]),
