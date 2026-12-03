@@ -92,7 +92,8 @@ The `.bat` files in `scripts/` are thin wrappers around these. Finding your CS2 
 | ⏱️ **Reaction** | Seen → aim → shot → damage → kill · hesitation · freezes · duels to rewatch |
 | ⚔️ **Duels & rounds** | Win % (peek/hold, distance, weapon) · when you die · damage dealt vs taken · trades & clutches |
 | 💣 **Utility** | Every grenade judged on a map · flashes that worked · utility damage · money you died holding · lobby comparison |
-| 🤝 **Squad** | You + the friends you queued with: trading, spacing, flash-supported vs dry fights, good & bad habits · **a full report for each friend** |
+| 🤝 **Squad** | You + the friends you queued with: trading, spacing, flash-supported vs dry fights, good & bad habits · site holds, retakes and post-plants per player · **a full report for each friend** |
+| ♟️ **Tactics** | Every round classified: buy, T plan (rush / execute / default / late hit, which site, utility), CT setup and what the enemy did, result · what worked, what didn't, **what you could have tried** (with standard pro approaches for the map) · holds / retakes / post-plants per player and what cost the lost ones · best spots and a suggested CT setup |
 | 🗺️ **2D review** | Top-down replay of every round with grenade flights, smokes, fires and your hesitations |
 | 📋 **Scoreboard** | All 10 players · K/D · ADR · KAST · Swing · Rating 2.0≈ / 3.0≈ · **Premier CS Rating** and its change |
 
@@ -124,6 +125,7 @@ The `.bat` files in `scripts/` are thin wrappers around these. Finding your CS2 
 | 📉 **Trends** | One bar per match from a dotted reference line (green = good side, red = bad side, brighter = further) · 3-match average · squad trading, spacing and flash support |
 | 📋 **All metrics** | Every stat: before → now · *Improved / Worse / Steady* |
 | 🗺️ **Maps** | Win % and rating per map · heatmaps of your kills, deaths and grenades |
+| ♟️ **Tactics** | Per map: T plans and CT site results over the period · what to try next · squad strategy (CT setup from your results, where each player wins on T, plans that work) · holds / retakes / post-plants per squad member |
 | 🤝 **Squad** | Leaderboard of you and the friends in your squad list (randoms never appear) · you vs your squad · Rating 3.0≈ sub-ratings · squad vs a benchmark team, switchable: **FACEIT Level 10** (default) or **Premier 20k–25k** · what to work on together · problems that keep coming back · **per map**: what goes right and wrong · **where each player struggles** (callouts with untraded deaths) · win rate solo / duo / stack · spacing, trading, flash-supported peeks · per friend: trades each way, flash help |
 | 🗂️ **Matches** | Every match with a link to its report |
 
@@ -192,6 +194,7 @@ Also needs **Node.js** (LTS, nodejs.org). Valve deletes demos after a while, so 
 | **Squad** | Teammates you queued with: the friends in *Settings › Your squad*, plus teammates who were on your team in another match you checked · randoms excluded |
 | **Traded** | A teammate killed your killer within 5 s |
 | **Spacing** | Distance to the nearest living teammate when you die, in metres and rifle run time: under 8 m (<1.5 s) close · 8–23 m (1.5–4 s) trade range · 23–38 m (4–7 s) far · more = alone. 1 game unit ≈ 1 inch; a rifle runs ~220 units/s |
+| **Round plans** | From positions and bomb events: *rush* = 2+ Ts on a site within 25 s, *execute* = 3+ grenades on the site just before, *late hit* = after 60 s. Sites come from the map's callouts. Heuristics: check the ▶ 2D replay when a label looks off |
 | **Caught together** | Two squad members dead within 3 s, under 8 m apart, to the same enemy or a grenade. Only this is flagged; standing close in a choke or for an instant trade is not |
 | **Flash-supported fight** | A teammate's flash went off within 2.5 s and 30 m before the kill/death |
 | **CS Rating** | Read from the demo (the rating each player had going in + what the server predicted for a win/loss). Premier matches show the CS Rating, Competitive the skill group |

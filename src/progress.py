@@ -215,7 +215,8 @@ def load_matches(player: str | None):
         m.update(_squad_flat(q or {}, s.get("player")))
         out.append(dict(time=when, map=_map(s, f), path=f, player=str(s.get("player")),
                         name=s.get("player_name", ""), m=m, lobby=lobby_rows(s, saved),
-                        pos=s.get("positions") or {}, util=_util_summary(s.get("utility") or {}), squad=q))
+                        pos=s.get("positions") or {}, util=_util_summary(s.get("utility") or {}), squad=q,
+                        tac=s.get("tactics")))
     out.sort(key=lambda x: x["time"])
     _chain_cs_rating(out)
     return out
@@ -641,6 +642,15 @@ def squad_together(cur, player, bench: str | None = None) -> str:
             + right + wrong + spacing + sup + members + sparks)
 
 
+def _tactics_tab(cur):
+    import tactics_progress
+    try:
+        return tactics_progress.tab(cur, _saved_squad())
+    except Exception as e:
+        from report_html import card
+        return '<div class="grid">' + card("Tactics", f'<p class="muted">Tactics tab failed: {_e(e)}</p>', 12) + "</div>"
+
+
 def _squad_tab(cur):
     import squad_progress
     try:
@@ -1044,7 +1054,7 @@ def render(title, period_txt, prev_txt, cur, prev, profile, player_name):
                    + '</div>')
 
     tabs = [("overview", "Overview", overview), ("trends", "Trends", trends), ("metrics", "All metrics", metrics),
-            ("maps", "Maps", maps_tab(cur)), ("squad", "Squad", _squad_tab(cur)),
+            ("maps", "Maps", maps_tab(cur)), ("squad", "Squad", _squad_tab(cur)), ("tactics", "Tactics", _tactics_tab(cur)),
             ("matches", "Matches", matches_tab)]
     nav = "".join(f'<button role="tab" type="button" data-tab="{k}" aria-selected="{"true" if i == 0 else "false"}">{lab}</button>'
                   for i, (k, lab, _) in enumerate(tabs))

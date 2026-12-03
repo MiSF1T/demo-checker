@@ -6,7 +6,8 @@ import pandas as pd
 TICK_PROPS = ["X", "Y", "Z", "pitch", "yaw", "is_alive", "team_num"]
 OPTIONAL_PROPS = {"active_weapon_name": "active_weapon_name",
                   "approximate_spotted_by": "spotted_by",
-                  "is_warmup_period": "is_warmup_period"}
+                  "is_warmup_period": "is_warmup_period",
+                  "current_equip_value": "equip"}
 
 
 def _col(df: pd.DataFrame, *names, default=None):
@@ -109,9 +110,12 @@ def load_demo(path: str, with_events: bool = False):
         return header, ticks, fires, hurts, deaths
 
     events = {}
-    for name in ("round_freeze_end", "round_end"):
+    for name in ("round_freeze_end", "round_end", "bomb_planted", "bomb_defused", "bomb_exploded"):
         e = _event(p, name)
         events[name] = e[e["tick"] >= start].reset_index(drop=True) if len(e) else e
+    for name in ("bomb_planted", "bomb_defused"):
+        if len(events[name]):
+            events[name]["steamid"] = _sid(_col(events[name], "user_steamid"))
     b = _event(p, "player_blind")
     if len(b):
         events["player_blind"] = pd.DataFrame({
@@ -170,6 +174,17 @@ def load_demo(path: str, with_events: bool = False):
             if len(pl) and "last_place_name" in pl.columns:
                 pl["steamid"] = _sid(pl["steamid"])
                 events["places"] = pl[["tick", "steamid", "last_place_name"]].rename(
+                    columns={"last_place_name": "place"}).reset_index(drop=True)
+    except Exception:
+        pass
+    # callout of everyone once per second, for site positions and setups (tactics.py)
+    try:
+        if len(ticks):
+            sample = list(range(start, int(ticks["tick"].max()) + 1, 64))
+            pt = p.parse_ticks(["last_place_name"], ticks=sample)
+            if len(pt) and "last_place_name" in pt.columns:
+                pt["steamid"] = _sid(pt["steamid"])
+                events["place_track"] = pt[["tick", "steamid", "last_place_name"]].rename(
                     columns={"last_place_name": "place"}).reset_index(drop=True)
     except Exception:
         pass

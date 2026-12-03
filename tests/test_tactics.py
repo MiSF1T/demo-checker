@@ -1,0 +1,83 @@
+"""Round plans, site holds and post-plants on a scripted 3-round match."""
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+import tactics  # noqa: E402
+
+A, B, START = (2000.0, 0.0), (-2000.0, 0.0), (0.0, -1500.0)
+MINE, OPP = ["1", "2", "3"], ["7", "8", "9"]
+ROUNDS = [dict(start=100, end=3000, winner=2), dict(start=3100, end=8000, winner=3), dict(start=8100, end=12000, winner=2)]
+
+
+def side(sid, t):            # my team: T in rounds 1-2, CT in round 3
+    mine = sid in MINE
+    return (2 if mine else 3) if t < 8100 else (3 if mine else 2)
+
+
+def where(sid, t):
+    """Scripted positions."""
+    if t < 3100:                                            # R1: Ts rush A at 0:17, plant 0:19
+        if sid in MINE:
+            f = min(1, max(0, (t - 100) / (1200 - 100)))
+            return START[0] + f * (A[0] - START[0]), START[1] + f * (A[1] - START[1])
+        return (B if sid == "9" else A)[0], 300.0
+    if t < 8100:                                            # R2: Ts walk to B, arrive at 1:05
+        if sid in MINE:
+            f = min(1, max(0, (t - 3100) / (3100 + 65 * 64 - 3100)))
+            return START[0] + f * (B[0] - START[0]), START[1] + f * (B[1] - START[1])
+        return B[0], 300.0
+    if sid in MINE:                                         # R3: my team CT, 1 holds A, others at B
+        return A if sid == "1" else (B[0], 200.0)
+    f = min(1, max(0, (t - 8100) / (9000 - 8100)))          # enemies hit A at 9000
+    return START[0] + f * (A[0] - START[0]), START[1] + f * (A[1] - START[1])
+
+
+def build():
+    rows = []
+    dead = {("2", 7400): None, ("1", 9050): None}
+    for t in range(100, 12000, 32):
+        for sid in MINE + OPP:
+            x, y = where(sid, t)
+            alive = not any(s == sid and t >= dt and (dt < 8100) == (t < 8100) for (s, dt) in dead)
+            rows.append(dict(tick=t, steamid=sid, X=x, Y=y, is_alive=alive, team_num=side(sid, t), equip=4500.0))
+    ticks = pd.DataFrame(rows)
+    deaths = pd.DataFrame([dict(tick=7400, attacker="8", victim="2", weapon="ak47"),
+                           dict(tick=9050, attacker="7", victim="1", weapon="ak47")])
+    place = pd.DataFrame([dict(tick=t, steamid=s, place="BombsiteA" if s == "7" else "BombsiteB")
+                          for t in range(100, 3000, 64) for s in ("7", "9")])
+    nades = pd.DataFrame([dict(tick=5800, steamid="2", kind=k, x=B[0] + 100, y=0.0) for k in ("smoke", "smoke", "flash")])
+    events = dict(place_track=place, grenades=nades,
+                  bomb_planted=pd.DataFrame([dict(tick=1300, steamid="1"), dict(tick=9100, steamid="7")]),
+                  bomb_defused=pd.DataFrame(columns=["tick"]),
+                  bomb_exploded=pd.DataFrame([dict(tick=2900), dict(tick=11900)]))
+    return ticks, deaths, events
+
+
+def test_tactics():
+    ticks, deaths, events = build()
+    assert set(tactics.site_centres(ticks, events)) == {"A", "B"}
+    tac = tactics.analyse(ticks, deaths, events, ROUNDS, "1", side, MINE, {"1": "me", "2": "mate"}, 64, "de_mirage")
+    r1, r2, r3 = tac["rounds"]
+    assert (r1["side"], r1["style"], r1["site"], r1["result"]) == ("T", "rush", "A", "planted, won")
+    assert (r2["style"], r2["site"], r2["util"], r2["won"]) == ("execute", "B", 3, False)
+    assert r1["buy"] == "full"
+    assert (r3["side"], r3["site"], r3["result"]) == ("CT", "A", "lost the site")
+    me = tac["players"]["1"]
+    assert me["hold"] == {"A": dict(n=1, held=0)}
+    assert me["post"] == dict(n=1, won=1)
+    assert me["costs"]["hold:died first"] == 1 and me["costs"]["hold:died untraded"] == 1
+    s = tac["summary"]
+    assert s["t_plans"] == {"rush A": dict(n=1, w=1), "execute B": dict(n=1, w=0)} and s["post_plant"] == dict(n=1, w=1)
+
+
+def test_best_spots_and_setup():
+    deaths = pd.DataFrame([dict(tick=t, attacker="1", victim="7") for t in (9000, 9100)]
+                          + [dict(tick=9200, attacker="8", victim="2")])
+    pt = pd.DataFrame([dict(tick=8999, steamid="1", place="Jungle"), dict(tick=8999, steamid="2", place="Jungle")])
+    sp = tactics.best_spots({}, deaths, ROUNDS, side, MINE, pt)
+    assert sp["1"]["CT"][0] == ("Jungle", 2, 0) and sp["2"]["CT"][0] == ("Jungle", 0, 1)
+    assert tactics.suggest_setup(sp, {"1": "me"}) == [("me", "Jungle", 2, 0)]

@@ -161,6 +161,7 @@ every player, so the demo became the source of truth.
   performances: an MVP, a Rating 3.0≈ of 1.30+, a 3K+ round, exceptional highlights.
 - **Parallel analysis**: several demos at once (half the CPU cores, limited by memory, lower process priority), with settings files written atomically so parallel runs can't corrupt them; squad analysis and squad-mate reports can be switched off. A GPU was considered and rejected: demo parsing is sequential decoding, and the rest is too small to gain from it.
 - CS Rating in the progress report = the rating after the latest match (next match's starting rating, or the server's prediction for the last one).
+- **Tactics** tab (match and progress): each round classified from positions, grenades and bomb events (rush / execute / default / late hit, CT setup, held / retaken / lost), what worked and what could have been tried, with standard pro approaches per map; per-player site holds, retakes and post-plants with the habits that cost the lost ones; best spots and a suggested CT setup.
 - Repo layout: code in `src/`, shortcuts in `scripts/`, docs in `docs/`; only `Demo Checker.bat`, the config template and the calibration stay in the root.
 - First-run squad setup: with a single analysed demo, Settings lists every teammate from it so friends
   can be added straight away (later only players seen in 3+ matches are suggested).
