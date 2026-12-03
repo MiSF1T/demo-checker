@@ -135,6 +135,22 @@ def load_demo(path: str, with_events: bool = False):
     if rows:
         g = pd.concat(rows, ignore_index=True)
         events["grenades"] = g[g["tick"] >= start].reset_index(drop=True)
+    # no player_blind events (some broadcast demos): read flash_duration right after each flash went off
+    if "player_blind" not in events and "grenades" in events:
+        try:
+            fl = events["grenades"][events["grenades"]["kind"] == "flash"]
+            if len(fl):
+                fd = p.parse_ticks(["flash_duration"], ticks=sorted({int(x) + 2 for x in fl["tick"]}))
+                if len(fd) and "flash_duration" in fd.columns:
+                    fd["steamid"] = _sid(fd["steamid"])
+                    fd = fd[pd.to_numeric(fd["flash_duration"], errors="coerce").fillna(0) > 0]
+                    thrower = dict(zip(fl["tick"].astype(int) + 2, fl["steamid"]))
+                    events["player_blind"] = pd.DataFrame({
+                        "tick": fd["tick"].astype(int) - 2, "attacker": fd["tick"].astype(int).map(thrower),
+                        "victim": fd["steamid"], "duration": pd.to_numeric(fd["flash_duration"], errors="coerce")
+                    }).reset_index(drop=True)
+        except Exception:
+            pass
     # grenade flight paths (projectile positions), thinned to ~16 per second
     try:
         gp = p.parse_grenades()

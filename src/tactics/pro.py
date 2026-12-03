@@ -23,7 +23,7 @@ PRO = Path("proDemo")
 OUT_JSON = PRO / "pro_playbook.json"
 OUT_MD = PRO / "pro_playbook.md"
 CACHE = Path("cache/pro")
-VERSION = 3              # bump to re-parse cached demos
+VERSION = 4              # bump to re-parse cached demos
 _e = lambda s: html.escape(str(s), quote=True)
 
 
@@ -57,7 +57,10 @@ def extract(dem: Path) -> dict:
     from .fights import pro_nades
     from .rounds import PlaceGrid
     nx = pro_nades(events, PlaceGrid(ticks, events.get("place_track")), team_of, rounds, 64.0)
+    bl = events.get("player_blind")
     return dict(v=VERSION, map=header.get("map_name", ""), demo=dem.name, sites=tac["sites"],
+                blinds=0 if bl is None else int(len(bl)), flashes_thrown=sum(1 for n in nx if n["kind"] == "flash"),
+                flashes_blinding=sum(1 for n in nx if n["kind"] == "flash" and n["blinded"]),
                 rounds=[{k: r.get(k) for k in keep} for r in tac["rounds"]], nades=nx)
 
 
@@ -199,6 +202,8 @@ def main():
             tb = traceback.extract_tb(e.__traceback__)[-1]
             print(f"  skipped: {e} ({Path(tb.filename).name}:{tb.lineno})")
             continue
+        print(f"  flashes: {ex['flashes_thrown']} thrown, {ex['flashes_blinding']} blinded an enemy "
+              f"({ex['blinds']} blind events in the demo)")
         c.write_text(json.dumps(ex, default=str), encoding="utf-8")
         extracts.append(ex)
     pbs = aggregate(extracts)

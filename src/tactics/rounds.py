@@ -21,6 +21,9 @@ TRADE_S = 5.0
 WALK_MAX = 150          # u/s; running with a rifle is ~215-250, shift-walking ~110-130
 APPROACH_S = 6
 ZTOL = 250              # u; one floor. Only used where the sites are stacked (Nuke)
+# stacked maps: CT setup by callout (Ramp sits above B, so distance and height can't tell)
+SITE_AREAS = {"de_nuke": {"A": {"A site", "Heaven", "Hut", "Hut Roof", "Mini", "Squeaky", "Rafters"},
+                          "B": {"B site", "Ramp", "Decon", "Vents"}}}
 PRICE = {"flash": 200, "smoke": 300, "he": 300, "molotov": 400, "incendiary": 500}
 
 
@@ -76,7 +79,7 @@ def callout(s):
 class PlaceGrid:
     """Callout for any map position: the most common callout of players seen in each 128 u cell."""
     CELL = 128
-    CELL_Z = 192            # floors: Nuke B sits under A
+    CELL_Z = 128            # floors: Nuke B sits ~350 u under A
 
     def __init__(self, ticks, place_track):
         self.cells, self.cells3 = {}, {}
@@ -102,13 +105,15 @@ class PlaceGrid:
         cx, cy = int(x // self.CELL), int(y // self.CELL)
         if z is not None and np.isfinite(z) and self.cells3:
             cz = int(z // self.CELL_Z)
-            for r in range(3):
-                for dz in (0, -1, 1):
-                    for dx in range(-r, r + 1):
-                        for dy in range(-r, r + 1):
-                            v = self.cells3.get((cx + dx, cy + dy, cz + dz))
-                            if v:
-                                return v
+            for dzs, rr in (((0,), 5), ((-1, 1), 3)):        # same floor first, never another floor's label
+                for r in range(rr):
+                    for dz in dzs:
+                        for dx in range(-r, r + 1):
+                            for dy in range(-r, r + 1):
+                                v = self.cells3.get((cx + dx, cy + dy, cz + dz))
+                                if v:
+                                    return v
+            return None
         for r in range(4):                      # nearest labelled cell within ~0.5k u
             for dx in range(-r, r + 1):
                 for dy in range(-r, r + 1):
@@ -123,22 +128,29 @@ def _z(row, col="z"):
     return None if v is None or v != v else float(v)
 
 
-def flash_detonations(events) -> dict:
-    """thrower -> sorted detonation ticks. Blind events land on the detonation tick, not the path's last sample."""
-    g = events.get("grenades")
-    if g is None or not len(g):
+def flash_windows(gp):
+    """eid -> (start, end) for flashes: from the throw to 1.5 s after the path's last sample, cut at the
+    thrower's next flash. Blind events are matched by thrower inside it (path end and detonation can differ)."""
+    f = gp[gp["kind"] == "flash"]
+    if not len(f):
         return {}
-    f = g[g["kind"] == "flash"]
-    return {str(s): np.sort(x["tick"].to_numpy()) for s, x in f.groupby("steamid")}
+    se = f.groupby("eid").agg(sid=("steamid", "first"), t0=("tick", "min"), t1=("tick", "max")).reset_index()
+    out = {}
+    for sid, g in se.sort_values("t0").groupby("sid"):
+        rows = list(g.itertuples())
+        for i, r in enumerate(rows):
+            nxt = rows[i + 1].t0 if i + 1 < len(rows) else None
+            end = int(r.t1) + 96
+            out[r.eid] = (int(r.t0), end if nxt is None else min(end, int(nxt)))
+    return out
 
 
-def det_tick(dets, sid, t0, t1, tps=64):
-    """Detonation of the flash thrown at t0 whose path ended at t1."""
-    a = dets.get(str(sid))
-    if a is None or not len(a):
-        return t1
-    a = a[(a >= t0) & (a <= t1 + 2 * tps)]
-    return int(a[np.argmin(np.abs(a - t1))]) if len(a) else t1
+def blinded_by(bl, sid, win, tm, team_of, min_s=1.0):
+    """Enemy blind events from this thrower's flash."""
+    if bl is None or not len(bl) or win is None:
+        return bl.iloc[0:0] if bl is not None else None
+    b = bl[(bl["attacker"] == sid) & (bl["tick"] >= win[0]) & (bl["tick"] < win[1]) & (bl["duration"] >= min_s)]
+    return b[np.array([team_of(v, int(t)) not in (tm, None) for v, t in zip(b["victim"], b["tick"])], dtype=bool)]
 
 
 def grenade_list(events, grid, team_of, rounds, tps) -> dict[int, list]:
@@ -148,7 +160,7 @@ def grenade_list(events, grid, team_of, rounds, tps) -> dict[int, list]:
     if gp is None or not len(gp):
         return out
     bl = events.get("player_blind")
-    dets = flash_detonations(events)
+    wins = flash_windows(gp)
     starts = np.array([r["start"] for r in rounds])
     for eid, g in gp.groupby("eid"):
         a, b = g.iloc[0], g.iloc[-1]
@@ -161,9 +173,7 @@ def grenade_list(events, grid, team_of, rounds, tps) -> dict[int, list]:
             continue
         blinded = 0
         if a["kind"] == "flash" and bl is not None and len(bl):
-            d = det_tick(dets, sid, int(a["tick"]), int(b["tick"]), tps)
-            bb = bl[(bl["attacker"] == sid) & (abs(bl["tick"] - d) <= 2) & (bl["duration"] >= 1.0)]
-            blinded = int(sum(1 for v, t in zip(bb["victim"], bb["tick"]) if team_of(v, int(t)) not in (tm, None)))
+            blinded = len(blinded_by(bl, sid, wins.get(eid), tm, team_of))
         out.setdefault(i + 1, []).append(("T" if tm == 2 else "CT", a["kind"], grid(a["x"], a["y"], _z(a)), grid(b["x"], b["y"], _z(b)),
                                           round((a["tick"] - rounds[i]["start"]) / tps, 1), sid, blinded))
     return out
@@ -236,6 +246,8 @@ def analyse(ticks, deaths, events, rounds, player: str, team_of, members: list[s
     grid = PlaceGrid(ticks, events.get("place_track"))
     gl = grenade_list(events, grid, team_of, rounds, tps)
     track = onsite_track(events.get("place_track"))
+    from .fights import place_fn
+    where = place_fn(events) if events.get("place_track") is not None else None
     nades = events.get("grenades")
     blinds = events.get("player_blind")
     inv = events.get("inventory")
@@ -334,11 +346,19 @@ def analyse(ticks, deaths, events, rounds, player: str, team_of, members: list[s
         if fs is not None and sites:
             cts = fs[(fs["team_num"] == 3) & fs["is_alive"].astype(bool)]
             setup = {k: 0 for k in sites}
-            zs = cts["Z"].to_numpy() if "Z" in cts else [None] * len(cts)
-            for x, y, z in zip(cts["X"].to_numpy(), cts["Y"].to_numpy(), zs):
-                k = site_of(x, y, z)              # each player counts for one site at most
-                if k:
-                    setup[k] += 1
+            areas = SITE_AREAS.get(mapname)
+            if areas and where is not None:
+                for sid in cts["steamid"]:
+                    pl = where(sid, r["start"] + int(SETUP_S * tps))
+                    k = next((k for k, s in areas.items() if pl in s and k in setup), None)
+                    if k:
+                        setup[k] += 1
+            else:
+                zs = cts["Z"].to_numpy() if "Z" in cts else [None] * len(cts)
+                for x, y, z in zip(cts["X"].to_numpy(), cts["Y"].to_numpy(), zs):
+                    k = site_of(x, y, z)              # each player counts for one site at most
+                    if k:
+                        setup[k] += 1
             setup["other"] = int(len(cts) - sum(setup.values()))
         stack = next((k for k, v in setup.items() if k in sites and v >= 3), None)
 

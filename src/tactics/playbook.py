@@ -2,7 +2,7 @@
 
 Well-established pro patterns for the active duty pool (Ancient, Anubis, Cache, Dust II, Inferno,
 Mirage, Nuke). They are starting points, not exact lineups: learn the smokes for your own setups.
-`pro` notes come from the pro playbook (scripts/pro_playbook.bat, Dec 2026 sample: 19 demos).
+`pro` notes come from the pro playbook (scripts/pro_playbook.bat, Dec 2026 sample: 26 demos).
 """
 
 GENERIC = dict(
@@ -33,7 +33,7 @@ MAPS = {
         retake_A="From CT and Jungle together, smoke Palace/Ramp exits.",
         retake_B="From Market and Short at the same time, flash over Bench.",
         pro="T: Window smoke from T Spawn in ~4 of 10 rounds; A hits lead with a flash from Palace Alley onto the site "
-            "(62% won), B with a flash from Apartments and a molly onto Truck. CT: early flash/smoke from A site into Mid "
+            "(7 of 10 won), B hits with a flash from Apartments onto B. CT: early flash/smoke from A site into Mid "
             "and Palace, molly into Apartments from B."),
     "de_inferno": dict(
         A="Take Apartments and Mid together, smoke Library and Arch/CT side, flash over Apartments balcony.",
@@ -42,15 +42,17 @@ MAPS = {
         ct="2 B (Banana control with molly/HE early), 1 Arch/Mid, 2 A (Pit + Apartments/Short).",
         retake_A="From Arch and Library together.",
         retake_B="From CT and Banana if you still hold it; smoke Coffins.",
-        pro="CT: smoke and HE/molly Banana in the first 20 s in about half the rounds. T: B hits smoke the site from "
-            "Banana (73% won); A hits smoke Top of Mid from Mid. Late B hits won 6 of 7."),
+        pro="CT: smoke and HE/molly Banana in the first 20 s in about half the rounds. T: B executes won 11 of 17 "
+            "(molly onto B from Banana: 10 of 11 won); A hits smoke the site and Top of Mid from Mid."),
     "de_nuke": dict(
         A="Smoke Mini/Heaven angles, flash Hut/Main, hit through Hut and Main together; Heaven is the key.",
         B="Take Ramp or Outside (Secret), smoke the Outside cross, hit B through Ramp + Secret together.",
         mid="Outside control (smokes cross + garage) splits CTs between A and B Secret.",
         ct="Outside player early (Garage/Mini), Ramp anchor, A Heaven + Hut, B Site.",
         retake_A="Drop from Heaven with flashes, one from Vent/Mini.",
-        retake_B="Through Vents and Ramp at the same time."),
+        retake_B="Through Vents and Ramp at the same time.",
+        pro="T: Outside smokes from T Spawn in most rounds; A hits smoke the site from Outside (7 of 10 won). "
+            "CT: molly Outside early, smoke Control from Ramp, smoke Squeaky from A site or Rafters (~70% won)."),
     "de_dust2": dict(
         A="Long A with a smoke on Cross/CT and a flash, or Short (Catwalk) with a smoke on CT; plant default.",
         B="Tunnels execute: smoke Door and Window, flash over, molly Back Plat.",
@@ -59,7 +61,7 @@ MAPS = {
         retake_A="From CT and Short together.",
         retake_B="From Window and Door at the same time, flash through Door.",
         pro="CT: smoke Upper Tunnel from B (73% won) and Long Doors from Long early; most CTs sit B/Mid at 0:15. "
-            "T: late hits beat utility executes here (8 of 11 vs 3 of 14)."),
+            "T: utility executes won 1 of 7, contact plays and late hits 11 of 18."),
     "de_ancient": dict(
         A="Hit A from A Main and Donut together: smoke the CT side and the Temple angle, flash Main.",
         B="Hit B from B Ramp and Cave together, smoke the CT side of B, molly the close corners.",
@@ -67,21 +69,26 @@ MAPS = {
         ct="2 A, 1 Mid (Donut/Cave info), 2 B; fight for Mid early with utility.",
         retake_A="From CT and Donut together.",
         retake_B="From CT and Cave together.",
-        pro="T: contact plays into B won 6 of 10. CT: early flash and molly from House into Mid."),
+        pro="T: executes onto A won 7 of 7, default B hits 6 of 6; contact plays into A only 2 of 9. CT: early "
+            "flash and molly from House into Mid; smoke T Side Lower from CT Spawn (7 of 8 won)."),
     "de_anubis": dict(
         A="Split A from A Main and the Canals/Connector, smoke the CT side and the heaven angle.",
         B="Hit B from B Main with a smoke on the CT side and a flash; Canals/water players split.",
         mid="Mid/Canals control lets you split either site; it's where most rounds are decided.",
         ct="2 A, 1 Mid/Canals, 2 B; contest Canals with utility early.",
         retake_A="From CT and Connector together.",
-        retake_B="From CT and Canals together."),
+        retake_B="From CT and Canals together.",
+        pro="Small sample (2 demos): T won most hits; Mid smoke from Ruins won 7 of 7. CT stacks of 3 on A won "
+            "1 of 8."),
     "de_cache": dict(
         A="A Main with smokes on the CT side (Highway/Forklift), flash and enter together; Squeaky splits.",
         B="B Main with a smoke on Heaven/CT side, or Mid into B; HE/molly the B site corners.",
         mid="Mid control (smoke the CT side) splits A (Squeaky) and B (Mid).",
         ct="2 A, 1 Mid, 2 B; one player can take Mid info early with a flash.",
         retake_A="From CT and Highway together.",
-        retake_B="From Heaven and CT together."),
+        retake_B="From Heaven and CT together.",
+        pro="T: contact plays into A won 8 of 11, full A executes only 7 of 17. CT: smoke B Main from B site "
+            "(75% won), smoke Garage from Mid, A Main smokes from Catwalk, A site or Truck."),
 }
 
 
