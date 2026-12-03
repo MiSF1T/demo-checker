@@ -310,9 +310,9 @@ def utility_tendencies(u: dict, rounds: int) -> list[tuple[str, str]]:
     if f["mates_blinded"] >= 4 and f["mates_blinded"] >= f["enemies_blinded"]:
         out.append(("bad", f"Team flashes: you blinded teammates {f['mates_blinded']} times, enemies {f['enemies_blinded']} times."))
     ec = u.get("economy")
-    if ec and ec["deaths"] >= 5 and ec["unused_per_round"] >= 80:
-        out.append(("warn", f"You died holding ${ec['unused_value']:,} of grenades ({ec['deaths_with_unused']} of "
-                            f"{ec['deaths']} deaths): use them before a fight you might lose."))
+    if ec and ec["deaths"] >= 5 and ec["unused_per_round"] >= 150:
+        out.append(("warn", f"You were killed with ${ec['unused_value']:,} of grenades still unthrown ({ec['deaths_with_unused']} of "
+                            f"{ec['deaths']} deaths): throw them before a fight you might lose."))
     td = u["he"]["team_damage"] + u["fire"]["team_damage"]
     if td >= 40:
         out.append(("warn", f"{td:.0f} damage to teammates from your HE/fire."))

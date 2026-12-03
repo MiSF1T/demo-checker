@@ -200,7 +200,7 @@ def utility_strip(per_round):
                + (", ".join(f'{r[k]} {lab}' for k, lab in (("flash", "flash"), ("smoke", "smoke"), ("he", "HE"),
                                                           ("molotov", "molotov")) if r[k]) or "no utility"))
         if r.get("unused"):
-            tip += f' · died holding ${r["unused"]}'
+            tip += f' · killed with ${r["unused"]} of grenades unthrown'
         cells.append(f'<div class="rs us {res}{" dry" if not n else ""}" tabindex="0" data-tip="{_e(tip)}">'
                      f'<div class="rs-n">{r["round"]}</div><div class="ugs">{sq or "–"}</div>'
                      + (f'<div class="uu">${r["unused"]}</div>' if r.get("unused") else "") + '</div>')
@@ -208,7 +208,7 @@ def utility_strip(per_round):
             '<span><i class="ug flash"></i>flash</span><span><i class="ug smoke"></i>smoke</span>'
             '<span><i class="ug he"></i>HE</span><span><i class="ug molotov"></i>molotov / incendiary</span>'
             '<span><i class="lg rw"></i>round won</span><span><i class="lg rl"></i>round lost</span>'
-            '<span class="uu-l">$ = grenades you died holding</span><span>gap = side switch</span></div>')
+            '<span class="uu-l">$ = grenades unthrown when you were killed</span><span>gap = side switch</span></div>')
 
 
 def columns(items, height=170, max_v=None, fmt_fn=pct, axis_fmt=lambda g: f"{g * 100:.0f}%", note=""):
@@ -414,7 +414,7 @@ def utility_overview(m, span=5):
              + stat("Grenades / round", f'{ut["per_round_avg"]:.1f}', f'{ut["total"]} thrown')
              + stat("Utility damage", f'{ut["utility_damage"]:.0f}', f'{ut["ud_per_round"]:.1f} per round')
              + stat("Kills on flashed", f["flash_kills"], f'{f["enemies_blinded"]} enemies flashed')
-             + (stat("Unused at death", f'${ec["unused_value"]:,}', f'{ec["deaths_with_unused"]} of {ec["deaths"]} deaths')
+             + (stat("Unthrown at death", f'${ec["unused_value"]:,}', f'{ec["deaths_with_unused"]} of {ec["deaths"]} deaths')
                 if ec else stat("Team flashes", f["mates_blinded"], "teammates blinded 1 s+"))
              + '</div><p class="desc"><a href="#utility" onclick="showTab(\'utility\');return false">Full breakdown and map on the Utility tab →</a></p>')
     return card("Utility", body, span, sub="what your grenades did")
@@ -546,11 +546,11 @@ def utility_section(m, replay):
         kinds = ", ".join(f'{n} {k if n == 1 else k + "s"}' for k, n in sorted(ec["unused_kinds"].items(), key=lambda kv: -kv[1]))
         econ_body = ('<div class="kpis">'
                      + kpi(f'${ec["thrown_value"]:,}', "utility used", "neutral", "", "value of the grenades you threw")
-                     + kpi(f'${ec["unused_value"]:,}', "died holding", grade(ec["unused_per_round"], 40, 100, higher=False),
+                     + kpi(f'${ec["unused_value"]:,}', "unthrown at death", grade(ec["unused_per_round"], 150, 250, higher=False),
                            f'${ec["unused_per_round"]:.0f} per round',
-                           f'{ec["deaths_with_unused"]} of {ec["deaths"]} deaths with grenades left')
+                           f'value of grenades still in your inventory when you were killed: {ec["deaths_with_unused"]} of {ec["deaths"]} deaths')
                      + '</div>'
-                     + (stack_bar([("thrown", ec["thrown_value"], "good"), ("died with it", ec["unused_value"], "critical")],
+                     + (stack_bar([("thrown", ec["thrown_value"], "good"), ("unthrown when killed", ec["unused_value"], "critical")],
                                   f'{pct(ec["unused_share"])} of your utility money was wasted', fmt=lambda v: f"${v:,}")
                         if ec["thrown_value"] + ec["unused_value"] else "")
                      + f'<p class="desc">{("Grenades you died with: " + kinds + ". ") if kinds else ""}'
@@ -576,7 +576,7 @@ def utility_section(m, replay):
     lobby_tbl = ('<div class="tbl-wrap"><table class="sb"><thead><tr><th>Player</th><th class="n">Grenades</th>'
                  '<th class="n">Per round</th><th class="n">Flashes</th><th class="n">Enemies flashed</th>'
                  '<th class="n">Flashes that worked</th><th class="n">Kills on flashed</th><th class="n">Team flashes</th>'
-                 '<th class="n">Utility dmg</th><th class="n">Team dmg</th><th class="n">Died holding</th></tr></thead><tbody>' + "".join(lrows)
+                 '<th class="n">Utility dmg</th><th class="n">Team dmg</th><th class="n" title="Value of grenades still unthrown when killed">Unthrown at death</th></tr></thead><tbody>' + "".join(lrows)
                  + '</tbody></table></div><p class="desc">Your team first, then the opponents (dimmed). '
                    '"Flashes that worked" = blinded at least one enemy for 1 s or more.</p>') if lrows else \
         '<p class="muted">No lobby data in this report.</p>'
@@ -1212,6 +1212,12 @@ CSS_OVERRIDES = r"""
 .pro-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px 24px} .pro-cols h4{margin:0 0 6px;font-size:13px;color:var(--text-secondary);font-weight:500}
 details.deeper{grid-column:1/-1;margin-top:4px} details.deeper>summary{cursor:pointer;color:var(--text-secondary);font-size:14px;padding:8px 0}
 details.deeper>.grid{margin-top:8px}
+.tend .adv .ev,.tend .adv .why,.tend .adv .who{font-size:12.5px;color:var(--text-secondary);margin-top:3px}
+.tend .adv .fx{margin-top:5px;font-size:13px} .tend .adv .fx div::before{content:"→ ";color:var(--accent)}
+.subt-nav{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 14px}
+.subt-nav button{font:inherit;font-size:13px;padding:5px 12px;border-radius:999px;border:1px solid var(--border);background:none;color:var(--text-secondary);cursor:pointer}
+.subt-nav button small{opacity:.7;margin-left:3px} .subt-nav button.on{border-color:var(--accent);color:#fff;background:rgba(255,255,255,.04)}
+.subt-pane[hidden]{display:none!important}
 
 :root{--gold:#f2c14e}
 .gold{color:var(--gold);font-weight:600} .kpi-v.gold{color:var(--gold);text-shadow:0 0 18px rgba(242,193,78,.35)}
@@ -1283,6 +1289,9 @@ window.showTab=showTab;
 tabs.forEach((b,i)=>{b.onclick=()=>showTab(b.dataset.tab);
  b.onkeydown=e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){const n=tabs[(i+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length];n.focus();showTab(n.dataset.tab);}}});
 const h=location.hash.slice(1); if(h&&document.getElementById('tab-'+h))showTab(h,false);
+document.querySelectorAll('.subt').forEach(w=>{const bs=[...w.querySelectorAll(':scope>.subt-nav>button')];
+ bs.forEach(b=>b.onclick=()=>{bs.forEach(x=>x.classList.toggle('on',x===b));
+  w.querySelectorAll(':scope>.subt-pane').forEach(p=>p.hidden=p.dataset.sub!==b.dataset.sub);});});
 const tip=document.getElementById('tip');
 function show(el,x,y){tip.textContent=el.dataset.tip;tip.style.opacity=1;const w=tip.offsetWidth;
  tip.style.left=Math.min(x+14,innerWidth-w-8)+'px';tip.style.top=(y-38)+'px'}
@@ -1297,4 +1306,4 @@ document.querySelectorAll('[data-tip]').forEach(el=>{
 # pieces of the report styling the progress page reuses (stacked bars, legends, status-coloured bars)
 SHARED_CSS = "\n".join(l for l in CSS_OVERRIDES.splitlines()
                         if l.startswith((".legend", ".lg", ".sbar", ".hb.mb", ".mb-ref", ".hb-f.", "td.pos", ".pill", ".tend", ".st",
-                                          ".cs-r", ".hero-k .cs-r", ".sq-", ".rw", "ul.plain", ".kpi", ".jumps", ".pro-cols", "details.deeper")))
+                                          ".cs-r", ".hero-k .cs-r", ".sq-", ".rw", "ul.plain", ".kpi", ".jumps", ".pro-cols", "details.deeper", ".subt")))

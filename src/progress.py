@@ -59,7 +59,7 @@ METRICS = [
     ("team_flash", "Teammates flashed per match", "Utility", False, "num", None, 0.5),
     ("flash_great", "Flashes that blinded 2+ enemies", "Utility", True, "pct", "flashes", 0.04),
     ("nade_fail", "Grenades that did nothing (flash/HE/fire)", "Utility", False, "pct", "nades", 0.05),
-    ("unused_pr", "Utility died holding ($ per round)", "Utility", False, "num0", "rounds", 15),
+    ("unused_pr", "Grenades unthrown at death ($ per round)", "Utility", False, "num0", "rounds", 15),
     ("sq_traded", "Squad deaths traded", "Squad", True, "pct", "sq_deaths", 0.05),
     ("sq_alone", "Squad deaths, no mate within 23 m", "Squad", False, "pct", "sq_deaths", 0.05),
     ("sq_open_traded", "Squad opening deaths traded", "Squad", True, "pct", "sq_open", 0.08),
@@ -328,7 +328,7 @@ BASELINES = {
     "adr": (80, "80 = solid"), "spotted_acc": (0.26, "26% typical"), "first_acc": (0.30, "30% typical"),
     "moving": (0.15, "15% guide"), "cp_deg": (5.0, "5° guide"), "on_shot": (120, "120 ms = decisive"),
     "ttd": (400, "400 ms guide"), "duel_wr": (0.5, "50% = even"), "opening": (0.5, "50% = even"),
-    "flash_eff": (0.5, "50% guide"), "ud_pr": (8, "8 per round guide"), "unused_pr": (50, "$50 guide"),
+    "flash_eff": (0.5, "50% guide"), "ud_pr": (8, "8 per round guide"), "unused_pr": (150, "$150 guide"),
     "sq_traded": (0.40, "Level 10 target 40%"), "sq_alone": (0.30, "Level 10 target 30%"),
     "sq_supported": (0.25, "Level 10 target 25%"), "sq_sup_wr": (0.58, "Level 10 target 58%"), "sq_dry_wr": (0.5, "50% = even"),
 }

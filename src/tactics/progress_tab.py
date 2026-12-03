@@ -25,6 +25,9 @@ def _merge_players(tacs, keep):
                 a[k]["won"] += p[k]["won"]
             for k, v in p["costs"].items():
                 a["costs"][k] = a["costs"].get(k, 0) + v
+            lab = tac.get("_m", "")
+            for k, rs in (p.get("cost_rounds") or {}).items():
+                a["cost_rounds"].setdefault(k, []).extend(f"{lab}R{r}" for r in rs)
     return out
 
 
@@ -159,14 +162,19 @@ def tab(cur, saved: set[str]) -> str:
     names = {}
     for x in ms:
         names.update(x["tac"].get("names") or {})
-    out = ""
+    from . import pro as _pro
+    from .advice import advise
+    from .report import advice_cards
+    nav, panes = "", ""
     by_map = {}
     for x in ms:
-        by_map.setdefault(x["map"], []).append(x)
-    for mp, xs in sorted(by_map.items(), key=lambda kv: -len(kv[1])):
+        lab = x["time"].strftime("%d %b ") if hasattr(x.get("time"), "strftime") else ""
+        tac = dict(x["tac"], _m=lab, rounds=[dict(r, _m=lab) for r in x["tac"]["rounds"]],
+                   duels=[dict(d, _m=lab) for d in x["tac"].get("duels") or []])
+        by_map.setdefault(x["map"], []).append(dict(x, tac=tac))
+    for i, (mp, xs) in enumerate(sorted(by_map.items(), key=lambda kv: -len(kv[1]))):
         rows = [r for x in xs for r in x["tac"]["rounds"]]
         s = tactics.summarise(rows)
-        ins = tactics.insights(dict(summary=s, rounds=rows), mp)
         rate = lambda a: a["w"] / a["n"] if a["n"] else None
         wl = lambda a: f'{a["w"]}–{a["n"] - a["w"]}' if a["n"] else "—"
         kp = (kpi(wl(s["t"]), "T rounds", grade(rate(s["t"]), .55, .45)) + kpi(wl(s["ct"]), "CT rounds", grade(rate(s["ct"]), .55, .45))
@@ -176,9 +184,10 @@ def tab(cur, saved: set[str]) -> str:
                              for k, a in sorted(s["t_plans"].items(), key=lambda kv: -kv[1]["n"])[:8]]) \
             if s["t_plans"] else '<p class="muted">No T rounds.</p>'
         ct_rows = [[k, str(a["hits"]), str(a["held"]), str(a["retook"]), str(a["lost"])] for k, a in sorted(s["ct_sites"].items())]
-        li = lambda items, cls, ic: "".join(f'<li class="st {cls}"><span class="ic">{ic}</span><span class="tx">{_e(t)}</span></li>'
-                                            for t in items)
         players = _merge_players([x["tac"] for x in xs], keep)
+        duels = [d for x in xs for d in x["tac"]["duels"]]
+        adv = advise(rows, players, duels, names, mp, _pro.load().get(mp), keep or set(names))
+        fix_card, worked_card = advice_cards(adv, "these matches")
         spots = _merge_spots([x["tac"] for x in xs], keep)
         setup = tactics.suggest_setup(spots, names)
         t_best = []
@@ -198,23 +207,28 @@ def tab(cur, saved: set[str]) -> str:
         if pb.get("ct"):
             plan += f'<p class="desc">Standard CT setup here: {_e(pb["ct"])}</p>'
         label = P._map_label(mp)
-        out += (f'<h2 class="sec">{_e(label)} <span class="muted" style="font-size:14px">· {len(xs)} matches, {len(rows)} rounds</span></h2>'
-                + card("Results by situation", f'<div class="kpis">{kp}</div>', 12)
-                + card("T plans", plans, 6)
-                + card("CT: each site when hit", table(["Site", "Hits", "Held", "Retaken", "Lost"], ct_rows, "sb", (1, 2, 3, 4))
-                       if ct_rows else '<p class="muted">No site hits read.</p>', 6)
-                + card("Worked / didn't", '<ul class="tend one">' + (li(ins["worked"], "good", "✓") + li(ins["failed"], "critical", "!")
-                       or '<li class="muted">Nothing clear yet.</li>') + '</ul>', 6)
-                + card("Try next", '<ul class="tend one">' + (li(ins["ideas"], "warning", "→") or '<li class="muted">Nothing clear yet.</li>')
-                       + '</ul>', 6)
+        nav += (f'<button type="button" data-sub="{_e(mp)}"{" class=on" if i == 0 else ""}>{_e(label)} '
+                f'<small>{len(xs)}</small></button>')
+        more = (f'<details class="deeper"><summary>Squad strategy and best spots</summary><div class="grid">'
                 + card("Squad strategy", plan or '<p class="muted">Needs more kills per callout to suggest spots.</p>', 12)
-                + (card("Site holds, retakes and post-plants", holds_table(dict(players=players, names=names), names)
-                        + '<p class="desc">Your squad over these matches.</p>', 12) if players else "")
-                + _fights(xs, keep, mp, names)
-                + pro_card(mp, card)
-                + f'<details class="deeper"><summary>Deeper breakdowns for {_e(label)}</summary><div class="grid">'
-                + deeper(rows, card, metric_bars, table) + '</div></details>')
-    return '<div class="grid">' + out + "</div>"
+                + '</div></details>')
+        pro_html = pro_card(mp, card)
+        if pro_html:
+            more += f'<details class="deeper"><summary>What pros do on {_e(label)}</summary><div class="grid">{pro_html}</div></details>'
+        more += (f'<details class="deeper"><summary>Deeper breakdowns</summary><div class="grid">'
+                 + deeper(rows, card, metric_bars, table) + '</div></details>')
+        panes += (f'<div class="subt-pane grid" data-sub="{_e(mp)}"{"" if i == 0 else " hidden"}>'
+                  + card(f"{label} · {len(xs)} matches, {len(rows)} rounds", f'<div class="kpis">{kp}</div>', 12)
+                  + fix_card + worked_card
+                  + card("T plans", plans, 6)
+                  + card("CT: each site when hit", table(["Site", "Hits", "Held", "Retaken", "Lost"], ct_rows, "sb", (1, 2, 3, 4))
+                         if ct_rows else '<p class="muted">No site hits read.</p>', 6)
+                  + _fights(xs, keep, mp, names)
+                  + (card("Site holds, retakes and post-plants", holds_table(dict(players=players, names=names), names)
+                          + '<p class="desc">Your squad over these matches.</p>', 12) if players else "")
+                  + more + "</div>")
+    return f'<div class="subt"><div class="subt-nav">{nav}</div>{panes}</div>'
+
 
 
 def _fights(xs, keep, mp, names):
