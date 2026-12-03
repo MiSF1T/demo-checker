@@ -33,7 +33,7 @@ MAPS = {
         retake_A="From CT and Jungle together, smoke Palace/Ramp exits.",
         retake_B="From Market and Short at the same time, flash over Bench.",
         pro="T: Window smoke from T Spawn in ~4 of 10 rounds; A hits lead with a flash from Palace Alley onto the site "
-            "(62% won), B with a flash from Apartments and a Bench molly. CT: early flash/smoke from A site into Mid "
+            "(62% won), B with a flash from Apartments and a molly onto Truck. CT: early flash/smoke from A site into Mid "
             "and Palace, molly into Apartments from B."),
     "de_inferno": dict(
         A="Take Apartments and Mid together, smoke Library and Arch/CT side, flash over Apartments balcony.",
@@ -59,7 +59,7 @@ MAPS = {
         retake_A="From CT and Short together.",
         retake_B="From Window and Door at the same time, flash through Door.",
         pro="CT: smoke Upper Tunnel from B (73% won) and Long Doors from Long early; most CTs sit B/Mid at 0:15. "
-            "T: late hits beat fast executes here (8 of 11 vs 3 of 14)."),
+            "T: late hits beat utility executes here (8 of 11 vs 3 of 14)."),
     "de_ancient": dict(
         A="Hit A from A Main and Donut together: smoke the CT side and the Temple angle, flash Main.",
         B="Hit B from B Ramp and Cave together, smoke the CT side of B, molly the close corners.",
