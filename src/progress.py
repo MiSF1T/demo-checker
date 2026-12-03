@@ -622,7 +622,7 @@ def lobby_tab(cur, player=None):
     squad = [p for p in table if not p["me"] and (p["queued"] or p["n"] >= LOBBY_MIN)]
     if not me:
         return ('<div class="grid">' + card("Lobby", '<p class="muted">No scoreboard data in these reports. '
-                                            'Run rerun_all.bat once so older reports get it.</p>', 12) + together_html + "</div>")
+                                            'Use Re-analyse everything (app Settings) once so older reports get it.</p>', 12) + together_html + "</div>")
     if not squad:
         return ('<div class="grid">' + card("Lobby", '<p class="muted">No matches with your squad in this period: you queued solo, '
                                             'or nobody is in your squad yet. Add friends under Settings › Your squad.</p>', 12)
@@ -821,7 +821,7 @@ def maps_tab(cur):
             f'<button type="button" data-layer="deaths">Deaths ({len(deaths)})</button>'
             f'<button type="button" data-layer="util">Utility ({len(util)})</button></div>'
             + (f'<canvas class="heat" width="1024" height="1024" role="img" aria-label="Hotspots on {_e(_map_label(mp))}"></canvas>'
-               if has_pos else '<p class="muted">No positions stored for these matches yet: run rerun_all.bat once so older '
+               if has_pos else '<p class="muted">No positions stored for these matches yet: use Re-analyse everything (app Settings) once so older '
                                'reports include where you killed, died and threw grenades.</p>')
             + '<p class="desc">Where you stood at each kill / death, and where your grenades went off. Brighter = more often.</p></div>'
             f'<div><div class="stats">'
@@ -945,8 +945,8 @@ def render(title, period_txt, prev_txt, cur, prev, profile, player_name):
                      f'<td class="n">{fdelta(r["cur"], r["prev"], r["kind"]) if r["cur"] is not None and r["prev"] is not None else "—"}</td>'
                      f'<td>{chip(r["status"])}</td></tr>' for r in urows)
                  + '</tbody></table></div><p class="desc">Matches checked before the utility update have no utility data; '
-                   'run rerun_all.bat once to include them.</p>') if urows else \
-        '<p class="muted">No utility data yet: run rerun_all.bat so your reports include it.</p>'
+                   'use Re-analyse everything (app Settings) once to include them.</p>') if urows else \
+        '<p class="muted">No utility data yet: use Re-analyse everything (app Settings) so your reports include it.</p>'
     rec_html = ('<div class="hbars">' + "".join(
         f'<div class="hb" tabindex="0" data-tip="{_e(lab)}: flagged in {h} of {n} matches"><div class="hb-l">{_e(lab)}</div>'
         f'<div class="hb-t"><div class="hb-f {"bad" if h / n >= .5 else "alt"}" style="width:{h / n * 100:.0f}%"></div></div>'
@@ -1163,7 +1163,7 @@ def main():
         print(f"(could not check match dates: {e})")
     matches = load_matches(player)
     if not matches:
-        print(f"No analysed matches for '{player}' in {RESULTS.resolve()}. Run check.bat on some demos first.")
+        print(f"No analysed matches for '{player}' in {RESULTS.resolve()}. Analyse some demos first (app or scripts/check.bat).")
         return
     a, b, label = choose_period(args, matches)
     cur = [x for x in matches if a <= x["time"] < b]
@@ -1202,4 +1202,6 @@ def main():
 
 
 if __name__ == "__main__":
+    from paths import to_root
+    to_root()
     main()

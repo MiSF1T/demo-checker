@@ -33,6 +33,7 @@ package-lock.json
 __pycache__/
 *.pyc
 .pytest_cache/
+tests/_preview_report.html
 *.zip
 *.old
 .vscode/

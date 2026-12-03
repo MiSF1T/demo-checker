@@ -1,6 +1,6 @@
 # 🎯 CS2 Demo Checker
 
-[![tests](https://github.com/MiSF1T/cs2-demo-checker/actions/workflows/tests.yml/badge.svg)](https://github.com/MiSF1T/cs2-demo-checker/actions/workflows/tests.yml)
+[![tests](https://github.com/MiSF1T/demo-checker/actions/workflows/tests.yml/badge.svg)](https://github.com/MiSF1T/demo-checker/actions/workflows/tests.yml)
 ![platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-blue)
 ![python](https://img.shields.io/badge/python-3.10–3.13-blue)
 ![license](https://img.shields.io/badge/license-MIT-green)
@@ -14,7 +14,7 @@ Runs 100% on your PC. Nothing is uploaded.
 
 ![Match report: overview tab](docs/report.png)
 
-> 📖 Curious how this was built? [DEV_STORY.md](DEV_STORY.md) tells how the tool grew from one question
+> 📖 Curious how this was built? [DEV_STORY.md](docs/DEV_STORY.md) tells how the tool grew from one question
 > about hesitating before the click into what it is now, iteration by iteration.
 
 ---
@@ -36,8 +36,8 @@ Runs 100% on your PC. Nothing is uploaded.
 
 | Option | How |
 |---|---|
-| 📥 Download | Green **Code** button → **Download ZIP** → unzip, e.g. into `Documents\cs2-demo-checker` |
-| 🐙 Git | `git clone https://github.com/MiSF1T/cs2-demo-checker.git` |
+| 📥 Download | Green **Code** button → **Download ZIP** → unzip, e.g. into `Documents\demo-checker` |
+| 🐙 Git | `git clone https://github.com/MiSF1T/demo-checker.git` |
 
 **3. Start it:** double-click **`Demo Checker.bat`**. The first start installs the Python libraries (`demoparser2`, `pandas`, `numpy`, ~2 min), then the app opens in your browser. Keep the black window open while you use it.
 
@@ -50,13 +50,13 @@ Runs 100% on your PC. Nothing is uploaded.
 
 ```bash
 python -m pip install -r requirements.txt
-python app.py              # the app (browser UI)
-python check_demo.py --latest   # newest demo, no app
-python progress.py --days 14    # progress report
+python src/app.py               # the app (browser UI)
+python src/check_demo.py --latest   # newest demo, no app
+python src/progress.py --days 14    # progress report
 python -m pytest tests          # run the tests
 ```
 
-The `.bat` files are thin wrappers around these. Finding your CS2 demo folders automatically is Windows-only; elsewhere add the folder with `--add-dir`.
+The `.bat` files in `scripts/` are thin wrappers around these. Finding your CS2 demo folders automatically is Windows-only; elsewhere add the folder with `--add-dir`.
 
 </details>
 
@@ -134,11 +134,11 @@ The `.bat` files are thin wrappers around these. Finding your CS2 demo folders a
 
 | I want to… | Do this |
 |---|---|
-| ✅ Check my newest match | App → *Analyse new demos* · or **check_latest.bat** |
-| 📈 See my progress | App → *Progress* · or **progress.bat** |
-| ⬇️ Get demos automatically | App → *Download latest* · or **get_latest.bat** (setup below) |
-| 🔄 Update the tool | Unzip the new version over the old one → run **rerun_all.bat** |
-| 🤝 Share with a friend | App → *Tools → Create share zip* · or **export_tool.bat** |
+| ✅ Check my newest match | App → *Analyse new demos* · or **scripts/check_latest.bat** |
+| 📈 See my progress | App → *Progress* · or **scripts/progress.bat** |
+| ⬇️ Get demos automatically | App → *Download latest* · or **scripts/get_latest.bat** (setup below) |
+| 🔄 Update the tool | Unzip the new version over the old one → run **scripts/rerun_all.bat** |
+| 🤝 Share with a friend | App → *Tools → Create share zip* · or **scripts/export_tool.bat** |
 | 👤 Switch player | App → *Settings* |
 | ⚡ Analyse faster / lighter | App → *Settings › Analysis*: demos analysed at once, squad analysis on/off, reports for squad mates on/off |
 
@@ -195,7 +195,7 @@ Also needs **Node.js** (LTS, nodejs.org). Valve deletes demos after a while, so 
 | **Spacing** | Distance to the nearest living teammate when you die: < 300 u stacked · 300–900 u trade range · 900–1500 u far · more = alone |
 | **Flash-supported fight** | A teammate's flash went off within 2.5 s and 1200 u before the kill/death |
 | **CS Rating** | Read from the demo (the rating each player had going in + what the server predicted for a win/loss). Premier matches show the CS Rating, Competitive the skill group |
-| **Benchmarks** | FACEIT Level 10 (default) or Premier 20,000–24,999. ADR and K/D are the published averages for each (metabot.gg); teamplay targets are coaching rules of thumb (edit `BENCHMARKS` in `squad_progress.py`) |
+| **Benchmarks** | FACEIT Level 10 (default) or Premier 20,000–24,999. ADR and K/D are the published averages for each (metabot.gg); teamplay targets are coaching rules of thumb (edit `BENCHMARKS` in `src/squad_progress.py`) |
 
 <details>
 <summary><b>Details and limitations</b></summary>
@@ -204,7 +204,7 @@ Also needs **Node.js** (LTS, nodejs.org). Valve deletes demos after a while, so 
 - Line of sight is the game's own approximation; smokes and flashes don't block it in duel detection.
 - Eye height is fixed at standing height (crouch duels are a degree or two off).
 - **First demo ever?** With nothing to compare against, the tool can't tell friends from randoms, so the Squad tab says so. *Settings › Your squad* then lists every teammate from that match: add your friends and analyse the demo again. From 3 analysed matches on, only regular teammates are suggested.
-- CS2 doesn't record who queued together: not in the `.dem`, and not in Valve's match file (`.dem.info`: its player list has no party IDs for CS2 matches). So the squad is your list in *Settings › Your squad* plus a guess from your match history; use *never in my squad* for a random who keeps showing up. If Valve ever adds party IDs back, `parties.py` picks them up automatically.
+- CS2 doesn't record who queued together: not in the `.dem`, and not in Valve's match file (`.dem.info`: its player list has no party IDs for CS2 matches). So the squad is your list in *Settings › Your squad* plus a guess from your match history; use *never in my squad* for a random who keeps showing up. If Valve ever adds party IDs back, `src/parties.py` picks them up automatically.
 - Timing resolution is one server tick (15.6 ms).
 - Radar images are downloaded once per map into `maps/`. Offline, the 2D view uses a traced outline.
 - Match dates come from the `.dem.info` file CS2 saves next to each demo. Without it the download date is used (marked ≈).
@@ -227,10 +227,10 @@ HLTV publishes the *structure* of Rating 3.0 but not the formula. The tool rebui
 
 1. From an HLTV match page, download the demos → extract the `.dem` files into a **`proDemo`** folder next to the tool.
 2. On the same page press **Ctrl+S** → save into `proDemo` (*Webpage, HTML only*).
-3. Repeat for more series (10+ maps), delete `rating3_params.json`, run **rating3_calibrate.bat**.
-4. Run **rerun_all.bat** so every report uses the new calibration.
+3. Repeat for more series (10+ maps), delete `rating3_params.json`, run **scripts/rating3_calibrate.bat**.
+4. Run **scripts/rerun_all.bat** so every report uses the new calibration.
 
-Results: `proDemo/calibration_report.txt`. To compare 2.0≈ and 3.0≈ on your own matches: **compare_ratings.bat**.
+Results: `proDemo/calibration_report.txt`. To compare 2.0≈ and 3.0≈ on your own matches: **scripts/compare_ratings.bat**.
 
 </details>
 
@@ -240,23 +240,27 @@ Results: `proDemo/calibration_report.txt`. To compare 2.0≈ and 3.0≈ on your 
 
 | Where | What |
 |---|---|
+| **`Demo Checker.bat`** | Start here |
+| `config.example.json` · `rating3_params.json` | Steam details template · Rating 3.0 calibration |
+| `scripts/` | Command-line shortcuts (`check.bat`, `progress.bat`, `get_latest.bat`, …) |
+| `src/` | The tool's code |
+| `docs/` · `tests/` | Dev story, screenshots · automated tests |
 | `results/<date>_<map>/` | One folder per match: `report.html`, `stats.json`, `duels.csv`, `shots.csv` · `players/<friend>/report.html` for each squad mate |
 | `results/_progress/` | Progress reports |
 | `demos/` · `maps/` | Downloaded/unpacked demos · radar images |
 | `checker_settings.json` · `config.json` · `cache/` | 🔒 Your settings and Steam details (never shared) |
-| `rating3_params.json` | Rating 3.0 calibration |
 
 <details>
 <summary><b>Command-line options</b></summary>
 
 ```text
-check.bat [demo|folder] [--latest] [--player NAME|STEAMID64] [--add-dir FOLDER]
+scripts\check.bat [demo|folder] [--latest] [--player NAME|STEAMID64] [--add-dir FOLDER]
           [--no-open] [--no-2d] [--offline] [--hesitation-ms 150]
-progress.bat [--days 14 | --from 2026-11-01 --to 2026-11-30 | --all]
-get_latest.bat [--all] [--setup]
-rerun_all.bat [--yes]
-rating3_calibrate.bat [--dry-run] [--no-swing-tune]
-compare_ratings.bat [--limit 20] [--dir FOLDER]
+scripts\progress.bat [--days 14 | --from 2026-11-01 --to 2026-11-30 | --all]
+scripts\get_latest.bat [--all] [--setup]
+scripts\rerun_all.bat [--yes]
+scripts\rating3_calibrate.bat [--dry-run] [--no-swing-tune]
+scripts\compare_ratings.bat [--limit 20] [--dir FOLDER]
 ```
 
 </details>
@@ -269,7 +273,7 @@ compare_ratings.bat [--limit 20] [--dir FOLDER]
 | "No supported Python found" | Install Python 3.13 (Quick start, step 1) |
 | Dates look wrong | Keep the `.dem.info` file next to each demo |
 | No radar image in 2D review | Go online once, or put `<map>.png` + `<map>.txt` into `maps/` |
-| A section is empty in an old report | Run **rerun_all.bat** |
+| A section is empty in an old report | Run **scripts/rerun_all.bat** |
 
 </details>
 
@@ -287,7 +291,7 @@ Everything runs locally. Your Steam API key and logins live in `config.json` / `
 
 ## 📖 How it was built
 
-The story of how the tool grew, iteration by iteration: [DEV_STORY.md](DEV_STORY.md)
+The story of how the tool grew, iteration by iteration: [DEV_STORY.md](docs/DEV_STORY.md)
 
 ## 📄 License
 

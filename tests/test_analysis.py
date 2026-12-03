@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from analysis import Settings, find_duels, summarize  # noqa: E402
 
 P, E1, E2 = "100", "201", "202"

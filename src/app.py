@@ -25,7 +25,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+from paths import ROOT, SRC
 os.chdir(ROOT)
 RESULTS = ROOT / "results"
 SETTINGS = ROOT / "checker_settings.json"
@@ -276,14 +276,14 @@ def act(body: dict):
     if need_player and not settings.get("player"):
         return False, "Choose your player under Settings first."
     if a == "analyse_new":
-        return TASK.start(a, "Analyse all new demos", [PY, "-u", "batch.py", "--new"])
+        return TASK.start(a, "Analyse all new demos", [PY, "-u", str(SRC / "batch.py"), "--new"])
     if a == "analyse":
         files = [f for f in body.get("files", []) if f.lower().endswith(".dem") and Path(f).exists()]
         if not files:
             return False, "No demo files selected."
-        return TASK.start(a, f"Analyse {len(files)} demo(s)", [PY, "-u", "batch.py", "--files", *files])
+        return TASK.start(a, f"Analyse {len(files)} demo(s)", [PY, "-u", str(SRC / "batch.py"), "--files", *files])
     if a == "progress":
-        cmd = [PY, "-u", "progress.py", "--no-open"]
+        cmd = [PY, "-u", str(SRC / "progress.py"), "--no-open"]
         if body.get("all"):
             cmd.append("--all"); lab = "all time"
         elif body.get("from"):
@@ -299,13 +299,13 @@ def act(body: dict):
         pw = body.get("password") or ""
         if not token and not cfg.get("bot_pass") and not pw:
             return False, "First login: enter the Steam password for the lookup account."
-        cmd = [PY, "-u", "get_latest.py", "--no-setup", "--no-open"] + (["--all"] if body.get("all") else [])
+        cmd = [PY, "-u", str(SRC / "get_latest.py"), "--no-setup", "--no-open"] + (["--all"] if body.get("all") else [])
         return TASK.start(a, "Download latest match" + ("es" if body.get("all") else ""), cmd,
                           {"STEAM_BOT_PASS": pw} if pw else None)
     if a == "rerun_all":
-        return TASK.start(a, "Re-analyse everything", [PY, "-u", "rerun_all.py", "--yes"])
+        return TASK.start(a, "Re-analyse everything", [PY, "-u", str(SRC / "rerun_all.py"), "--yes"])
     if a == "export":
-        return TASK.start(a, "Export a clean copy", [PY, "-u", "export_tool.py"])
+        return TASK.start(a, "Export a clean copy", [PY, "-u", str(SRC / "export_tool.py")])
     if a == "stop":
         TASK.stop()
         return True, ""
@@ -479,4 +479,6 @@ def main():
 
 
 if __name__ == "__main__":
+    from paths import to_root
+    to_root()
     main()

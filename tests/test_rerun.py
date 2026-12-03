@@ -5,7 +5,7 @@ import os
 import pathlib
 import sys
 import tempfile
-tool = str(pathlib.Path(__file__).resolve().parents[1]); sys.path.insert(0, tool)
+tool = str(pathlib.Path(__file__).resolve().parents[1] / "src"); sys.path.insert(0, tool)
 d = pathlib.Path(tempfile.mkdtemp()); os.chdir(d)
 R = d / "results"
 def rep(name, demo):
@@ -29,6 +29,7 @@ if name == "b.dem":
 f = pathlib.Path("results/2026-11-29_de_nuke"); f.mkdir(parents=True, exist_ok=True)
 (f / "stats.json").write_text(json.dumps({"match": {"demo": name}})); (f / "report.html").write_text("new")
 """)
+import batch; batch.CHECK = d / "check_demo.py"
 sys.argv = ["rerun_all.py", "--yes"]; RA.main()
 names = sorted(p.name for p in R.iterdir())
 print(names)
