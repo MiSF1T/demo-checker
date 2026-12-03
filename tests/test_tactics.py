@@ -47,8 +47,10 @@ def build():
     ticks = pd.DataFrame(rows)
     deaths = pd.DataFrame([dict(tick=7400, attacker="8", victim="2", weapon="ak47"),
                            dict(tick=9050, attacker="7", victim="1", weapon="ak47")])
-    place = pd.DataFrame([dict(tick=t, steamid=s, place="BombsiteA" if s == "7" else "BombsiteB")
-                          for t in range(100, 3000, 64) for s in ("7", "9")])
+    def callout(x, y):                                      # what the game's place names would say
+        return "BombsiteA" if np.hypot(x - A[0], y - A[1]) < 500 else "BombsiteB" if np.hypot(x - B[0], y - B[1]) < 500 else "Mid"
+    tr = ticks[(ticks["tick"] - 100) % 64 == 0]
+    place = pd.DataFrame(dict(tick=tr["tick"], steamid=tr["steamid"], place=[callout(x, y) for x, y in zip(tr["X"], tr["Y"])]))
     nades = pd.DataFrame([dict(tick=5800, steamid="2", kind=k, x=B[0] + 100, y=0.0) for k in ("smoke", "smoke", "flash")])
     events = dict(place_track=place, grenades=nades,
                   bomb_planted=pd.DataFrame([dict(tick=1300, steamid="1"), dict(tick=9100, steamid="7")]),
@@ -138,3 +140,31 @@ def test_place_grid_skips_missing_positions():
     track = pd.DataFrame([dict(tick=1, steamid="1", place="LongA"), dict(tick=1, steamid="2", place="Mid")])
     g = tactics.PlaceGrid(ticks, track)
     assert g(100.0, 100.0) == "Long A" and len(g.cells) == 1
+
+
+def test_stacked_sites_and_callouts():
+    from tactics.rounds import callout, _near, site_centres
+    assert callout("TopofMid") == "Top of Mid" and callout("BackofB") == "Back of B" and callout("Roof") == "Roof"
+    # Nuke-like: B right under A
+    rows = [dict(tick=t, steamid=s, X=0.0, Y=0.0 if s == "a" else 200.0, Z=-400.0 if s == "a" else -760.0)
+            for t in range(0, 640, 64) for s in ("a", "b")]
+    ticks = pd.DataFrame(rows)
+    track = pd.DataFrame(dict(tick=ticks["tick"], steamid=ticks["steamid"],
+                              place=["BombsiteA" if s == "a" else "BombsiteB" for s in ticks["steamid"]]))
+    c = site_centres(ticks, dict(place_track=track))
+    assert len(c["A"]) == 3 and abs(c["B"][2] + 760) < 1
+    one = pd.DataFrame([dict(X=50.0, Y=50.0, Z=-760.0)])
+    assert not _near(one, c["A"]).any() and _near(one, c["B"]).all()
+    g = tactics.PlaceGrid(ticks, track)
+    assert g(0.0, 0.0, -400.0) == "A site" and g(0.0, 200.0, -760.0) == "B site"
+
+
+def test_flash_blind_uses_detonation_tick():
+    from tactics.rounds import grenade_list, PlaceGrid
+    gp = pd.DataFrame([dict(eid=1, tick=t, x=0.0, y=0.0, z=0.0, steamid="1", kind="flash") for t in (100, 140, 180)])
+    events = dict(grenade_paths=gp, grenades=pd.DataFrame([dict(tick=200, steamid="1", kind="flash", x=0.0, y=0.0)]),
+                  player_blind=pd.DataFrame([dict(tick=200, attacker="1", victim="7", duration=2.5)]))
+    team = lambda sid, t: 2 if sid == "1" else 3
+    gl = grenade_list(events, PlaceGrid(pd.DataFrame(columns=["tick", "steamid", "X", "Y"]), None), team,
+                      [dict(start=0, end=1000)], 64)
+    assert gl[1][0][6] == 1          # path ends at 180, the flash went off at 200

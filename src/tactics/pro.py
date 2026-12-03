@@ -23,7 +23,7 @@ PRO = Path("proDemo")
 OUT_JSON = PRO / "pro_playbook.json"
 OUT_MD = PRO / "pro_playbook.md"
 CACHE = Path("cache/pro")
-VERSION = 2              # bump to re-parse cached demos
+VERSION = 3              # bump to re-parse cached demos
 _e = lambda s: html.escape(str(s), quote=True)
 
 
