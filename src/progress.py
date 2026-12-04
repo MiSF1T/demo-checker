@@ -960,16 +960,17 @@ def render(title, period_txt, prev_txt, cur, prev, profile, player_name):
     g_rating = gauge(rt["cur"], 0.4, 1.8, [(0.4, 0.85, "critical", "Below average"), (0.85, 1.15, "neutral", "Average"),
                                             (1.15, 1.8, "good", "Above average")],
                      fmt(rt["cur"], "num"), "avg Rating 3.0≈" if rkey == "rating3" else "avg Rating 2.0≈",
-                     ticks=(0.4, 0.85, 1.15, 1.8), size=260)
+                     ticks=(0.4, 0.85, 1.15, 1.8), size=260, gold=rt["cur"] is not None and rt["cur"] >= 1.30)
     if rkey == "rating3" and by["rating2"]["cur"] is not None:
         g_rating += f'<div class="mini">Rating 2.0≈ {fmt(by["rating2"]["cur"], "num")} · Swing {fmt(by["swing"]["cur"], "swing")}</div>'
     g_hes = gauge(hs["cur"], 0, 400, [(0, 120, "good", "Decisive"), (120, 200, "warning", "Hesitant"),
                                       (200, 400, "critical", "Severe hesitation")],
-                  fmt(hs["cur"], "ms"), "on target → shot", ticks=(0, 120, 200, 400), size=250)
+                  fmt(hs["cur"], "ms"), "on target → shot", ticks=(0, 120, 200, 400), size=250,
+                  gold=hs["cur"] is not None and hs["cur"] <= 60)
     g_mv = gauge(mv["cur"], 0, 1, [(0, .15, "good", "Stopped before shooting"), (.15, .3, "warning", "Sometimes moving"),
                                    (.3, 1, "critical", "Often moving")],
                  fmt(mv["cur"], "pct"), "shot while moving", ticks=(0, .15, .3, 1), size=250,
-                 tick_fmt=lambda v: f"{v * 100:.0f}%")
+                 tick_fmt=lambda v: f"{v * 100:.0f}%", gold=mv["cur"] is not None and mv["cur"] <= .05)
 
     focus = [lab for lab, h, n in rec if h / n >= 0.5][:3]
     focus += [r["label"] for r in worse if r["label"] not in focus][: max(0, 3 - len(focus))]
