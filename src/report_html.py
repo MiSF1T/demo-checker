@@ -77,9 +77,11 @@ _gid = iter(range(1, 10 ** 9))
 def gauge(value, lo, hi, zones, value_txt, caption, ticks=(), size=240, unit="", tick_fmt=None, gold=False):
     """Minimal arc gauge. zones = [(from, to, status-class, label)]; the fill takes the colour of
     the zone the value falls in, the thin outer band hints where each zone lies."""
-    cx, cy, r, sw = 100, 96, 74, 9
+    cx, cy, r, sw = 100, 96, 74, 12
     norm = lambda v: max(0.0, min(1.0, (v - lo) / (hi - lo)))
-    track = f'<path d="{_arc(cx, cy, r, 0, 1)}" class="g-track" stroke-width="{sw}"/>'
+    track = (f'<path d="{_arc(cx, cy, r, 0, 1)}" class="g-track" stroke-width="{sw}"/>'
+             f'<path d="{_arc(cx, cy, r + sw / 2 + 2.5, 0, 1)}" class="g-frame"/>'
+             f'<path d="{_arc(cx, cy, r - sw / 2 - 2.5, 0, 1)}" class="g-frame"/>')
     band = "".join(f'<path d="{_arc(cx, cy, r + 13, norm(a) + .006, norm(b) - .006)}" class="g-band {c}"><title>{_e(lab)}</title></path>'
                    for a, b, c, lab in zones)
     cur = None
@@ -93,8 +95,9 @@ def gauge(value, lo, hi, zones, value_txt, caption, ticks=(), size=240, unit="",
         fill = (f'<defs><linearGradient id="{gid}" gradientUnits="userSpaceOnUse" x1="{sx:.1f}" y1="{sy:.1f}" x2="{ex:.1f}" y2="{ey:.1f}">'
                 f'<stop offset="0" class="g-s0"/><stop offset="1" class="g-s1"/></linearGradient></defs>'
                 f'<path d="{_arc(cx, cy, r, 0, norm(value))}" class="g-fill" style="stroke:url(#{gid})" stroke-width="{sw}"/>'
-                f'<circle cx="{ex:.2f}" cy="{ey:.2f}" r="{sw / 2 + 1.5:.1f}" class="g-halo"/>'
-                f'<circle cx="{ex:.2f}" cy="{ey:.2f}" r="{sw / 2 - 2:.1f}" class="g-knob"/>')
+                f'<path d="{_arc(cx, cy, r + sw / 2 - 1, 0, norm(value))}" class="g-edge"/>')
+        (n0x, n0y), (n1x, n1y) = _polar(cx, cy, r - sw / 2 - 5, norm(value)), _polar(cx, cy, r + sw / 2 + 5, norm(value))
+        fill += f'<line x1="{n0x:.2f}" y1="{n0y:.2f}" x2="{n1x:.2f}" y2="{n1y:.2f}" class="g-needle"/>'
     marks = ""
     for a, b, c, lab in zones[1:]:
         x0, y0 = _polar(cx, cy, r - sw / 2 - 2, norm(a))
@@ -140,14 +143,18 @@ GUIDE_NOTE = ('<p class="desc guide"><span><i class="lg good"></i>good</span><sp
 
 
 def ring(frac, label, sub="", size=104, hint="", cls="neutral"):
-    r, sw = 40, 7
+    r, sw = 38, 9
     c = 2 * math.pi * r
     f = 0 if frac is None else max(0.0, min(1.0, frac))
     t = f' title="{_e(hint)}"' if hint else ""
     return (f'<div class="ring"{t}><svg viewBox="0 0 100 100" width="{size}" height="{size}" role="img" aria-label="{_e(label)} {pct(frac)}">'
             f'<circle cx="50" cy="50" r="{r}" class="r-track {cls}" stroke-width="{sw}"/>'
+            f'<circle cx="50" cy="50" r="{r + sw / 2 + 2}" class="r-frame {cls}"/><circle cx="50" cy="50" r="{r - sw / 2 - 2}" class="r-frame {cls}"/>'
             f'<circle cx="50" cy="50" r="{r}" class="r-val {cls}" stroke-width="{sw}" stroke-dasharray="{f * c:.1f} {c:.1f}" '
             f'transform="rotate(-90 50 50)"/>'
+            f'<circle cx="50" cy="50" r="{r + sw / 2 - 1}" class="r-edge {cls}" stroke-dasharray="{f * 2 * math.pi * (r + sw / 2 - 1):.1f} 999" '
+            f'transform="rotate(-90 50 50)"/>'
+            f'<line x1="50" y1="{50 - r - sw / 2:.1f}" x2="50" y2="{50 - r + sw / 2:.1f}" class="r-zero {cls}"/>'
             f'<text x="50" y="55" class="r-txt">{pct(frac)}</text></svg>'
             f'<div class="r-lab">{_e(label)}</div><div class="r-sub">{_e(sub)}</div></div>')
 
@@ -763,7 +770,7 @@ def squad_section(m, replay):
 
 
 # Bump when the report page changes (layout, wording, thresholds, colours): reports re-render from saved data.
-RENDER_VERSION = 4
+RENDER_VERSION = 5
 
 
 def _fresh(m: dict) -> dict:
@@ -1373,6 +1380,34 @@ BARS_CSS = r"""
 .r-track.critical,.r-val.critical{--c:var(--c-crit)} .r-track.gold,.r-val.gold{--c:var(--gold)}
 .r-val.r-val{stroke:var(--c);filter:drop-shadow(0 0 5px color-mix(in srgb,var(--c) 45%,transparent))}
 .ring:has(.r-val.gold) .r-txt{fill:var(--gold)}
+/* dials and rings, TRON style: sharp ends, neutral cyan frame lines, the fill keeps its fade-in gradient and glow,
+   lit along its outer edge, white needle at the value */
+.g-track.g-track{stroke:rgba(2,12,18,.75);stroke-linecap:butt}
+.g-frame{fill:none;stroke:color-mix(in srgb,var(--c-ser) 45%,transparent);stroke-width:1;filter:drop-shadow(0 0 3px color-mix(in srgb,var(--c-ser) 60%,transparent))}
+.g-fill.g-fill{stroke-linecap:butt}
+.g-edge{fill:none;stroke:var(--c);stroke-width:2;filter:drop-shadow(0 0 4px var(--c))}
+.g-needle{stroke:#fff;stroke-width:2;filter:drop-shadow(0 0 4px var(--c)) drop-shadow(0 0 8px var(--c))}
+.g-band.g-band{stroke-linecap:butt;opacity:.5}
+.g-num{filter:drop-shadow(0 0 10px color-mix(in srgb,var(--c) 45%,transparent))}
+.g-tick{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.04em}
+.r-track.r-track{stroke:rgba(2,12,18,.75)}
+.r-frame{fill:none;stroke:color-mix(in srgb,var(--c-ser) 40%,transparent);stroke-width:.8;filter:drop-shadow(0 0 2px color-mix(in srgb,var(--c-ser) 50%,transparent))}
+.r-val.r-val{stroke-linecap:butt;stroke:color-mix(in srgb,var(--c) 70%,transparent)}
+.r-edge{fill:none;stroke:var(--c);stroke-width:1.6;filter:drop-shadow(0 0 3px var(--c))}
+.r-zero{stroke:var(--c);stroke-width:1.6;filter:drop-shadow(0 0 3px var(--c))}
+.r-edge.good,.r-zero.good{--c:var(--c-good)} .r-edge.warning,.r-zero.warning{--c:var(--c-warn)} .r-edge.critical,.r-zero.critical{--c:var(--c-crit)}
+.r-edge.gold,.r-zero.gold{--c:var(--gold)} .r-edge.neutral,.r-zero.neutral{--c:var(--c-neu)}
+/* stacked bars (shares of one total): same frame as the duel timeline */
+.sbar.sbar{height:22px;gap:0;border-radius:0;overflow:visible;margin:4px 3px 12px;background:rgba(2,12,18,.7);
+ outline:1px solid color-mix(in srgb,var(--c-ser) 70%,transparent);outline-offset:2px;
+ box-shadow:0 0 0 2px rgba(2,12,18,.7),0 0 16px -2px color-mix(in srgb,var(--c-ser) 55%,transparent)}
+.sbar-s.sbar-s{border-radius:0;font:600 11px/1 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.04em;
+ color:var(--c);text-shadow:0 0 6px var(--c);
+ background:linear-gradient(180deg,color-mix(in srgb,var(--c) 38%,transparent),color-mix(in srgb,var(--c) 10%,transparent));
+ box-shadow:inset 0 2px 0 var(--c),inset 0 8px 10px -8px var(--c),inset -1px 0 0 color-mix(in srgb,var(--c) 80%,transparent)}
+.sbar-s.sbar-s:last-child{box-shadow:inset 0 2px 0 var(--c),inset 0 8px 10px -8px var(--c)}
+.sbar-s.sbar-s.warning{color:var(--c)}
+.sbar+.legend .lg,.sbar~.legend .lg{border-radius:0;width:12px;height:3px;align-self:center}
 /* duel timeline, TRON style: one sharp-edged frame with a neon outline, phases lit from the top edge,
    bright hairline dividers, glowing ticks */
 .pipe-bar.pipe-bar{position:relative;height:22px;gap:0;border-radius:0;overflow:visible;background:rgba(2,12,18,.7);
