@@ -770,7 +770,7 @@ def squad_section(m, replay):
 
 
 # Bump when the report page changes (layout, wording, thresholds, colours): reports re-render from saved data.
-RENDER_VERSION = 8
+RENDER_VERSION = 9
 
 
 def _fresh(m: dict) -> dict:
@@ -1397,19 +1397,20 @@ BARS_CSS = r"""
 .r-zero{stroke:var(--c);stroke-width:1.6;filter:drop-shadow(0 0 3px var(--c))}
 .r-edge.good,.r-zero.good{--c:var(--c-good)} .r-edge.warning,.r-zero.warning{--c:var(--c-warn)} .r-edge.critical,.r-zero.critical{--c:var(--c-crit)}
 .r-edge.gold,.r-zero.gold{--c:var(--gold)} .r-edge.neutral,.r-zero.neutral{--c:var(--c-neu)}
-/* stacked bars and duel timeline, Material 3 (Pixel) style with sharp corners: flat light tonal blocks,
-   dark bold numbers, wide gaps, no shadow, bevel or outline */
+/* stacked bars and duel timeline: flat blocks, sharp corners, wide gaps. Normal parts are shades of white
+   (dimmer = less important); colour only where it means something: amber hesitation, red bad, green good */
 .sbar.sbar,.pipe-bar.pipe-bar{position:relative;height:34px;gap:4px;padding:0;border-radius:0;overflow:visible;margin:4px 0 12px;
  background:none;border:0;box-shadow:none;outline:0}
 .sbar.sbar::after,.pipe-bar.pipe-bar::after{content:none}
 .sbar-s.sbar-s,.seg.seg{border:0;margin:0;border-radius:0;font-weight:700;font-size:14.5px;line-height:1;letter-spacing:.01em;text-shadow:none;
  color:#0b1622;background:var(--c);box-shadow:none}
-.sbar-s.good{--c:#7fdc9c} .sbar-s.series{--c:#7fd3e0} .sbar-s.critical{--c:#ffb0a8} .sbar-s.neutral{--c:#a9b6c6} .sbar-s.warning{--c:#ffc56b}
-.seg.s0{--c:#7fd3e0} .seg.s1{--c:#ffc56b} .seg.s2{--c:#a8c7fa} .seg.s3{--c:#c4cfdc}
-.lg.s0{background:#7fd3e0} .lg.s1{background:#ffc56b} .lg.s2{background:#a8c7fa} .lg.s3{background:#c4cfdc}
+.sbar-s.good{--c:#34c46e} .sbar-s.series{--c:#eef3f7} .sbar-s.critical{--c:#e5534b} .sbar-s.neutral{--c:#5d6b7a} .sbar-s.warning{--c:#f5a524}
+.sbar-s.sbar-s.critical,.sbar-s.sbar-s.neutral{color:#fff}
+.seg.s0{--c:#eef3f7} .seg.s1{--c:#f5a524} .seg.s2{--c:#b7c3ce} .seg.s3{--c:#7d8b99}
+.lg.s0{background:#eef3f7} .lg.s1{background:#f5a524} .lg.s2{background:#b7c3ce} .lg.s3{background:#7d8b99}
 .sbar+.legend .lg,.sbar~.legend .lg,.pipe+.legend .lg{border-radius:0;width:10px;height:10px}
-.sbar~.legend .lg.good{background:#7fdc9c} .sbar~.legend .lg.series{background:#7fd3e0} .sbar~.legend .lg.critical{background:#ffb0a8}
-.sbar~.legend .lg.neutral{background:#a9b6c6} .sbar~.legend .lg.warning{background:#ffc56b}
+.sbar~.legend .lg.good{background:#34c46e} .sbar~.legend .lg.series{background:#eef3f7} .sbar~.legend .lg.critical{background:#e5534b}
+.sbar~.legend .lg.neutral{background:#5d6b7a} .sbar~.legend .lg.warning{background:#f5a524}
 .kpis+.sbar.sbar{margin-top:18px}
 .pipe-bar.pipe-bar{margin:0}
 .pm i{width:2px;height:8px;background:#c4cfdc;box-shadow:none}
