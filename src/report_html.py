@@ -587,7 +587,7 @@ def utility_section(m, replay):
             + card("Grenade damage", nade_body, 6, sub="HE and fire")
             + card("Utility per round", utility_strip(ut["per_round"]), 12, sub="each square is one grenade · hover a round")
             + card("Where your utility landed", map_body, 7, cls="solo")
-            + card("Utility economy", econ_body, 5, sub="money thrown vs money you died with")
+            + card("Utility economy", econ_body, 5, sub="grenade money thrown vs unthrown at death")
             + card("Grenades to rewatch", review_body, 7, sub="▶ 2D opens the moment in the 2D review")
             + card("Utility by side", side_tbl, 5)
             + card("Utility in this lobby", lobby_tbl, 12, sub="everyone's grenades this match")
@@ -752,7 +752,31 @@ def squad_section(m, replay):
 
 
 
+# Bump when the report page changes (layout, wording, thresholds, colours): reports re-render from saved data.
+RENDER_VERSION = 1
+
+
+def _fresh(m: dict) -> dict:
+    """Takeaways are worked out here, not at analysis time, so changing them needs no re-analysis."""
+    m = dict(m)
+    try:
+        from stats import tendencies
+        m["tendencies"] = tendencies(m)
+    except Exception:
+        pass
+    q = m.get("squad")
+    if q and q.get("members") and "spacing" in q and "fights" in q:
+        try:
+            import squad as _sq
+            names = {str(x["steamid"]): str(x["name"]) for x in m.get("scoreboard") or []}
+            m["squad"] = dict(q, tendencies=_sq.squad_tendencies(q, names))
+        except Exception:
+            pass
+    return m
+
+
 def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict | None = None) -> str:
+    m = _fresh(m)
     rx, a, cp, du, rs, ut = (m["reaction"], m["accuracy"] or {}, m["placement"] or {}, m["duels"],
                              m["rounds"] or {}, m["utility"])
     rt = m.get("rating") or {}
@@ -1023,9 +1047,9 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
     _r3 = (m.get("rating3") or {}).get("me")
     hero_r3 = (f'<span><b class="{"gold" if _r3["rating3"] >= 1.30 else ""}">{num(_r3["rating3"])}</b>Rating 3.0≈</span>' if _r3 else "")
     return f"""<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="dc-render" content="{RENDER_VERSION}"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0a1220"><title>{_e(title)}</title>
-<style>{CSS}{REPLAY_CSS}{CSS_OVERRIDES}</style></head>
+<style>{CSS}{REPLAY_CSS}{CSS_OVERRIDES}{BARS_CSS}</style></head>
 <body><div class="viz-root"><div class="stars" aria-hidden="true"></div>
 <div class="wrap">
 <header class="hero">
@@ -1300,6 +1324,30 @@ document.querySelectorAll('[data-tip]').forEach(el=>{
  el.addEventListener('mouseleave',()=>tip.style.opacity=0);
  el.addEventListener('focus',()=>{const r=el.getBoundingClientRect();show(el,r.left,r.top)});
  el.addEventListener('blur',()=>tip.style.opacity=0);});
+"""
+
+
+# bars: thin, rounded, soft gradient from a faded start to the status colour, faint glow (both pages)
+BARS_CSS = r"""
+:root{--c-good:#3ddc84;--c-warn:#ffc24d;--c-crit:#ff5f5f;--c-ser:#3fc1d1;--c-ser2:#f0884a;--c-neu:#7d91a3}
+.hb-t{height:8px;border-radius:999px;background:rgba(255,255,255,.05)}
+.hb-f.hb-f{border-radius:999px;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 30%,transparent),var(--c));
+ box-shadow:0 0 10px -3px var(--c);transition:filter .15s}
+.hb-f{--c:var(--c-ser)} .hb-f.alt{--c:var(--c-ser2)} .hb-f.good{--c:var(--c-good)} .hb-f.warning{--c:var(--c-warn)} .hb-f.critical,.hb-f.bad{--c:var(--c-crit)}
+.hb-f.neutral{--c:var(--c-neu)} .hb-f.ug-flash{--c:#f5e27a} .hb-f.ug-smoke{--c:#aebfd0} .hb-f.ug-he{--c:var(--c-crit)} .hb-f.ug-molotov{--c:var(--c-ser2)}
+.hb-f.first{--c:#e6c167}
+.mb-ref{top:-4px;bottom:-4px;width:2px;background:#fff;opacity:.55}
+.bar{--c:var(--c-ser)} .bar.bar{background:linear-gradient(0deg,color-mix(in srgb,var(--c) 30%,transparent),var(--c));border-radius:6px 6px 2px 2px;box-shadow:0 0 12px -4px var(--c)}
+.bar.alt{--c:var(--c-ser2)} .bar.first{--c:#e6c167}
+.sbar{height:22px;gap:3px;background:none;border-radius:0}
+.sbar-s{--c:var(--c-ser)} .sbar-s.sbar-s{border-radius:6px;font-weight:500;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45);
+ background:linear-gradient(90deg,color-mix(in srgb,var(--c) 55%,transparent),var(--c))}
+.sbar-s.good{--c:var(--c-good)} .sbar-s.warning{--c:var(--c-warn);color:#1a1200;text-shadow:none} .sbar-s.critical{--c:var(--c-crit)}
+.sbar-s.neutral{--c:var(--c-neu)} .sbar-s.series{--c:var(--c-ser)}
+.seg{border-right:0;border-radius:6px;margin-right:3px} .seg:last-child{margin-right:0}
+.rbar-f.rbar-f,.ib-f.ib-f{opacity:1;border-radius:999px;background:linear-gradient(90deg,color-mix(in srgb,var(--c,var(--c-ser)) 30%,transparent),var(--c,var(--c-ser)))}
+.rbar-f.good{--c:var(--c-good)} .rbar-f.critical{--c:var(--c-crit)} .rbar-f.neutral{--c:var(--c-neu)}
+.lg{border-radius:999px} .lg.good{background:var(--c-good)} .lg.warning{background:var(--c-warn)} .lg.critical{background:var(--c-crit)}
 """
 
 

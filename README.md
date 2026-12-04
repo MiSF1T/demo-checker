@@ -43,7 +43,7 @@ Runs 100% on your PC. Nothing is uploaded.
 
 **4. Optional, automatic demo download:** install [Node.js LTS](https://nodejs.org); the app installs the rest the first time you use *Download latest* (see [Getting demos](#-getting-demos)).
 
-**Updating:** *Download ZIP* again and copy it over the old folder, or `git pull`. Your settings, reports and demos are kept (they're never in the repository). After an update, *Settings › Re-analyse everything* refreshes old reports.
+**Updating:** *Download ZIP* again and copy it over the old folder, or `git pull`. Your settings, reports and demos are kept (they're never in the repository). After an update, report pages rebuild themselves from saved data when the app starts (no demos needed). Re-analysing is only needed when the app says a newer analysis is available (*Tools › Re-analyse everything*).
 
 <details>
 <summary><b>Manual install / command line (any OS with Python)</b></summary>
@@ -57,6 +57,8 @@ python -m pytest tests          # run the tests
 ```
 
 The `.bat` files in `scripts/` are thin wrappers around these. Finding your CS2 demo folders automatically is Windows-only; elsewhere add the folder with `--add-dir`.
+
+Page changes (layout, wording, thresholds, takeaways) bump `RENDER_VERSION` in `src/report_html.py`; reports rebuild from saved data. Bump `ANALYSIS_VERSION` in `src/check_demo.py` only when analysis reads something new from the demo; the app then suggests re-analysing.
 
 </details>
 
@@ -75,9 +77,9 @@ The `.bat` files in `scripts/` are thin wrappers around these. Finding your CS2 
 |:-:|:-:|
 | [![Aim](docs/screenshots/match-aim.jpg)](docs/screenshots/match-aim.jpg)<br>**Aim**: hit rate per bullet, counter-strafing, bullet efficiency, crosshair placement | [![Reaction](docs/screenshots/match-reaction.jpg)](docs/screenshots/match-reaction.jpg)<br>**Reaction**: seen → on target → shot → kill, duels to rewatch |
 | [![Utility](docs/screenshots/match-utility.jpg)](docs/screenshots/match-utility.jpg)<br>**Utility**: what each grenade did, grenades unthrown at death | [![Squad](docs/screenshots/match-squad.jpg)](docs/screenshots/match-squad.jpg)<br>**Squad**: trading, spacing, flash support, habits |
-| [![Tactics](docs/screenshots/match-tactics.jpg)](docs/screenshots/match-tactics.jpg)<br>**Tactics**: round plans, site holds, what worked, what to try* | [![Fights](docs/screenshots/match-fights.jpg)](docs/screenshots/match-fights.jpg)<br>**Fights**: flashed vs dry, fights that work, grenades to learn next, wins by buy* |
+| [![Tactics](docs/screenshots/match-tactics.jpg)](docs/screenshots/match-tactics.jpg)<br>**Tactics**: fix next and what worked, with the rounds behind them; round plans* | [![Fights](docs/screenshots/match-fights.jpg)](docs/screenshots/match-fights.jpg)<br>**Fights**: flashed vs dry, fights that work, grenades to learn next, wins by buy* |
 | [![Progress trends](docs/screenshots/progress-trends.jpg)](docs/screenshots/progress-trends.jpg)<br>**Progress · Trends**: one bar per match vs a reference* | [![Progress squad](docs/screenshots/progress-squad.jpg)](docs/screenshots/progress-squad.jpg)<br>**Progress · Squad**: leaderboard, you vs your squad* |
-| [![Progress tactics](docs/screenshots/progress-tactics.jpg)](docs/screenshots/progress-tactics.jpg)<br>**Progress · Tactics**: plans and holds per map over time* | |
+| [![Progress tactics](docs/screenshots/progress-tactics.jpg)](docs/screenshots/progress-tactics.jpg)<br>**Progress · Tactics**: a sub-tab per map: fix next, plans and holds over time* | |
 
 <sub>Names anonymised. *Sample data: the tactics pages and pro grenades are illustrative, and the progress pages are built from one real match varied into 14.</sub>
 
@@ -150,7 +152,7 @@ The `.bat` files in `scripts/` are thin wrappers around these. Finding your CS2 
 | ✅ Check my newest match | App → *Analyse new demos* · or **scripts/check_latest.bat** |
 | 📈 See my progress | App → *Progress* · or **scripts/progress.bat** |
 | ⬇️ Get demos automatically | App → *Download latest* · or **scripts/get_latest.bat** (setup below) |
-| 🔄 Update the tool | Unzip the new version over the old one → run **scripts/rerun_all.bat** |
+| 🔄 Update the tool | Unzip the new version over the old one → start the app (pages rebuild automatically) · or **scripts/rerender.bat** |
 | 🤝 Share with a friend | App → *Tools → Create share zip* · or **scripts/export_tool.bat** |
 | 👤 Switch player | App → *Settings* |
 | ⚡ Analyse faster / lighter | App → *Settings › Analysis*: demos analysed at once, squad analysis on/off, reports for squad mates on/off |
@@ -275,7 +277,7 @@ The readable summary is `proDemo/pro_playbook.md` (plans, grenades per site, fla
 | `scripts/` | Command-line shortcuts (`check.bat`, `progress.bat`, `get_latest.bat`, …) |
 | `src/` | The tool's code · `src/tactics/` = the optional Tactics add-on (the tool works without it) |
 | `docs/` · `tests/` | Dev story, screenshots (`docs/screenshots/`) · automated tests |
-| `results/<date>_<map>/` | One folder per match: `report.html`, `stats.json`, `duels.csv`, `shots.csv` · `players/<friend>/report.html` for each squad mate |
+| `results/<date>_<map>/` | One folder per match: `report.html`, `stats.json`, `duels.csv`, `shots.csv`, `replay.json` (the page is rebuilt from these) · `players/<friend>/` for each squad mate |
 | `results/_progress/` | Progress reports |
 | `demos/` · `maps/` | Downloaded/unpacked demos · radar images |
 | `checker_settings.json` · `config.json` · `cache/` | 🔒 Your settings and Steam details (never shared) |
@@ -289,6 +291,7 @@ scripts\check.bat [demo|folder] [--latest] [--player NAME|STEAMID64] [--add-dir 
 scripts\progress.bat [--days 14 | --from 2026-11-01 --to 2026-11-30 | --all]
 scripts\get_latest.bat [--all] [--setup]
 scripts\rerun_all.bat [--yes]
+scripts\rerender.bat [--force]
 scripts\rating3_calibrate.bat [--dry-run] [--no-swing-tune]
 scripts\compare_ratings.bat [--limit 20] [--dir FOLDER]
 scripts\pro_playbook.bat [--only-present]
@@ -304,7 +307,8 @@ scripts\pro_playbook.bat [--only-present]
 | "No supported Python found" | Install Python 3.13 (Quick start, step 1) |
 | Dates look wrong | Keep the `.dem.info` file next to each demo |
 | No radar image in 2D review | Go online once, or put `<map>.png` + `<map>.txt` into `maps/` |
-| A section is empty in an old report | Run **scripts/rerun_all.bat** |
+| Old report looks out of date | Run **scripts/rerender.bat** (rebuilds pages from saved data, demo not needed) |
+| A section is empty in an old report | Run **scripts/rerun_all.bat** (needs the demos) |
 
 </details>
 

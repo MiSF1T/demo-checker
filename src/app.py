@@ -146,6 +146,7 @@ def matches_list():
         return out
     items = [(f, f"/results/{f.parent.name}/report.html") for f in RESULTS.glob("*/stats.json") if not f.parent.name.startswith("_")]
     items += [(f, f"/results/{f.name[:-len('_stats.json')]}_report.html") for f in RESULTS.glob("*_stats.json")]
+    av = _analysis_version()
     for f, url in items:
         s = read_json(f)
         if not s:
@@ -175,9 +176,53 @@ def matches_list():
                         rating_kind=kind,
                         kills=rs.get("kills"), deaths=rs.get("deaths"), adr=rs.get("adr"), hs=s.get("hs_pct"),
                         hes=((s.get("reaction") or {}).get("on_to_shot_ms") or {}).get("median"),
-                        freezes=(s.get("reaction") or {}).get("freezes"), player=s.get("player")))
+                        freezes=(s.get("reaction") or {}).get("freezes"), player=s.get("player"),
+                        outdated=s.get("analysis_version", 1) < av and _demo_exists(f.parent)))
     out.sort(key=lambda x: x["time"], reverse=True)
     return out
+
+
+def _analysis_version() -> int:
+    try:
+        from check_demo import ANALYSIS_VERSION
+        return ANALYSIS_VERSION
+    except Exception:
+        return 1
+
+
+def _demo_exists(folder: Path) -> bool:
+    try:
+        return Path((folder / "source.txt").read_text(encoding="utf-8").strip()).is_file()
+    except OSError:
+        return False
+
+
+RENDER_LOCK = threading.Lock()
+
+
+def fresh_report(f: Path):
+    """Rebuild a report page from its saved data if an older page version made it."""
+    if f.name != "report.html":
+        return
+    try:
+        import rerender
+        if rerender.is_stale(f.parent):
+            with RENDER_LOCK:
+                if rerender.is_stale(f.parent):
+                    rerender.render_folder(f.parent)
+    except Exception as e:
+        print(f"(could not rebuild {f.parent.name}: {e})")
+
+
+def _rerender_stale():
+    try:
+        import rerender
+        with RENDER_LOCK:
+            done, failed = rerender.rerender_all(RESULTS, log=lambda s: None)
+        if done or failed:
+            print(f"Rebuilt {done} report page(s) for the current version" + (f" ({failed} failed)" if failed else "") + ".")
+    except Exception as e:
+        print(f"(could not rebuild report pages: {e})")
 
 
 def progress_pages():
@@ -234,7 +279,8 @@ def state():
                     has_login_token=bool(bot) and (ROOT / "cache" / f"steam_login_{bot.lower()}.token").exists()),
         node=shutil.which("node") is not None,
         profile={k: profile.get(k) for k in ("name", "avatar", "location", "level")},
-        demos=demos, demo_error=err, matches=matches_list(), progress=progress_pages(),
+        demos=demos, demo_error=err, matches=(ms := matches_list()), outdated=sum(1 for x in ms if x["outdated"]),
+        progress=progress_pages(),
         task=TASK.info(10 ** 12),
     )
 
@@ -395,6 +441,7 @@ class Handler(BaseHTTPRequestHandler):
             f = (RESULTS / rel).resolve()
             if RESULTS.resolve() not in f.parents or not f.is_file():
                 return self._send(404, "not found", "text/plain")
+            fresh_report(f)
             ctype = mimetypes.guess_type(f.name)[0] or "application/octet-stream"
             if ctype.startswith("text/") or ctype.endswith("json"):
                 ctype += "; charset=utf-8"
@@ -464,6 +511,7 @@ def main():
             print(f"Corrected the match date of {n} report(s).")
     except Exception as e:
         print(f"(could not check match dates: {e})")
+    threading.Thread(target=_rerender_stale, daemon=True).start()
     port = free_port(args.port)
     srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     url = f"http://127.0.0.1:{port}/"
