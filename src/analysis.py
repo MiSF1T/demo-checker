@@ -13,6 +13,8 @@ Frames (column names after normalisation):
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 from dataclasses import dataclass, asdict, field
 import math
 
@@ -416,3 +418,35 @@ def summarize(duels: list[Duel], s: Settings | None = None) -> dict:
         severity=severity,
         hesitation_threshold_ms=s.hesitation_ms,
     )
+
+
+def load_duels(path) -> list[Duel]:
+    """Duels back from a report's duels.csv (re-rendering without the demo)."""
+    import dataclasses
+    import pandas as pd
+    p = Path(path)
+    if not p.exists() or p.stat().st_size == 0:
+        return []
+    df = pd.read_csv(p, dtype={"enemy": str, "enemy_name": str, "place": str, "flags": str}, float_precision="round_trip")
+    fs = {f.name: str(f.type) for f in dataclasses.fields(Duel)}
+    out = []
+    for r in df.to_dict("records"):
+        kw = {}
+        for k, v in r.items():
+            if k not in fs:
+                continue
+            if isinstance(v, float) and v != v:
+                v = None
+            if k == "flags":
+                v = [x for x in str(v or "").split(";") if x]
+            elif v is not None and "int" in fs[k] and "float" not in fs[k]:
+                v = int(v)
+            elif v is not None and fs[k].startswith("bool"):
+                v = bool(v)
+            elif k in ("enemy", "enemy_name", "place", "weapon", "outcome"):
+                v = "" if v is None else str(v)
+            if v is None and fs[k] in ("str", "float", "int", "bool"):
+                continue                                    # keep the dataclass default
+            kw[k] = v
+        out.append(Duel(**kw))
+    return out

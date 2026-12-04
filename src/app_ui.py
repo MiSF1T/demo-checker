@@ -211,6 +211,8 @@ function renderHome(p,demos,nNew,m){
    <div class="kpis"><span><b>${demos.length}</b>demos found</span><span><b>${demos.length-nNew}</b>analysed</span><span><b>${nNew}</b>new</span>
    <span><b>${f2(avgR)}</b>avg rating (last ${avg.length})</span></div></div>
   <div class="grid">
+   ${S.outdated?card('Newer analysis available',`<p class="help" style="margin-top:0">${S.outdated} report${S.outdated==1?' was':'s were'} made before the analysis last changed and could show more if analysed again. Page and wording changes are applied automatically; only this needs the demos.</p>
+     <button class="btn ghost" onclick="show('tools')">Re-analyse…</button>`,12):''}
    ${card('Quick actions',`<div class="row">
      <button class="btn" ${nNew&&S.settings.player?'':'disabled'} onclick="run({action:'analyse_new'})">${nNew?`▶ Analyse ${nNew} new demo${nNew==1?'':'s'}`:'✓ No new demos'}</button>
      <button class="btn ghost" onclick="show('download')">⇣ Download latest match</button>

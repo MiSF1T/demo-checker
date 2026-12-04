@@ -277,6 +277,8 @@ def main():
         shots.to_csv(folder / "shots.csv", index=False)
         from match_time import match_time as _mt
         m["match"] = dict(time=when.isoformat(timespec="minutes"), time_source=_mt(dem)[1], map=mapname, demo=dem.name)
+        m["analysis_version"] = ANALYSIS_VERSION
+        m["player_id"] = str(player)
         (folder / "stats.json").write_text(to_json(m), encoding="utf-8")
         meta = dict(map=mapname, demo=dem.name, date=f"{when:%d %b %Y, %H:%M}")
         profile = get_profile(player, api_key=steam_api_key(), offline=args.offline)
@@ -288,6 +290,7 @@ def main():
             replay = build_replay(ticks, view, m["rounds_list"], deaths, fires, duels, radar, s,
                                   grenades=events.get("grenades"), paths=events.get("grenade_paths"))
         html_path = folder / "report.html"
+        save_replay(folder, replay)
         html_path.write_text(render(meta, m, duels, replay, profile), encoding="utf-8")
         for sid, rel in (((m.get("squad") or {}).get("reports") or {}).items() if cfg.get("squad_reports", True) else []):
             try:
@@ -304,6 +307,17 @@ def main():
         if not args.no_open:
             webbrowser.open(html_path.resolve().as_uri())
 
+
+
+# Bump only when analysis reads something new from the demo that reports need (not for page changes:
+# those are RENDER_VERSION in report_html and re-render from saved data).
+ANALYSIS_VERSION = 1
+
+
+def save_replay(folder: Path, replay):
+    """2D review data next to the report, so the page can be rebuilt without the demo."""
+    if replay:
+        (folder / "replay.json").write_text(json.dumps(replay, separators=(",", ":")), encoding="utf-8")
 
 
 def _slug(name: str) -> str:
@@ -326,13 +340,17 @@ def member_report(sid, folder, meta, m, ticks, fires, hurts, deaths, events, s, 
         links = {k: f"../{Path(v).parent.name}/report.html" for k, v in m["squad"]["reports"].items() if k != str(sid)}
         links[m["squad"]["owner"]] = "../../report.html"
         mm["squad"] = dict(m["squad"], reports=links, owner_name=owner, viewer=str(sid))
+    mm["analysis_version"] = ANALYSIS_VERSION
+    mm["player_id"] = str(sid)
     (folder / "stats.json").write_text(to_json(mm), encoding="utf-8")
+    pd.DataFrame([d.row() for d in duels]).to_csv(folder / "duels.csv", index=False)
     profile = get_profile(sid, api_key=steam_api_key(), offline=args.offline)
     replay = None
     if not args.no_2d:
         radar = get_radar(meta["map"], allow_download=not args.offline)
         replay = build_replay(ticks, view, mm["rounds_list"], deaths, fires, duels, radar, s,
                               grenades=events.get("grenades"), paths=events.get("grenade_paths"))
+    save_replay(folder, replay)
     (folder / "report.html").write_text(render(meta, mm, duels, replay, profile), encoding="utf-8")
 
 

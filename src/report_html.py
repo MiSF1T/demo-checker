@@ -752,7 +752,31 @@ def squad_section(m, replay):
 
 
 
+# Bump when the report page changes (layout, wording, thresholds, colours): reports re-render from saved data.
+RENDER_VERSION = 1
+
+
+def _fresh(m: dict) -> dict:
+    """Takeaways are worked out here, not at analysis time, so changing them needs no re-analysis."""
+    m = dict(m)
+    try:
+        from stats import tendencies
+        m["tendencies"] = tendencies(m)
+    except Exception:
+        pass
+    q = m.get("squad")
+    if q and q.get("members") and "spacing" in q and "fights" in q:
+        try:
+            import squad as _sq
+            names = {str(x["steamid"]): str(x["name"]) for x in m.get("scoreboard") or []}
+            m["squad"] = dict(q, tendencies=_sq.squad_tendencies(q, names))
+        except Exception:
+            pass
+    return m
+
+
 def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict | None = None) -> str:
+    m = _fresh(m)
     rx, a, cp, du, rs, ut = (m["reaction"], m["accuracy"] or {}, m["placement"] or {}, m["duels"],
                              m["rounds"] or {}, m["utility"])
     rt = m.get("rating") or {}
@@ -1023,7 +1047,7 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
     _r3 = (m.get("rating3") or {}).get("me")
     hero_r3 = (f'<span><b class="{"gold" if _r3["rating3"] >= 1.30 else ""}">{num(_r3["rating3"])}</b>Rating 3.0≈</span>' if _r3 else "")
     return f"""<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="dc-render" content="{RENDER_VERSION}"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0a1220"><title>{_e(title)}</title>
 <style>{CSS}{REPLAY_CSS}{CSS_OVERRIDES}{BARS_CSS}</style></head>
 <body><div class="viz-root"><div class="stars" aria-hidden="true"></div>
