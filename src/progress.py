@@ -661,7 +661,7 @@ _AVATARS: dict = {}
 
 
 def _avatar(sid) -> str | None:
-    """Steam avatar (data URI) for a squad mate, cached for a day in cache/profile_<id>.json."""
+    """Steam avatar (data URI) for a squad mate, cached for a week in cache/profile_<id>.json."""
     sid = str(sid or "")
     if not sid.isdigit():
         return None

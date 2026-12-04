@@ -2,7 +2,7 @@
 
 Uses the public profile XML (no key needed). The Steam level comes from the Web API
 if config.json has a steam_api_key. Cached in cache/profile_<steamid>.json so it is
-fetched at most once a day.
+fetched at most once a week.
 """
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ import urllib.request
 from pathlib import Path
 
 CACHE = Path("cache")
+MAX_AGE = 7 * 86400      # re-fetch a profile after a week
 
 
 def _get(url: str, timeout=10) -> bytes | None:
@@ -35,7 +36,7 @@ def get_profile(steamid: str, api_key: str | None = None, offline: bool = False)
     cache = CACHE / f"profile_{steamid}.json"
     if cache.exists():
         data = json.loads(cache.read_text(encoding="utf-8"))
-        if offline or time.time() - data.get("fetched", 0) < 86400:
+        if offline or time.time() - data.get("fetched", 0) < MAX_AGE:
             return data
     if offline:
         return {}
