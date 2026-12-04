@@ -656,6 +656,33 @@ def _tactics_tab(cur):
         return '<div class="grid">' + card("Tactics", f'<p class="muted">Tactics tab failed: {_e(e)}</p>', 12) + "</div>"
 
 
+OFFLINE = False          # --offline: only cached Steam profiles, no lookups
+_AVATARS: dict = {}
+
+
+def _avatar(sid) -> str | None:
+    """Steam avatar (data URI) for a squad mate, cached for a day in cache/profile_<id>.json."""
+    sid = str(sid or "")
+    if not sid.isdigit():
+        return None
+    if sid not in _AVATARS:
+        try:
+            from steam_profile import get_profile
+            _AVATARS[sid] = get_profile(sid, offline=OFFLINE).get("avatar")
+        except Exception:
+            _AVATARS[sid] = None
+    return _AVATARS[sid]
+
+
+def _leader(name, label, value, sid=None) -> str:
+    """Who-leads tile: Steam avatar (initials if none), the stat first, then who."""
+    name = str(name)
+    av = _avatar(sid)
+    pic = f'<img src="{av}" alt="">' if av else _e(name[:2].upper())
+    return (f'<div class="ld"><div class="ld-av">{pic}</div><div class="ld-t">'
+            f'<div class="ld-s">{_e(label)} <b>{_e(value)}</b></div><div class="ld-n">{_e(name)}</div></div></div>')
+
+
 def _squad_tab(cur):
     import squad_progress
     try:
@@ -763,18 +790,16 @@ def lobby_sections(cur) -> str:
         cand = [p for p in [me] + squad if p.get(k) is not None]
         if cand:
             b = max(cand, key=lambda p: p[k])
-            leaders += (f'<div class="stat"><div class="sl">{_e(lab)}</div><div class="sv">{f(b[k], kind)}</div>'
-                        f'<div class="ss">{"you" if b["me"] else _e(b["name"])}</div></div>')
+            leaders += _leader("you" if b["me"] else b["name"], lab, f(b[k], kind), b.get("sid"))
     most = max(squad, key=lambda p: p["n"])
-    leaders += (f'<div class="stat"><div class="sl">Most played with</div><div class="sv">{most["n"]}</div>'
-                f'<div class="ss">{_e(most["name"])}</div></div>')
+    leaders += _leader(most["name"], "Most played with", most["n"], most.get("sid"))
 
     return (card("Leaderboard", board_html, 12, sub=f"you and {len(squad)} friend{'s' if len(squad) != 1 else ''} from your squad")
             + card("You vs your squad", f'<div class="cmps">{comp}</div>', 6, sub="squad = teammates above, weighted by rounds")
             + (card("Rating 3.0≈ sub-ratings", f'<div class="cmps">{sub_html}</div>', 6, sub="1.00 = average")
-               if sub_html else card("Who leads", f'<div class="stats">{leaders}</div>', 6))
+               if sub_html else card("Who leads", f'<div class="lead">{leaders}</div>', 6))
             + card("Win rate together", f'<div class="hbars">{wr}</div>', 6, sub="your team's result · matches together")
-            + (card("Who leads", f'<div class="stats">{leaders}</div>', 6) if sub_html else ""))
+            + (card("Who leads", f'<div class="lead">{leaders}</div>', 6) if sub_html else ""))
 
 
 
@@ -1104,6 +1129,14 @@ def render(title, period_txt, prev_txt, cur, prev, profile, player_name):
 
 
 EXTRA_CSS = r"""
+.lead{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;text-align:left}
+.ld{display:flex;gap:12px;align-items:center;background:var(--panel-2);padding:10px 12px;min-width:0}
+.ld-av{width:42px;height:42px;flex:none;display:grid;place-items:center;background:linear-gradient(135deg,#f2c14e,#b8862c);color:#1a1206;font-weight:800;font-size:15px}
+.ld-t{min-width:0} .ld-av img{width:100%;height:100%;object-fit:cover;display:block}
+.ld-s{display:flex;align-items:baseline;gap:8px;font-size:14px;font-weight:600;color:#e6eef4}
+.ld-s b{color:var(--gold);font-weight:700;font-size:21px;line-height:1.1;font-variant-numeric:tabular-nums}
+.ld-n{font-size:13px;color:var(--text-secondary);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:700px){.lead{grid-template-columns:1fr}}
 .mini{margin-top:4px;text-align:center} .center .pill{margin-top:6px}
 ol.focus{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 ol.focus li{display:flex;gap:12px;align-items:center;background:var(--panel-2);padding:10px 12px;border-radius:4px;color:#fff;font-size:14px}
@@ -1226,6 +1259,8 @@ def main():
         print(f"No matches in {label}. Latest analysed match: {matches[-1]['time']:%d %b %Y}.")
         return
 
+    global OFFLINE
+    OFFLINE = args.offline
     sid = cur[-1]["player"]
     profile = {}
     try:
