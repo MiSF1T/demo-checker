@@ -15,14 +15,18 @@ and saves stats.json per match, which the progress report reads.
 from __future__ import annotations
 
 import argparse
+import copy
 import datetime as dt
 import json
+import sys
+import traceback
 from pathlib import Path
 
 import pandas as pd
 
 import webbrowser
 
+import failures
 from analysis import Settings, compute_view, find_duels, resolve_player
 from report_html import render, to_json
 from radar import get_radar
@@ -217,96 +221,112 @@ def main():
     out_dir = Path("results")
     out_dir.mkdir(exist_ok=True)
 
+    failed = 0
     for dem in demos:
-        print(f"\nparsing {dem.name} ...")
-        header, ticks, fires, hurts, deaths, events = load_demo(str(dem), with_events=True)
-        if not cfg.get("player"):
-            cfg["player"] = pick_player(ticks)
-            save_settings(cfg)
-        player = resolve_player(ticks, cfg["player"])
-        if s.use_spotted and ("spotted_by" not in ticks.columns or ticks["spotted_by"].isna().all()):
-            print("! no line-of-sight data in this demo; falling back to view-cone only "
-                  "(will over-count duels through walls)")
-            s.use_spotted = False
-        view = compute_view(ticks, player, s)
-        duels = find_duels(ticks, fires, hurts, deaths, player, s, view=view)
-        m, shots = match_stats(view, duels, ticks, fires, hurts, deaths, events, s)
-        summ = m["reaction"]
         try:
-            import rating3
-            m["rating3"] = rating3.for_match(dem, player)
-        except Exception as e:                       # never let the estimate break a report
-            print(f"  (Rating 3.0≈ skipped: {e})")
-            m["rating3"] = None
+            analyse_one(dem, cfg, s, args, out_dir, load_demo)
+            failures.clear(dem)
+        except (Exception, SystemExit) as e:
+            failed += 1
+            failures.record(dem, e)
+            if not isinstance(e, SystemExit):
+                traceback.print_exc()
+            print(f"\n! {dem.name} could not be analysed: {failures.reason(e)}")
+    if failed:
+        sys.exit(1)
 
-        when = match_time(dem)
-        mapname = header.get("map_name", "") or "unknown_map"
-        folder = out_dir / f"{when:%Y-%m-%d_%H%M}_{mapname}"
-        folder.mkdir(parents=True, exist_ok=True)
-        names = {str(x["steamid"]): str(x["name"]) for x in m.get("scoreboard") or []}
-        if not cfg.get("squad_analysis", True):            # turned off in Settings
-            m["squad"] = dict(skipped=True)
-        else:
-            try:
-                import squad as sqm
-                import parties
-                sq = sqm.detect_squad(player, m.get("scoreboard") or [], cfg,
-                                      sqm.teammate_history(player, out_dir, skip_demo=dem.name),
-                                      party=parties.party_of(player, parties.for_demo(dem)))
-                m["squad"] = sqm.squad_stats(view, ticks, deaths, events, m["rounds_list"], sq["members"], names, s.tickrate)
-                m["squad"]["how"] = sq["how"]
-                m["squad"]["source"] = sq["source"]
-                m["squad"]["history"] = sqm.checked_matches(player, out_dir, skip_demo=dem.name)
-                m["squad"]["reports"] = {sid: f"players/{_slug(names.get(sid, sid))}/report.html" for sid in sq["members"][1:]}
-                m["squad"]["owner"] = str(player)
-            except Exception as e:                       # never let the squad analysis break a report
-                print(f"  (squad analysis skipped: {e})")
-                m["squad"] = None
-        try:                                             # optional add-on (src/tactics)
-            import tactics
-            sq_members = (m.get("squad") or {}).get("members") or [str(player)]
-            m["tactics"] = tactics.analyse_match(ticks, deaths, events, m["rounds_list"], player, view.team_of,
-                                                 sq_members, names, s.tickrate, mapname)
-        except ImportError:
-            m["tactics"] = None
-        except Exception as e:                           # never fatal
-            print(f"  (tactics skipped: {e})")
-            m["tactics"] = None
-        (folder / "source.txt").write_text(str(dem.resolve()), encoding="utf-8")
-        pd.DataFrame([d.row() for d in duels]).to_csv(folder / "duels.csv", index=False)
-        shots.to_csv(folder / "shots.csv", index=False)
-        from match_time import match_time as _mt
-        m["match"] = dict(time=when.isoformat(timespec="minutes"), time_source=_mt(dem)[1], map=mapname, demo=dem.name)
-        m["analysis_version"] = ANALYSIS_VERSION
-        m["player_id"] = str(player)
-        (folder / "stats.json").write_text(to_json(m), encoding="utf-8")
-        meta = dict(map=mapname, demo=dem.name, date=f"{when:%d %b %Y, %H:%M}")
-        profile = get_profile(player, api_key=steam_api_key(), offline=args.offline)
-        replay = None
-        if not args.no_2d:
-            radar = get_radar(meta["map"], allow_download=not args.offline)
-            if radar is None:
-                print("  (no radar image for this map; the 2D review will use a traced map outline)")
-            replay = build_replay(ticks, view, m["rounds_list"], deaths, fires, duels, radar, s,
-                                  grenades=events.get("grenades"), paths=events.get("grenade_paths"))
-        html_path = folder / "report.html"
-        save_replay(folder, replay)
-        html_path.write_text(render(meta, m, duels, replay, profile), encoding="utf-8")
-        for sid, rel in (((m.get("squad") or {}).get("reports") or {}).items() if cfg.get("squad_reports", True) else []):
-            try:
-                member_report(sid, folder / Path(rel).parent, meta, m, ticks, fires, hurts, deaths, events, s, args)
-                print(f"  squad report for {names.get(sid, sid)}: {rel}")
-            except Exception as e:
-                print(f"  (report for {names.get(sid, sid)} skipped: {e})")
 
-        print(report(f"{dem.name}  map={meta['map']}", summ, duels))
-        print_match(m)
-        print(f"\nfull report: {html_path.resolve()}")
-        if args.json:
-            print(to_json(m))
-        if not args.no_open:
-            webbrowser.open(html_path.resolve().as_uri())
 
+def analyse_one(dem: Path, cfg: dict, s: Settings, args, out_dir: Path, load_demo):
+    s = copy.copy(s)                                   # use_spotted may be switched off for this demo only
+    print(f"\nparsing {dem.name} ...")
+    header, ticks, fires, hurts, deaths, events = load_demo(str(dem), with_events=True)
+    if not cfg.get("player"):
+        cfg["player"] = pick_player(ticks)
+        save_settings(cfg)
+    player = resolve_player(ticks, cfg["player"])
+    if s.use_spotted and ("spotted_by" not in ticks.columns or ticks["spotted_by"].isna().all()):
+        print("! no line-of-sight data in this demo; falling back to view-cone only "
+              "(will over-count duels through walls)")
+        s.use_spotted = False
+    view = compute_view(ticks, player, s)
+    duels = find_duels(ticks, fires, hurts, deaths, player, s, view=view)
+    m, shots = match_stats(view, duels, ticks, fires, hurts, deaths, events, s)
+    summ = m["reaction"]
+    try:
+        import rating3
+        m["rating3"] = rating3.for_match(dem, player)
+    except Exception as e:                       # never let the estimate break a report
+        print(f"  (Rating 3.0≈ skipped: {e})")
+        m["rating3"] = None
+
+    when = match_time(dem)
+    mapname = header.get("map_name", "") or "unknown_map"
+    folder = _free_folder(out_dir / f"{when:%Y-%m-%d_%H%M}_{mapname}", dem.name)
+    folder.mkdir(parents=True, exist_ok=True)
+    names = {str(x["steamid"]): str(x["name"]) for x in m.get("scoreboard") or []}
+    if not cfg.get("squad_analysis", True):            # turned off in Settings
+        m["squad"] = dict(skipped=True)
+    else:
+        try:
+            import squad as sqm
+            import parties
+            sq = sqm.detect_squad(player, m.get("scoreboard") or [], cfg,
+                                  sqm.teammate_history(player, out_dir, skip_demo=dem.name),
+                                  party=parties.party_of(player, parties.for_demo(dem)))
+            m["squad"] = sqm.squad_stats(view, ticks, deaths, events, m["rounds_list"], sq["members"], names, s.tickrate)
+            m["squad"]["how"] = sq["how"]
+            m["squad"]["source"] = sq["source"]
+            m["squad"]["history"] = sqm.checked_matches(player, out_dir, skip_demo=dem.name)
+            m["squad"]["reports"] = {sid: f"players/{_slug(names.get(sid, sid))}/report.html" for sid in sq["members"][1:]}
+            m["squad"]["owner"] = str(player)
+        except Exception as e:                       # never let the squad analysis break a report
+            print(f"  (squad analysis skipped: {e})")
+            m["squad"] = None
+    try:                                             # optional add-on (src/tactics)
+        import tactics
+        sq_members = (m.get("squad") or {}).get("members") or [str(player)]
+        m["tactics"] = tactics.analyse_match(ticks, deaths, events, m["rounds_list"], player, view.team_of,
+                                             sq_members, names, s.tickrate, mapname)
+    except ImportError:
+        m["tactics"] = None
+    except Exception as e:                           # never fatal
+        print(f"  (tactics skipped: {e})")
+        m["tactics"] = None
+    (folder / "source.txt").write_text(str(dem.resolve()), encoding="utf-8")
+    pd.DataFrame([d.row() for d in duels]).to_csv(folder / "duels.csv", index=False)
+    shots.to_csv(folder / "shots.csv", index=False)
+    from match_time import match_time as _mt
+    m["match"] = dict(time=when.isoformat(timespec="minutes"), time_source=_mt(dem)[1], map=mapname, demo=dem.name)
+    m["analysis_version"] = ANALYSIS_VERSION
+    m["player_id"] = str(player)
+    (folder / "stats.json").write_text(to_json(m), encoding="utf-8")
+    meta = dict(map=mapname, demo=dem.name, date=f"{when:%d %b %Y, %H:%M}")
+    profile = get_profile(player, api_key=steam_api_key(), offline=args.offline)
+    replay = None
+    if not args.no_2d:
+        radar = get_radar(meta["map"], allow_download=not args.offline)
+        if radar is None:
+            print("  (no radar image for this map; the 2D review will use a traced map outline)")
+        replay = build_replay(ticks, view, m["rounds_list"], deaths, fires, duels, radar, s,
+                              grenades=events.get("grenades"), paths=events.get("grenade_paths"))
+    html_path = folder / "report.html"
+    save_replay(folder, replay)
+    html_path.write_text(render(meta, m, duels, replay, profile), encoding="utf-8")
+    for sid, rel in (((m.get("squad") or {}).get("reports") or {}).items() if cfg.get("squad_reports", True) else []):
+        try:
+            member_report(sid, folder / Path(rel).parent, meta, m, ticks, fires, hurts, deaths, events, s, args)
+            print(f"  squad report for {names.get(sid, sid)}: {rel}")
+        except Exception as e:
+            print(f"  (report for {names.get(sid, sid)} skipped: {e})")
+
+    print(report(f"{dem.name}  map={meta['map']}", summ, duels))
+    print_match(m)
+    print(f"\nfull report: {html_path.resolve()}")
+    if args.json:
+        print(to_json(m))
+    if not args.no_open:
+        webbrowser.open(html_path.resolve().as_uri())
 
 
 # Bump only when analysis reads something new from the demo that reports need (not for page changes:
@@ -318,6 +338,19 @@ def save_replay(folder: Path, replay):
     """2D review data next to the report, so the page can be rebuilt without the demo."""
     if replay:
         (folder / "replay.json").write_text(json.dumps(replay, separators=(",", ":")), encoding="utf-8")
+
+
+def _free_folder(folder: Path, demo: str) -> Path:
+    """Same minute and map as another demo's report: don't overwrite it."""
+    base, i = folder, 2
+    while (folder / "stats.json").exists():
+        try:
+            if json.loads((folder / "stats.json").read_text(encoding="utf-8")).get("match", {}).get("demo") in (demo, None):
+                break
+        except ValueError:
+            break
+        folder, i = base.with_name(f"{base.name}_{i}"), i + 1
+    return folder
 
 
 def _slug(name: str) -> str:

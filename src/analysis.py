@@ -166,6 +166,8 @@ def resolve_player(ticks: pd.DataFrame, who: str) -> str:
     if len(hit["steamid"].unique()) == 1:
         return hit["steamid"].iloc[0]
     names = ", ".join(f"{r.name} ({r.steamid})" for r in ids.itertuples())
+    if not len(hit):
+        raise SystemExit(f"Your player ({who}) is not in this demo. Players: {names}")
     raise SystemExit(f"Could not uniquely match player '{who}'. Players: {names}")
 
 

@@ -15,6 +15,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import failures
+
 RESULTS = Path("results")
 CHECK = Path(__file__).resolve().parent / "check_demo.py"
 
@@ -76,8 +78,9 @@ def status(extra_dirs=None) -> list[dict]:
         info = done.get(p.stem)
         from match_time import match_time
         when, how = match_time(p)
+        bad = None if info else failures.get(p)
         rows.append(dict(path=str(p), name=p.name, size_mb=round(st.st_size / 1e6), played=when.isoformat(timespec="minutes"),
-                         time_source=how,
+                         time_source=how, failed=bad["reason"] if bad else None,
                          analysed=info is not None, report=str(info["report"]) if info else None,
                          folder=info["folder"] if info else None, map=info["map"] if info else "",
                          rating=info["rating"] if info else None))
@@ -188,7 +191,7 @@ def main():
         run(args.files)
         return
     rows = status()
-    new = [r for r in rows if not r["analysed"]]
+    new = [r for r in rows if not r["analysed"] and not r["failed"]]
     if args.new:
         if not new:
             print("Every demo already has a report.")

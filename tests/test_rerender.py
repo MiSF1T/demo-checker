@@ -62,3 +62,22 @@ def test_squad_mate_folders_found():
     mate.mkdir(parents=True)
     (mate / "stats.json").write_text("{}")
     assert rerender.folders(f.parent) == [f, mate]
+
+
+def test_failed_demo_not_new():
+    import batch
+    import failures
+    d = Path(tempfile.mkdtemp())
+    failures.FILE = d / "failed.json"
+    dem = d / "x.dem"
+    dem.write_bytes(b"PBDEMS2 data")
+    batch.all_demos = lambda extra=None: [dem]
+    batch.RESULTS = d / "results"
+    failures.record(dem, SystemExit("Your player (1) is not in this demo. Players: a (2)"))
+    r = batch.status()[0]
+    assert not r["analysed"] and r["failed"].startswith("Your player")
+    dem.write_bytes(b"PBDEMS2 data, downloaded again")         # file changed: try again
+    assert batch.status()[0]["failed"] is None
+    failures.record(dem, ValueError("x"))
+    failures.clear(dem)
+    assert batch.status()[0]["failed"] is None

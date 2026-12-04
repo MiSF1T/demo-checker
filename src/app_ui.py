@@ -188,7 +188,7 @@ function confirmBox(title,html,okText){return new Promise(res=>{$('#m-title').te
 
 /* ---------------- views ---------------- */
 function render(){
-  const p=S.profile||{}, demos=S.demos, nNew=demos.filter(d=>!d.analysed).length, m=S.matches;
+  const p=S.profile||{}, demos=S.demos, nNew=demos.filter(d=>!d.analysed&&!d.failed).length, m=S.matches;
   $('#me').innerHTML=avatar(p)+`<div><b>${esc(p.name||S.settings.player||'No player set')}</b><small>${esc(p.location||(S.settings.player?'':'set it in Settings'))}</small></div>`;
   const nb=$('#nb-new');nb.hidden=!nNew;nb.textContent=nNew;$('#nb-set').hidden=!!S.settings.player;
   renderHome(p,demos,nNew,m);renderDemos();renderReports();renderProgress();renderDownload();renderSettings();renderTools();
@@ -225,21 +225,22 @@ function renderHome(p,demos,nNew,m){
 }
 
 function renderDemos(){
-  const d=S.demos, rows=d.filter(x=>demoFilter==='all'||(demoFilter==='new'?!x.analysed:x.analysed));
+  const d=S.demos, is=(x,f)=>f==='all'||(f==='new'?!x.analysed&&!x.failed:f==='failed'?!!x.failed:x.analysed);
+  const tabs=['new','analysed',...(d.some(x=>x.failed)?['failed']:[]),'all'], rows=d.filter(x=>is(x,demoFilter));
   const body=rows.length?`<div class="tbl-wrap"><table class="dem"><thead><tr><th><input type="checkbox" id="sel-all" aria-label="select all"></th><th>Played</th><th>Status</th>
    <th>Map</th><th class="n">Rating</th><th class="n">Size</th><th>File</th><th></th></tr></thead><tbody>${rows.map(x=>`<tr>
-   <td><input type="checkbox" class="sel" value="${esc(x.path)}" ${x.analysed?'':'checked'}></td><td>${esc(when(x.played))}${x.time_source==='file'?' <span class="muted" title="No match info file next to this demo: this is when the file was downloaded, not when the match was played">≈</span>':''}</td>
-   <td>${x.analysed?'<span class="pill good">analysed</span>':'<span class="pill warning">new</span>'}</td><td>${esc(x.map||'')}</td>
-   <td class="n">${f2(x.rating)}</td><td class="n">${x.size_mb} MB</td><td class="fn" title="${esc(x.path)}">${esc(x.name)}</td>
+   <td><input type="checkbox" class="sel" value="${esc(x.path)}" ${x.analysed||x.failed?'':'checked'}></td><td>${esc(when(x.played))}${x.time_source==='file'?' <span class="muted" title="No match info file next to this demo: this is when the file was downloaded, not when the match was played">≈</span>':''}</td>
+   <td>${x.analysed?'<span class="pill good">analysed</span>':x.failed?`<span class="pill critical" title="${esc(x.failed)}">failed</span>`:'<span class="pill warning">new</span>'}</td><td>${esc(x.map||'')}</td>
+   <td class="n">${f2(x.rating)}</td><td class="n">${x.size_mb} MB</td><td class="fn" title="${esc(x.path)}">${esc(x.name)}${x.failed?`<br><small class="muted">${esc(x.failed)}</small>`:''}</td>
    <td>${x.report_url?`<a href="${esc(x.report_url)}" target="_blank" rel="noopener">report →</a>`:''}</td></tr>`).join('')}</tbody></table></div>`
    :`<div class="empty">${demoFilter==='new'?'Every demo already has a report. 🎯':'No demos found.'}</div>`;
   $('#v-demos').innerHTML=`<h1 class="vt">Demos</h1><p class="vsub">Every demo found on this PC. New ones have no report yet.</p>
   <div class="grid">${card('Demos on this PC',`<div class="row" style="margin-bottom:12px">
-    <div class="seg">${['new','analysed','all'].map(f=>`<button class="${demoFilter===f?'on':''}" onclick="demoFilter='${f}';renderDemos()">${f[0].toUpperCase()+f.slice(1)} (${f==='all'?d.length:d.filter(x=>f==='new'?!x.analysed:x.analysed).length})</button>`).join('')}</div>
+    <div class="seg">${tabs.map(f=>`<button class="${demoFilter===f?'on':''}" onclick="demoFilter='${f}';renderDemos()">${f[0].toUpperCase()+f.slice(1)} (${d.filter(x=>is(x,f)).length})</button>`).join('')}</div>
     <span class="grow"></span><button class="btn ghost" onclick="load().then(()=>toast('Refreshed'))">↻ Refresh</button>
     <button class="btn ghost" onclick="analyseSel()">Analyse selected</button>
-    <button class="btn" ${d.some(x=>!x.analysed)?'':'disabled'} onclick="run({action:'analyse_new'})">▶ Analyse all new</button></div>${body}
-    <p class="note">Selecting an analysed demo analyses it again and replaces its report. ≈ = no match info file next to the demo, so the date is when it was downloaded. ${S.demo_error?'Error: '+esc(S.demo_error):''}</p>`,12,
+    <button class="btn" ${d.some(x=>is(x,'new'))?'':'disabled'} onclick="run({action:'analyse_new'})">▶ Analyse all new</button></div>${body}
+    <p class="note">Selecting an analysed demo analyses it again and replaces its report. Failed demos are left out of <i>Analyse all new</i>; select one to try again. ≈ = no match info file next to the demo, so the date is when it was downloaded. ${S.demo_error?'Error: '+esc(S.demo_error):''}</p>`,12,
     `searching ${S.searched_dirs.length} folder(s)`)}</div>`;
   const sa=$('#sel-all');if(sa)sa.onchange=()=>document.querySelectorAll('.sel').forEach(c=>c.checked=sa.checked);
 }
