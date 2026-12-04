@@ -1407,6 +1407,7 @@ BARS_CSS = r"""
  box-shadow:inset 0 2px 0 var(--c),inset 0 8px 10px -8px var(--c),inset -1px 0 0 color-mix(in srgb,var(--c) 80%,transparent)}
 .sbar-s.sbar-s:last-child{box-shadow:inset 0 2px 0 var(--c),inset 0 8px 10px -8px var(--c)}
 .sbar-s.sbar-s.warning{color:var(--c)}
+.kpis+.sbar.sbar{margin-top:18px}
 .sbar+.legend .lg,.sbar~.legend .lg{border-radius:0;width:12px;height:3px;align-self:center}
 /* duel timeline, TRON style: one sharp-edged frame with a neon outline, phases lit from the top edge,
    bright hairline dividers, glowing ticks */
