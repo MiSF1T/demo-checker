@@ -361,7 +361,7 @@ def sparkline(matches, key, kind, hib, base_override=None):
     y = lambda v: T + (hi - v) / (hi - lo) * (H - T - B)
     n = len(pts)
     slot = (W - L - R) / n
-    bw = max(3.0, min(18.0, slot * 0.62))
+    bw = max(3.0, min(12.0, slot * 0.5))
     xs = [L + slot * (i + 0.5) for i in range(n)]
     span = max(abs(v - base) for v in vs) or 1
     bars = ""
@@ -371,7 +371,9 @@ def sparkline(matches, key, kind, hib, base_override=None):
         y0, y1 = sorted((y(base), y(v)))
         h = max(1.5, y1 - y0)
         tip = f"{t:%d %b} · {mp} · {fmt(v, kind)}"
-        bars += (f'<rect x="{x - bw / 2:.1f}" y="{y0:.1f}" width="{bw:.1f}" height="{h:.1f}" rx="2" fill="{col}"/>'
+        tipy = y0 if v >= base else y0 + h - 2.5          # bright cap at the value end, faded body toward the baseline
+        bars += (f'<rect x="{x - bw / 2:.1f}" y="{y0:.1f}" width="{bw:.1f}" height="{h:.1f}" rx="2" fill="{col}" fill-opacity=".38"/>'
+                 f'<rect x="{x - bw / 2:.1f}" y="{tipy:.1f}" width="{bw:.1f}" height="{min(2.5, h):.1f}" rx="1.2" fill="{col}"/>'
                  f'<rect class="hit" x="{x - slot / 2:.1f}" y="{T}" width="{slot:.1f}" height="{H - T - B}" '
                  f'data-tip="{_e(tip)}" tabindex="0"/>')
     # rolling average (3 matches)
@@ -938,7 +940,7 @@ document.querySelectorAll('nav.tabs [role=tab]').forEach(t => t.addEventListener
 
 
 def render(title, period_txt, prev_txt, cur, prev, profile, player_name):
-    from report_html import CSS, JS, card, gauge, stat, SHARED_CSS
+    from report_html import BARS_CSS, CSS, JS, card, gauge, stat, SHARED_CSS
     rows = compare(cur, prev)
     by = {r["key"]: r for r in rows}
     better = [r for r in rows if r["status"] == "better"]
@@ -1085,7 +1087,7 @@ def render(title, period_txt, prev_txt, cur, prev, profile, player_name):
                         f'<i class="{"up" if ch > 0 else "down" if ch < 0 else ""}" style="font-style:normal">{ch:+,}</i></span>')
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0a1220">
-<title>{_e(display)} · progress · {_e(title)}</title><style>{CSS}{EXTRA_CSS}{SHARED_CSS}</style></head>
+<title>{_e(display)} · progress · {_e(title)}</title><style>{CSS}{EXTRA_CSS}{SHARED_CSS}{BARS_CSS}</style></head>
 <body><div class="viz-root"><div class="stars" aria-hidden="true"></div><div class="wrap">
 <header class="hero"><div class="av">{avatar}</div>
 <div class="who"><h1>{_e(display)} {level}</h1>{loc}
