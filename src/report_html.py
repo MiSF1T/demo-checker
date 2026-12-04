@@ -256,7 +256,7 @@ def reaction_pipeline(rx):
             pts.append((lab, st["median"]))
     if len(pts) < 2:
         return '<p class="muted">Not enough duels.</p>'
-    end = max(v for _, v in pts) * 1.08 or 1
+    end = max(v for _, v in pts) or 1                 # the bar is the whole duel: ends at the kill
     segs, prev = "", 0
     names = ["aim", "trigger", "hit", "finish"]
     for i, (lab, v) in enumerate(pts[1:]):
@@ -763,7 +763,7 @@ def squad_section(m, replay):
 
 
 # Bump when the report page changes (layout, wording, thresholds, colours): reports re-render from saved data.
-RENDER_VERSION = 2
+RENDER_VERSION = 3
 
 
 def _fresh(m: dict) -> dict:
@@ -1373,13 +1373,18 @@ BARS_CSS = r"""
 .r-track.critical,.r-val.critical{--c:var(--c-crit)} .r-track.gold,.r-val.gold{--c:var(--gold)}
 .r-val.r-val{stroke:var(--c);filter:drop-shadow(0 0 5px color-mix(in srgb,var(--c) 45%,transparent))}
 .ring:has(.r-val.gold) .r-txt{fill:var(--gold)}
-/* duel timeline: slim rounded segments */
-.pipe-bar.pipe-bar{height:20px;gap:3px;background:none;border-radius:0;overflow:visible}
-.seg.s0{--c:#2c9aa8} .seg.s1{--c:var(--c-warn)} .seg.s2{--c:var(--c-ser)} .seg.s3{--c:#9be3ec}
-.seg.seg{border:0;margin:0;border-radius:999px;font-size:11px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.5);
- background:linear-gradient(90deg,color-mix(in srgb,var(--c) 40%,transparent),var(--c));box-shadow:0 0 12px -4px var(--c)}
+/* duel timeline: one continuous bar, rounded only at its ends; phases are flat tones split by hairlines,
+   one sheen over the whole bar */
+.pipe-bar.pipe-bar{position:relative;height:18px;gap:0;background:rgba(255,255,255,.05);border-radius:999px;overflow:hidden;
+ box-shadow:0 0 14px -6px var(--c-ser)}
+.pipe-bar::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+ background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,0) 55%,rgba(0,0,0,.12))}
+.seg.s0{--c:#2c8f9c} .seg.s1{--c:#e8b04a} .seg.s2{--c:#3fb6c6} .seg.s3{--c:#8fd9e3}
+.seg.seg{border:0;margin:0;border-radius:0;font-size:11px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45);
+ background:var(--c);box-shadow:inset -1px 0 0 rgba(8,16,26,.55)}
+.seg.seg:last-child{box-shadow:none}
 .seg.seg.s1,.seg.seg.s3{color:#14110a;text-shadow:none}
-.lg.s0{background:#2c9aa8}
+.lg.s0{background:#2c8f9c} .lg.s1{background:#e8b04a} .lg.s2{background:#3fb6c6} .lg.s3{background:#8fd9e3}
 .pm i{background:rgba(255,255,255,.3)}
 """
 
