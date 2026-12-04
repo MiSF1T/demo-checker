@@ -111,12 +111,12 @@ Page changes (layout, wording, thresholds, takeaways) bump `RENDER_VERSION` in `
 | 🗺️ **2D review** | Top-down replay of every round with grenade flights, smokes, fires and your hesitations |
 | 📋 **Scoreboard** | All 10 players · K/D · ADR · KAST · Swing · Rating 2.0≈ / 3.0≈ · **Premier CS Rating** and its change |
 
-🟢 good  🟡 average  🔴 needs work (rough matchmaking guide values)  ·  ★ gold = standout (MVP, Rating 3.0≈ 1.30+, 3K+ rounds, exceptional highlights)
+🟢 good  🟡 average  🔴 needs work (rough matchmaking guide values)  ·  ★ gold = standout (MVP, Rating 3.0≈ 1.30+, trigger ≤ 60 ms, 3K+ rounds, exceptional highlights; dials and rings turn gold too)
 
 <details>
 <summary><b>Every stat, tab by tab</b></summary>
 
-- **Overview:** Rating 3.0≈ gauge (+ 2.0≈, Swing) · on target → shot time · K/D/A, ADR, Impact, multi-kills · KAST, HS kills, opening duels, deaths traded · highlights: time to kill, time to damage, enemies flashed, kills on flashed enemies, utility damage, bullets that did damage · plain-language takeaways · best weapon · six Rating 3.0 sub-ratings · flash outcomes, grenades/round, unused utility · round strip
+- **Overview:** Rating 3.0≈ gauge (+ 2.0≈, Swing) · on target → shot time · K/D/A, ADR, Impact, multi-kills · KAST, HS kills, opening duels, deaths traded · highlights: time to kill, time to damage, enemies flashed, kills on flashed enemies, utility damage, bullets that did damage · plain-language takeaways · best weapon · six Rating 3.0 sub-ratings · flash outcomes, grenades/round, grenades unthrown at death · round strip
 - **Aim:** hit rate for first bullet, bullets 2–3, 4+, enemy in sight, head, all shots · % of first bullets fired while moving, hit rate stopped vs moving · bullets that did damage, damage per bullet / per hit, bullets & hits per kill, bullets before first hit, single-hit kills, where every bullet went · hit % per bullet in a spray · crosshair distance to the head when an enemy appears (too high/low, left/right) · per weapon: kills, shots, hit %, head hits, HS kills, damage
 - **Reaction:** median seen → on target, → first shot, → first damage, → kill · hesitation (crosshair on him, no click yet) · hesitation rate · hit-first rate · freezes · list of worst duels with **▶ 2D** and `demo_gototick` buttons
 - **Duels & rounds:** duel win % overall, peeking vs holding, close/mid/long, per weapon type · deaths by time into the round · damage dealt/taken per round and ratio · trade kills, deaths traded, clutches · damage per round chart
@@ -150,6 +150,7 @@ Page changes (layout, wording, thresholds, takeaways) bump `RENDER_VERSION` in `
 | I want to… | Do this |
 |---|---|
 | ✅ Check my newest match | App → *Analyse new demos* · or **scripts/check_latest.bat** |
+| 🗂️ Open an older report | App → *Match reports*: newest first, grouped by day |
 | 📈 See my progress | App → *Progress* · or **scripts/progress.bat** |
 | ⬇️ Get demos automatically | App → *Download latest* · or **scripts/get_latest.bat** (setup below) |
 | 🔄 Update the tool | Unzip the new version over the old one → start the app (pages rebuild automatically) · or **scripts/rerender.bat** |
@@ -309,6 +310,7 @@ scripts\pro_playbook.bat [--only-present]
 | No radar image in 2D review | Go online once, or put `<map>.png` + `<map>.txt` into `maps/` |
 | Old report looks out of date | Run **scripts/rerender.bat** (rebuilds pages from saved data, demo not needed) |
 | A section is empty in an old report | Run **scripts/rerun_all.bat** (needs the demos) |
+| A demo shows **failed** | The reason is under its file name on *Demos* (e.g. your player isn't in that match). It's skipped by *Analyse all new*; select it and *Analyse selected* to retry |
 
 </details>
 
