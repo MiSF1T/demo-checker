@@ -71,10 +71,13 @@ def _arc(cx, cy, r, t0, t1):
     return f"M{x0:.2f},{y0:.2f} A{r},{r} 0 {large} 1 {x1:.2f},{y1:.2f}"
 
 
-def gauge(value, lo, hi, zones, value_txt, caption, ticks=(), size=240, unit="", tick_fmt=None):
+_gid = iter(range(1, 10 ** 9))
+
+
+def gauge(value, lo, hi, zones, value_txt, caption, ticks=(), size=240, unit="", tick_fmt=None, gold=False):
     """Minimal arc gauge. zones = [(from, to, status-class, label)]; the fill takes the colour of
     the zone the value falls in, the thin outer band hints where each zone lies."""
-    cx, cy, r, sw = 100, 96, 74, 11
+    cx, cy, r, sw = 100, 96, 74, 9
     norm = lambda v: max(0.0, min(1.0, (v - lo) / (hi - lo)))
     track = f'<path d="{_arc(cx, cy, r, 0, 1)}" class="g-track" stroke-width="{sw}"/>'
     band = "".join(f'<path d="{_arc(cx, cy, r + 13, norm(a) + .006, norm(b) - .006)}" class="g-band {c}"><title>{_e(lab)}</title></path>'
@@ -85,9 +88,13 @@ def gauge(value, lo, hi, zones, value_txt, caption, ticks=(), size=240, unit="",
             ((zones[-1][2], zones[-1][3]) if value > zones[-1][1] else (zones[0][2], zones[0][3]))
     fill = ""
     if value is not None and norm(value) > 0.003:
-        fill = f'<path d="{_arc(cx, cy, r, 0, norm(value))}" class="g-fill {cur[0]}" stroke-width="{sw}"/>'
-        ex, ey = _polar(cx, cy, r, norm(value))
-        fill += f'<circle cx="{ex:.2f}" cy="{ey:.2f}" r="{sw / 2 - 2.5:.1f}" class="g-knob"/>'
+        gid = f"gg{next(_gid)}"
+        (sx, sy), (ex, ey) = _polar(cx, cy, r, 0), _polar(cx, cy, r, norm(value))
+        fill = (f'<defs><linearGradient id="{gid}" gradientUnits="userSpaceOnUse" x1="{sx:.1f}" y1="{sy:.1f}" x2="{ex:.1f}" y2="{ey:.1f}">'
+                f'<stop offset="0" class="g-s0"/><stop offset="1" class="g-s1"/></linearGradient></defs>'
+                f'<path d="{_arc(cx, cy, r, 0, norm(value))}" class="g-fill" style="stroke:url(#{gid})" stroke-width="{sw}"/>'
+                f'<circle cx="{ex:.2f}" cy="{ey:.2f}" r="{sw / 2 + 1.5:.1f}" class="g-halo"/>'
+                f'<circle cx="{ex:.2f}" cy="{ey:.2f}" r="{sw / 2 - 2:.1f}" class="g-knob"/>')
     marks = ""
     for a, b, c, lab in zones[1:]:
         x0, y0 = _polar(cx, cy, r - sw / 2 - 2, norm(a))
@@ -106,7 +113,10 @@ def gauge(value, lo, hi, zones, value_txt, caption, ticks=(), size=240, unit="",
     centre = (f'<text x="{cx}" y="{cy + 6}" class="g-num">{_e(value_txt)}</text>'
               f'<text x="{cx}" y="{cy + 28}" class="g-sub">{_e(caption)}</text>')
     pill = f'<div class="pill {cur[0]}">{_e(cur[1])}</div>' if cur else ""
-    return (f'<div class="gauge" style="max-width:{size}px"><svg viewBox="0 -8 200 176" role="img" '
+    if gold and cur:
+        pill = f'<div class="pill gold">★ Outstanding</div>'
+    tone = "gold" if gold and cur else cur[0] if cur else "neutral"
+    return (f'<div class="gauge {tone}" style="max-width:{size}px"><svg viewBox="0 -8 200 176" role="img" '
             f'aria-label="{_e(caption)}: {_e(value_txt)}{", " + _e(cur[1]) if cur else ""}">'
             f'{band}{track}{fill}{marks}{labels}{centre}</svg>{pill}</div>')
 
@@ -130,12 +140,12 @@ GUIDE_NOTE = ('<p class="desc guide"><span><i class="lg good"></i>good</span><sp
 
 
 def ring(frac, label, sub="", size=104, hint="", cls="neutral"):
-    r, sw = 40, 9
+    r, sw = 40, 7
     c = 2 * math.pi * r
     f = 0 if frac is None else max(0.0, min(1.0, frac))
     t = f' title="{_e(hint)}"' if hint else ""
     return (f'<div class="ring"{t}><svg viewBox="0 0 100 100" width="{size}" height="{size}" role="img" aria-label="{_e(label)} {pct(frac)}">'
-            f'<circle cx="50" cy="50" r="{r}" class="r-track" stroke-width="{sw}"/>'
+            f'<circle cx="50" cy="50" r="{r}" class="r-track {cls}" stroke-width="{sw}"/>'
             f'<circle cx="50" cy="50" r="{r}" class="r-val {cls}" stroke-width="{sw}" stroke-dasharray="{f * c:.1f} {c:.1f}" '
             f'transform="rotate(-90 50 50)"/>'
             f'<text x="50" y="55" class="r-txt">{pct(frac)}</text></svg>'
@@ -753,7 +763,7 @@ def squad_section(m, replay):
 
 
 # Bump when the report page changes (layout, wording, thresholds, colours): reports re-render from saved data.
-RENDER_VERSION = 1
+RENDER_VERSION = 2
 
 
 def _fresh(m: dict) -> dict:
@@ -805,17 +815,18 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
     zones = [(0.4, 0.85, "critical", "Below average"), (0.85, 1.15, "neutral", "Average"), (1.15, 1.8, "good", "Above average")]
     if r3me:
         rating_g = (gauge(r3me["rating3"], 0.4, 1.8, zones, num(r3me["rating3"]), "HLTV Rating 3.0≈",
-                          ticks=(0.4, 0.85, 1.15, 1.8), size=280)
+                          ticks=(0.4, 0.85, 1.15, 1.8), size=280, gold=star(r3me["rating3"], 1.30))
                     + f'<div class="mini">Rating 2.0≈ {num(rt.get("rating2"))} · Swing {r3me["swing_pct"]:+.2f}%</div>')
     else:
         rating_g = gauge(rt.get("rating2"), 0.4, 1.8, zones, num(rt.get("rating2")), "HLTV Rating 2.0≈",
-                         ticks=(0.4, 0.85, 1.15, 1.8), size=280)
+                         ticks=(0.4, 0.85, 1.15, 1.8), size=280, gold=star(rt.get("rating2"), 1.30))
     on_shot = (rx.get("on_to_shot_ms") or {}).get("median")
     trig_zones = [(0, 120, "good", "Decisive"), (120, 200, "warning", "Hesitant"), (200, 400, "critical", "Severe hesitation")]
+    trig_star = star(on_shot, 60, False) and (rx.get("hesitation_rate") or 0) < 0.1      # same bar as the Standout takeaway
     trig_g = gauge(on_shot, 0, 400, trig_zones, ms(rx.get("on_to_shot_ms")), "on target → shot",
-                   ticks=(0, 120, 200, 400), size=250)
-    trig_cls = "neutral" if on_shot is None else "good" if on_shot <= 120 else "warning" if on_shot <= 200 else "critical"
-    trig_lab = {"good": "Decisive", "warning": "Hesitant", "critical": "Severe hesitation"}.get(trig_cls, "")
+                   ticks=(0, 120, 200, 400), size=250, gold=trig_star)
+    trig_cls = "neutral" if on_shot is None else "gold" if trig_star else "good" if on_shot <= 120 else "warning" if on_shot <= 200 else "critical"
+    trig_lab = {"gold": "Outstanding", "good": "Decisive", "warning": "Hesitant", "critical": "Severe hesitation"}.get(trig_cls, "")
     trig_kpi = (kpi(ms(rx.get("on_to_shot_ms")), "crosshair on enemy → first shot (median)", trig_cls, trig_lab,
                     f'hesitations {pct(rx.get("hesitation_rate"))} of aimed duels · freezes {rx.get("freezes", 0)}')
                 + '<p class="desc center-t">Under 120 ms is decisive. Details on the Reaction tab.</p>')
@@ -827,10 +838,11 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
         stat("Multi-kills", ", ".join(f"{k}: {v}" for k, v in rs.get("multikills", {}).items()) or "—", "rounds with 2+ kills"),
     ])
     rings_over = "".join([
-        ring(rs.get("kast"), "KAST", "kill/assist/survive/trade", cls=grade(rs.get("kast"), .72, .64)),
-        ring(m.get("hs_pct"), "HS kills", "share of kills", cls=grade(m.get("hs_pct"), .5, .38)),
+        ring(rs.get("kast"), "KAST", "kill/assist/survive/trade", cls="gold" if star(rs.get("kast"), .85) else grade(rs.get("kast"), .72, .64)),
+        ring(m.get("hs_pct"), "HS kills", "share of kills", cls="gold" if star(m.get("hs_pct"), .65) else grade(m.get("hs_pct"), .5, .38)),
         ring(rs.get("opening_win_rate"), "Opening duels", f'{rs.get("opening_wins", 0)}/{rs.get("opening_attempts", 0)} won',
-             cls=grade(rs.get("opening_win_rate"), .55, .45)),
+             cls="gold" if star(rs.get("opening_win_rate"), .7) and rs.get("opening_attempts", 0) >= 5
+             else grade(rs.get("opening_win_rate"), .55, .45)),
         ring(rs.get("traded_death_rate"), "Deaths traded", "within 5 s", cls=grade(rs.get("traded_death_rate"), .35, .22)),
     ])
     tend = "".join(
@@ -964,9 +976,9 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
         + card("Trigger discipline", trig_g, 4, cls="center")
         + card("Consistency", '<div class="rings">'
                + ring(rx.get("hesitation_rate"), "Hesitations", f"> {hes_ms:.0f} ms, of aimed duels",
-                      cls=grade(rx.get("hesitation_rate"), .2, .35, higher=False))
+                      cls="gold" if star(rx.get("hesitation_rate"), .05, False) else grade(rx.get("hesitation_rate"), .2, .35, higher=False))
                + ring(rx.get("first_to_damage_rate"), "Hit first", "duels you damaged first",
-                      cls=grade(rx.get("first_to_damage_rate"), .55, .45))
+                      cls="gold" if star(rx.get("first_to_damage_rate"), .7) else grade(rx.get("first_to_damage_rate"), .55, .45))
                + f'</div><div class="big-n"><b class="{"critical" if rx.get("freezes", 0) else "good"}">{rx.get("freezes", 0)}</b>'
                  f'<span>freezes: aimed, never fired, died</span></div>', 4, cls="center")
         + card("Duels to rewatch", (table(["", "Jump in CS2", "Enemy", "Weapon", "Distance", "On target → shot", "Outcome"], worst_rows)
@@ -1348,6 +1360,27 @@ BARS_CSS = r"""
 .rbar-f.rbar-f,.ib-f.ib-f{opacity:1;border-radius:999px;background:linear-gradient(90deg,color-mix(in srgb,var(--c,var(--c-ser)) 30%,transparent),var(--c,var(--c-ser)))}
 .rbar-f.good{--c:var(--c-good)} .rbar-f.critical{--c:var(--c-crit)} .rbar-f.neutral{--c:var(--c-neu)}
 .lg{border-radius:999px} .lg.good{background:var(--c-good)} .lg.warning{background:var(--c-warn)} .lg.critical{background:var(--c-crit)}
+.rbar-f.gold,.hb-f.gold{--c:var(--gold)} .pill.gold{background:rgba(242,193,78,.16);color:var(--gold)}
+/* dials: arc fades in from the start, soft glow at the tip; gold when outstanding */
+.gauge{--c:var(--c-ser)} .gauge.good{--c:var(--c-good)} .gauge.warning{--c:var(--c-warn)} .gauge.critical{--c:var(--c-crit)}
+.gauge.neutral{--c:var(--c-ser)} .gauge.gold{--c:var(--gold)}
+.g-s0{stop-color:var(--c);stop-opacity:.15} .g-s1{stop-color:var(--c);stop-opacity:1}
+.g-fill.g-fill{color:inherit;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--c) 45%,transparent))}
+.g-track{stroke:rgba(255,255,255,.06)} .g-halo{fill:color-mix(in srgb,var(--c) 35%,transparent)} .g-knob{fill:#fff}
+.g-band.g-band{stroke-width:2;opacity:.35} .gauge.gold .g-num{fill:var(--gold)}
+.r-track.r-track{stroke:color-mix(in srgb,var(--c,var(--c-neu)) 12%,transparent)}
+.r-val{--c:var(--c-neu)} .r-track.good,.r-val.good{--c:var(--c-good)} .r-track.warning,.r-val.warning{--c:var(--c-warn)}
+.r-track.critical,.r-val.critical{--c:var(--c-crit)} .r-track.gold,.r-val.gold{--c:var(--gold)}
+.r-val.r-val{stroke:var(--c);filter:drop-shadow(0 0 5px color-mix(in srgb,var(--c) 45%,transparent))}
+.ring:has(.r-val.gold) .r-txt{fill:var(--gold)}
+/* duel timeline: slim rounded segments */
+.pipe-bar.pipe-bar{height:20px;gap:3px;background:none;border-radius:0;overflow:visible}
+.seg.s0{--c:#2c9aa8} .seg.s1{--c:var(--c-warn)} .seg.s2{--c:var(--c-ser)} .seg.s3{--c:#9be3ec}
+.seg.seg{border:0;margin:0;border-radius:999px;font-size:11px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.5);
+ background:linear-gradient(90deg,color-mix(in srgb,var(--c) 40%,transparent),var(--c));box-shadow:0 0 12px -4px var(--c)}
+.seg.seg.s1,.seg.seg.s3{color:#14110a;text-shadow:none}
+.lg.s0{background:#2c9aa8}
+.pm i{background:rgba(255,255,255,.3)}
 """
 
 
