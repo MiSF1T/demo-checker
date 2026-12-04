@@ -89,8 +89,10 @@ background:linear-gradient(100deg,rgba(53,173,189,.22),rgba(10,20,32,.65) 45%,rg
 .checklist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .checklist li{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:6px;background:var(--panel-2)}
 .checklist li.ok{opacity:.65} .checklist .ic{flex:none}
-.dayh{display:flex;align-items:baseline;gap:12px;margin:22px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--border)}
-.dayh b{font-size:15px;font-weight:600;color:#e6eef4} .dayh span{font-size:12.5px;color:var(--text-secondary)}
+.dayh{position:relative;display:flex;align-items:baseline;gap:12px;margin:30px 0 14px;padding:0 0 8px}
+.dayh::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,#4fe3f0,rgba(79,227,240,.25) 60%,transparent);box-shadow:0 0 8px rgba(79,227,240,.6)}
+.dayh b{font:600 13px/1 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.14em;text-transform:uppercase;color:#bff6fb;text-shadow:0 0 8px rgba(79,227,240,.45)}
+.dayh span{font:12.5px ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.06em;color:var(--text-secondary)}
 .mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
 .mcard{display:block;text-decoration:none;color:inherit;border-radius:8px;padding:14px 16px;border:1px solid var(--border);
 background:var(--panel);transition:transform .12s,border-color .12s}
