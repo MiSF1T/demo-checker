@@ -770,7 +770,7 @@ def squad_section(m, replay):
 
 
 # Bump when the report page changes (layout, wording, thresholds, colours): reports re-render from saved data.
-RENDER_VERSION = 6
+RENDER_VERSION = 7
 
 
 def _fresh(m: dict) -> dict:
@@ -1397,33 +1397,27 @@ BARS_CSS = r"""
 .r-zero{stroke:var(--c);stroke-width:1.6;filter:drop-shadow(0 0 3px var(--c))}
 .r-edge.good,.r-zero.good{--c:var(--c-good)} .r-edge.warning,.r-zero.warning{--c:var(--c-warn)} .r-edge.critical,.r-zero.critical{--c:var(--c-crit)}
 .r-edge.gold,.r-zero.gold{--c:var(--gold)} .r-edge.neutral,.r-zero.neutral{--c:var(--c-neu)}
-/* stacked bars (shares of one total): same frame as the duel timeline */
-.sbar.sbar{height:28px;gap:0;border-radius:0;overflow:visible;margin:4px 3px 12px;background:rgba(2,12,18,.7);
- outline:1px solid color-mix(in srgb,var(--c-ser) 70%,transparent);outline-offset:2px;
- box-shadow:0 0 0 2px rgba(2,12,18,.7),0 0 16px -2px color-mix(in srgb,var(--c-ser) 55%,transparent)}
-.sbar-s.sbar-s{border-radius:0;font:600 14px/1 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.04em;
- color:var(--c);text-shadow:0 0 6px var(--c);
- background:linear-gradient(180deg,color-mix(in srgb,var(--c) 38%,transparent),color-mix(in srgb,var(--c) 10%,transparent));
- box-shadow:inset 0 2px 0 var(--c),inset 0 8px 10px -8px var(--c),inset -1px 0 0 color-mix(in srgb,var(--c) 80%,transparent)}
-.sbar-s.sbar-s:last-child{box-shadow:inset 0 2px 0 var(--c),inset 0 8px 10px -8px var(--c)}
-.sbar-s.sbar-s.warning{color:var(--c)}
+/* stacked bars and duel timeline: solid blocks in clear tones on a lighter tray so they stand off the dark page;
+   2 px gaps, one bevel across the whole bar, no glow */
+.sbar.sbar,.pipe-bar.pipe-bar{position:relative;height:30px;gap:2px;padding:3px;border-radius:7px;overflow:hidden;margin:4px 0 12px;
+ background:#1b2a3c;border:1px solid rgba(255,255,255,.10);box-shadow:0 2px 10px rgba(0,0,0,.35);outline:0}
+.sbar.sbar::after,.pipe-bar.pipe-bar::after{content:"";position:absolute;inset:3px;border-radius:4px;pointer-events:none;
+ background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,0) 45%,rgba(0,0,0,.10))}
+.sbar-s.sbar-s,.seg.seg{border:0;margin:0;border-radius:0;font:600 14px/1 inherit;letter-spacing:0;text-shadow:0 1px 2px rgba(0,0,0,.35);
+ color:#fff;background:var(--c);box-shadow:none}
+.sbar-s.sbar-s:first-child,.seg.seg:first-child{border-radius:4px 0 0 4px}
+.sbar-s.sbar-s:last-child,.seg.seg:last-child{border-radius:0 4px 4px 0}
+.sbar-s.sbar-s:only-child,.seg.seg:only-child{border-radius:4px}
+.sbar-s.good{--c:#2fb866} .sbar-s.series{--c:#2a9fb2} .sbar-s.critical{--c:#e0524f} .sbar-s.neutral{--c:#647487} .sbar-s.warning{--c:#f0a93a}
+.sbar-s.sbar-s.warning,.seg.seg.s1{color:#1d1405;text-shadow:none}
+.seg.s0{--c:#2a9fb2} .seg.s1{--c:#f0a93a} .seg.s2{--c:#3d8fe0} .seg.s3{--c:#8395ab}
+.lg.s0{background:#2a9fb2} .lg.s1{background:#f0a93a} .lg.s2{background:#3d8fe0} .lg.s3{background:#8395ab}
+.sbar+.legend .lg,.sbar~.legend .lg,.pipe+.legend .lg{border-radius:2px;width:10px;height:10px}
+.sbar~.legend .lg.good{background:#2fb866} .sbar~.legend .lg.series{background:#2a9fb2} .sbar~.legend .lg.critical{background:#e0524f}
+.sbar~.legend .lg.neutral{background:#647487} .sbar~.legend .lg.warning{background:#f0a93a}
 .kpis+.sbar.sbar{margin-top:18px}
-.sbar+.legend .lg,.sbar~.legend .lg{border-radius:0;width:12px;height:3px;align-self:center}
-/* duel timeline, TRON style: one sharp-edged frame with a neon outline, phases lit from the top edge,
-   bright hairline dividers, glowing ticks */
-.pipe-bar.pipe-bar{position:relative;height:28px;gap:0;border-radius:0;overflow:visible;background:rgba(2,12,18,.7);
- outline:1px solid color-mix(in srgb,var(--c-ser) 70%,transparent);outline-offset:2px;
- box-shadow:0 0 0 2px rgba(2,12,18,.7),0 0 16px -2px color-mix(in srgb,var(--c-ser) 55%,transparent)}
-.seg.s0{--c:#22d3e6} .seg.s1{--c:#ffb84d} .seg.s2{--c:#4fe3f0} .seg.s3{--c:#b8f6ff}
-.seg.seg{border:0;margin:0;border-radius:0;font:600 14px/1 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.06em;
- color:var(--c);text-shadow:0 0 6px var(--c);
- background:linear-gradient(180deg,color-mix(in srgb,var(--c) 38%,transparent),color-mix(in srgb,var(--c) 10%,transparent));
- box-shadow:inset 0 2px 0 var(--c),inset 0 8px 10px -8px var(--c),inset -1px 0 0 color-mix(in srgb,var(--c) 80%,transparent)}
-.seg.seg:last-child{box-shadow:inset 0 2px 0 var(--c),inset 0 8px 10px -8px var(--c)}
-.lg.s0{background:#22d3e6} .lg.s1{background:#ffb84d} .lg.s2{background:#4fe3f0} .lg.s3{background:#b8f6ff}
-.pipe+.legend .lg{border-radius:0;width:12px;height:3px;align-self:center}
-.pm i{width:1px;height:9px;background:#7ff3ff;box-shadow:0 0 6px #22d3e6}
-.pipe .pm b{letter-spacing:.04em}
+.pipe-bar.pipe-bar{margin:0}
+.pm i{width:1px;height:9px;background:rgba(255,255,255,.45);box-shadow:none}
 """
 
 
