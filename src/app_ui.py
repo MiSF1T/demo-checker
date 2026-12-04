@@ -89,6 +89,8 @@ background:linear-gradient(100deg,rgba(53,173,189,.22),rgba(10,20,32,.65) 45%,rg
 .checklist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .checklist li{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:6px;background:var(--panel-2)}
 .checklist li.ok{opacity:.65} .checklist .ic{flex:none}
+.dayh{display:flex;align-items:baseline;gap:12px;margin:22px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+.dayh b{font-size:15px;font-weight:600;color:#e6eef4} .dayh span{font-size:12.5px;color:var(--text-secondary)}
 .mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
 .mcard{display:block;text-decoration:none;color:inherit;border-radius:8px;padding:14px 16px;border:1px solid var(--border);
 background:var(--panel);transition:transform .12s,border-color .12s}
@@ -151,6 +153,7 @@ const api=async(path,body)=>{const r=await fetch(path,{method:body?'POST':'GET',
   body:body?JSON.stringify(body):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.statusText);return j;};
 function toast(m,err){const t=$('#toast');t.textContent=m;t.className='on'+(err?' err':'');clearTimeout(t._t);t._t=setTimeout(()=>t.className='',3600);}
 const pct=v=>v==null?'—':Math.round(v*100)+'%', f2=v=>v==null?'—':(+v).toFixed(2), f0=v=>v==null?'—':Math.round(v);
+const clock=s=>{const d=new Date(s);return isNaN(d)?'':d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})};
 const when=s=>{if(!s)return'';const d=new Date(s);return isNaN(d)?s:d.toLocaleDateString(undefined,{day:'2-digit',month:'short',year:'numeric'})+' '+d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})};
 const rcls=r=>r==null?'neutral':r>=1.15?'good':r<0.85?'critical':'neutral';
 function avatar(p){const n=(p.name||S.settings.player||'?');return `<div class="av">${p.avatar?`<img src="${p.avatar}" alt="">`:`<span class="initials">${esc(n.slice(0,2).toUpperCase())}</span>`}</div>`;}
@@ -194,10 +197,10 @@ function render(){
   renderHome(p,demos,nNew,m);renderDemos();renderReports();renderProgress();renderDownload();renderSettings();renderTools();
 }
 
-function matchCard(x){const res=x.won>x.lost?'good':x.lost>x.won?'critical':'neutral';
+function matchCard(x,timeOnly){const res=x.won>x.lost?'good':x.lost>x.won?'critical':'neutral';
   const w=x.rating==null?0:Math.max(4,Math.min(100,(x.rating-0.4)/1.4*100));
   return `<a class="mcard" href="${esc(x.url)}" target="_blank" rel="noopener"><div class="mc-top"><span class="mc-map">${esc(x.map.replace('de_',''))}</span>
-  <span class="mc-score"><span class="pill ${res}">${x.won??'?'} : ${x.lost??'?'}</span></span></div><div class="mc-date">${esc(when(x.time))}</div>
+  <span class="mc-score"><span class="pill ${res}">${x.won??'?'} : ${x.lost??'?'}</span></span></div><div class="mc-date">${esc(timeOnly?clock(x.time):when(x.time))}${x.time_source==='file'?' <span title="No match info file next to the demo: this is when the file was downloaded">≈</span>':''}</div>
   <div class="mc-stats"><span><b>${f2(x.rating)}</b>rating ${esc(x.rating_kind||'')}</span><span><b>${x.kills??'—'}/${x.deaths??'—'}</b>K/D</span><span><b>${f0(x.adr)}</b>ADR</span></div>
   <div class="rate" title="Rating ${esc(x.rating_kind||'')}"><i class="${rcls(x.rating)}" style="width:${w}%"></i></div></a>`;}
 
@@ -220,7 +223,7 @@ function renderHome(p,demos,nNew,m){
      ${last?`<a class="btn ghost" href="${esc(last.url)}" target="_blank" rel="noopener">◫ Open latest report</a>`:''}</div>`,todo?8:12)}
    ${todo?card('Getting started',`<ul class="checklist">${steps.map(s=>`<li class="${s[0]?'ok':''}"><span class="ic ${s[0]?'good':''}" style="${s[0]?'background:var(--good)':''}">${s[0]?'✓':''}</span>
      <span class="grow">${esc(s[1])}</span>${s[0]?'':`<button class="btn sm ghost" onclick="show('${s[2]}')">Go</button>`}</li>`).join('')}</ul>`,4):''}
-   ${card('Recent matches',m.length?`<div class="mgrid">${m.slice(0,8).map(matchCard).join('')}</div>`:'<div class="empty">No reports yet.</div>',12,m.length?'click a match to open its report':'')}
+   ${card('Recent matches',m.length?`<div class="mgrid">${m.slice(0,8).map(x=>matchCard(x)).join('')}</div>`:'<div class="empty">No reports yet.</div>',12,m.length?'click a match to open its report':'')}
   </div>`;
 }
 
@@ -246,9 +249,15 @@ function renderDemos(){
 }
 window.analyseSel=()=>{const f=[...document.querySelectorAll('.sel:checked')].map(c=>c.value);if(!f.length)return toast('Select at least one demo',true);run({action:'analyse',files:f});};
 
-function renderReports(){const m=S.matches;
-  $('#v-reports').innerHTML=`<h1 class="vt">Match reports</h1><p class="vsub">${m.length} match${m.length==1?'':'es'} analysed. Each opens in a new tab.</p>
-  ${m.length?`<div class="mgrid">${m.map(matchCard).join('')}</div>`:'<div class="empty">No reports yet: analyse some demos first.</div>'}`;}
+// newest first, one group per day
+function renderReports(){const m=[...S.matches].sort((a,b)=>(b.time||'').localeCompare(a.time||''));
+  const days=[];for(const x of m){const k=(x.time||'').slice(0,10)||'unknown';const g=days[days.length-1];
+    if(g&&g.k===k)g.items.push(x);else days.push({k,items:[x]});}
+  const head=g=>{const d=new Date(g.k+'T00:00'), w=g.items.filter(x=>x.won>x.lost).length, l=g.items.filter(x=>x.lost>x.won).length;
+    const lab=isNaN(d)?'Unknown date':d.toLocaleDateString(undefined,{weekday:'short',day:'2-digit',month:'short',year:'numeric'});
+    return `<div class="dayh"><b>${esc(lab)}</b><span>${g.items.length} match${g.items.length==1?'':'es'} · ${w}–${l}</span></div>`;};
+  $('#v-reports').innerHTML=`<h1 class="vt">Match reports</h1><p class="vsub">${m.length} match${m.length==1?'':'es'} analysed, newest first. Each opens in a new tab.</p>
+  ${m.length?days.map(g=>head(g)+`<div class="mgrid">${g.items.map(x=>matchCard(x,true)).join('')}</div>`).join(''):'<div class="empty">No reports yet: analyse some demos first.</div>'}`;}
 
 function renderProgress(){const pp=S.progress, n=S.matches.length;
   const opts=[[7,'7 days'],[14,'2 weeks'],[30,'1 month'],[90,'3 months'],['all','All time']];
