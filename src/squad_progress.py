@@ -45,6 +45,18 @@ BENCHMARKS = {
 DEFAULT_BENCH = "faceit10"
 
 
+
+def _spot_verdict(kills: int, deaths: int, untraded: int) -> str:
+    """Label a callout by the fights there, not just by untraded deaths (a spot you win most fights at isn't a problem)."""
+    alone = deaths and untraded / deaths >= .6
+    if deaths >= 6 and deaths >= 2 * kills and alone:
+        return '<span class="pill critical">losing this spot</span>'
+    if kills <= deaths and alone and untraded >= 3:
+        return '<span class="pill warning">dies alone here</span>'
+    if kills >= 1.25 * deaths and kills >= 3:
+        return '<span class="pill good">strong spot</span>'
+    return ""
+
 def target(bench: str, key: str):
     return BENCHMARKS[bench]["values"][key]
 
@@ -232,19 +244,19 @@ def squad_tab(cur, player, bench: str = DEFAULT_BENCH) -> str:
     for (mp, sid, place), a in sorted(pl.items(), key=lambda kv: (-kv[1]["untraded"], -kv[1]["deaths"])):
         if a["deaths"] < 2:
             continue
-        rate = a["untraded"] / a["deaths"]
-        verdict = ('<span class="pill critical">struggling</span>' if a["untraded"] >= 2 and rate >= .6 else
-                   '<span class="pill good">holding</span>' if a["kills"] > a["deaths"] else "")
+        verdict = _spot_verdict(a["kills"], a["deaths"], a["untraded"])
         prow.append([f'<b>{nm(sid)}</b>', _e(P._map_label(mp)), _e(place),
                      str(a["kills"]), str(a["deaths"]), f'{a["untraded"]}', verdict])
         if len(prow) >= 16:
             break
-    positions = card("Where each player struggles", (table(["Player", "Map", "Callout", "Kills there", "Deaths there",
+    positions = card("Where each player wins and loses fights", (table(["Player", "Map", "Callout", "Kills there", "Deaths there",
                                                              "Untraded", ""], prow, "sb", (3, 4, 5)) if prow else
                                                        '<p class="muted">Needs reports made with this version (callout names '
                                                        'are new): run Re-analyse everything.</p>')
                      + '<p class="desc">Callouts where a squad member died 2+ times, most untraded deaths first. '
-                       'Untraded excludes being the last one alive.</p>', 12)
+                       'Untraded excludes being the last one alive. <b>strong spot</b>: clearly more kills than deaths · '
+                       '<b>dies alone here</b>: as many deaths as kills or more, and most of them untraded · '
+                       '<b>losing this spot</b>: twice as many deaths as kills (6+), mostly untraded.</p>', 12)
 
     return ('<div class="grid">' + targets + suggestions + problems
             + '<h2 class="sec">Per map</h2>' + map_cards
