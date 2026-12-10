@@ -793,12 +793,16 @@ def squad_section(m, replay):
         holds = _tac.squad_card(m, names, links)
     except ImportError:
         holds = ""
-    return '<div class="grid">' + head + good_bad + spacing + fights + members + holds + where + pairs + log + '</div>'
+    try:
+        matrix = team_matrix_card(team_matrix(m))
+    except Exception:
+        matrix = ""
+    return '<div class="grid">' + head + good_bad + matrix + spacing + fights + members + holds + where + pairs + log + '</div>'
 
 
 
 # Bump when the report page changes (layout, wording, thresholds, colours): reports re-render from saved data.
-RENDER_VERSION = 15
+RENDER_VERSION = 16
 ICON_DOWNLOAD = True        # buy-panel icons: may download into cache/icons (check_demo --offline turns this off)
 
 
@@ -819,6 +823,164 @@ def _fresh(m: dict) -> dict:
         except Exception:
             pass
     return m
+
+
+def tilt_check(m: dict, duels) -> dict | None:
+    """Do setbacks change your next fights? Three stages, each with your numbers and whether it shows.
+    1 doubt: after losing a duel, do you hesitate / lose more?  2 ego-peek: after a lost round, do you
+    take more peeks and lose them?  3 spiral: in losing streaks, do you die earlier and untraded?"""
+    rl = m.get("rounds_list") or []
+    pr = {x["round"]: x for x in (m.get("rounds") or {}).get("per_round") or []}
+    if not rl or not pr or not duels:
+        return None
+    tps = 64
+
+    def rnd(tick):
+        return next((i + 1 for i, r in enumerate(rl) if r["start"] <= tick <= r["end"]), None)
+    dec = sorted((d for d in duels if d.outcome in ("kill", "died") and "non_gun" not in d.flags), key=lambda d: d.seen_tick)
+    rate = lambda xs: (sum(xs) / len(xs)) if xs else None
+
+    # 1 doubt
+    after = {True: [], False: []}
+    for a, b in zip(dec, dec[1:]):
+        after[a.outcome == "kill"].append(b)
+    hes = lambda ds: rate(["hesitation" in d.flags for d in ds if d.on_to_shot_ms is not None])
+    win = lambda ds: rate([d.outcome == "kill" for d in ds])
+    L, W = after[False], after[True]
+    d1 = dict(n=len(L), hes_l=hes(L), hes_w=hes(W), win_l=win(L), win_w=win(W))
+    d1["on"] = len(L) >= 4 and ((d1["hes_l"] or 0) - (d1["hes_w"] or 0) >= .15 or (d1["win_w"] or 0) - (d1["win_l"] or 0) >= .15)
+
+    # 2 ego-peek: fights in the round after a lost / won round
+    by = {False: [], True: []}
+    for d in dec:
+        n = rnd(d.seen_tick)
+        prev = pr.get(n - 1, {}).get("won") if n else None
+        if prev is not None:
+            by[prev].append(d)
+    pk = lambda ds: [d for d in ds if d.peeking]
+    PL, PW = pk(by[False]), pk(by[True])
+    d2 = dict(n=len(by[False]), share_l=rate([d.peeking for d in by[False]]), share_w=rate([d.peeking for d in by[True]]),
+              pwin_l=win(PL), pwin_w=win(PW), npl=len(PL),
+              forced=sum(1 for d in PL if d.other_enemies_visible > 0 or "multi_enemy" in d.flags))
+    d2["on"] = (len(PL) >= 4 and (d2["share_l"] or 0) - (d2["share_w"] or 0) >= .1
+                and ((d2["pwin_l"] if d2["pwin_l"] is not None else 1) < .45 or d2["forced"] >= 2))
+
+    # 3 spiral: losing streaks of 3+
+    order = sorted(pr)
+    streaks, cur = [], []
+    for n in order:
+        if pr[n].get("won") is False:
+            cur.append(n)
+        else:
+            if len(cur) >= 3:
+                streaks.append(cur)
+            cur = []
+    if len(cur) >= 3:
+        streaks.append(cur)
+    inside = {n for s in streaks for n in s}
+    early = {rnd(d.seen_tick) for d in dec if d.outcome == "died" and rnd(d.seen_tick)
+             and (d.seen_tick - rl[rnd(d.seen_tick) - 1]["start"]) / tps <= 20}
+
+    def deaths(ns):
+        died = [n for n in ns if pr[n].get("died")]
+        return dict(r=len(ns), died=len(died), untraded=rate([not pr[n].get("traded") for n in died]),
+                    early=rate([n in early for n in died]))
+    s_in, s_out = deaths(sorted(inside)), deaths([n for n in order if n not in inside])
+    longest = max(streaks, key=len) if streaks else []
+    d3 = dict(streaks=len(streaks), longest=longest, s_in=s_in, s_out=s_out)
+    d3["on"] = bool(streaks) and s_in["died"] >= 3 and (
+        (s_in["untraded"] or 0) - (s_out["untraded"] or 0) >= .15 or (s_in["early"] or 0) - (s_out["early"] or 0) >= .15)
+    return dict(doubt=d1, ego=d2, spiral=d3)
+
+
+def tilt_card(tc: dict) -> str:
+    if not tc:
+        return ""
+    p0 = lambda v: "—" if v is None else f"{v * 100:.0f}%"
+    d1, d2, d3 = tc["doubt"], tc["ego"], tc["spiral"]
+    l3 = d3["longest"]
+    tiles = [
+        ("1. Doubt", "lose confidence → “I need this duel”", "warning", d1["on"],
+         f'After losing a duel ({d1["n"]} times) you hesitate in <b>{p0(d1["hes_l"])}</b> of the next (vs {p0(d1["hes_w"])} after a win) '
+         f'and win <b>{p0(d1["win_l"])}</b> (vs {p0(d1["win_w"])}).' if d1["n"] else "Not enough duels."),
+        ("2. Ego-peek", "tunnel vision on low-% forced fights", "critical", d2["on"],
+         f'After a lost round <b>{p0(d2["share_l"])}</b> of your fights are peeks (vs {p0(d2["share_w"])} after a win); '
+         f'you win <b>{p0(d2["pwin_l"])}</b> of those {d2["npl"]} peeks'
+         + (f', {d2["forced"]} into more than one enemy' if d2["forced"] else "") + "." if d2["npl"] else "No peeks after a lost round."),
+        ("3. Spiral", "tactical errors compound → team cracks", "critical", d3["on"],
+         (f'{d3["streaks"]} losing streak{"s" if d3["streaks"] != 1 else ""} of 3+ (longest R{l3[0]}–R{l3[-1]}). '
+          f'In them <b>{p0(d3["s_in"]["untraded"])}</b> of your deaths go untraded and <b>{p0(d3["s_in"]["early"])}</b> come in the '
+          f'first 20 s (vs {p0(d3["s_out"]["untraded"])} and {p0(d3["s_out"]["early"])} otherwise).') if l3 else
+         "No losing streak of 3+ rounds."),
+    ]
+    shown = sum(1 for x in tiles if x[3])
+    body = "".join(
+        f'<div class="tc-t{" on " + cls if on else ""}"><div class="tc-h">{h}</div><div class="tc-s">{_e(s)}</div>'
+        f'<p>{txt}</p><div class="tc-v">{"shows in this match" if on else "not showing"}</div></div>'
+        for h, s, cls, on, txt in tiles)
+    fix = ("<p class=\"tc-fix\">Reset after a setback: take the next fight for a trade or behind utility, not to win it back alone.</p>"
+           if shown else "")
+    return (f'<section class="card s12 tilt"><div class="cb"><div class="tc-k">Tilt check</div><h2>Chasing results to feel confident</h2>'
+            f'<p class="desc">Do setbacks change your next fights? Compares what you do after losing with what you do after winning.</p>'
+            f'<div class="tc-g">{body}</div>{fix}</div></section>')
+
+
+def team_matrix(m: dict) -> dict | None:
+    """Edmondson's 2x2, read from behaviour: standards = how often the squad trades its deaths;
+    safety = whether that holds in the round after a lost round (trades drop / more deaths alone = it cracks)."""
+    q = m.get("squad") or {}
+    ev = [e for e in q.get("events") or [] if e.get("kind") == "death"]
+    pr = {x["round"]: x for x in (m.get("rounds") or {}).get("per_round") or []}
+    if len(ev) < 12 or not pr:
+        return None
+    rate = lambda xs: (sum(xs) / len(xs)) if xs else None
+    split = {True: [], False: []}
+    for e in ev:
+        prev = pr.get((e.get("round") or 0) - 1, {}).get("won")
+        if prev is not None:
+            split[prev].append(e)
+    L, W = split[False], split[True]
+    tr = lambda es: rate([bool(e.get("traded")) for e in es])
+    al = lambda es: rate([e.get("spacing") == "alone" for e in es])
+    nxt = [pr[n + 1]["won"] for n in pr if pr[n].get("won") is False and pr.get(n + 1, {}).get("won") is not None]
+    nxt_w = [pr[n + 1]["won"] for n in pr if pr[n].get("won") is True and pr.get(n + 1, {}).get("won") is not None]
+    r = dict(trade=tr(ev), trade_l=tr(L), trade_w=tr(W), alone_l=al(L), alone_w=al(W), n_l=len(L), n_w=len(W),
+             bounce=rate(nxt), keep=rate(nxt_w))
+    r["high_std"] = (r["trade"] or 0) >= .3
+    r["cracks"] = len(L) >= 6 and len(W) >= 6 and (
+        (r["trade_w"] or 0) - (r["trade_l"] or 0) >= .1 or (r["alone_l"] or 0) - (r["alone_w"] or 0) >= .1)
+    r["zone"] = ("learning" if r["high_std"] and not r["cracks"] else "anxiety" if r["high_std"]
+                 else "comfort" if not r["cracks"] else "apathy")
+    return r
+
+
+def team_matrix_card(r: dict | None) -> str:
+    if not r:
+        return ""
+    p0 = lambda v: "—" if v is None else f"{v * 100:.0f}%"
+    zones = [
+        ("anxiety", "Anxiety zone", "High standards / low safety", "crit",
+         "Mistakes trigger blame and panic: one lost round and the squad stops playing for each other."),
+        ("learning", "Learning zone", "High standards / high safety", "good",
+         "Safe to fail and still held to the standard: the squad keeps trading and sticking together after a loss."),
+        ("apathy", "Apathy zone", "Low standards / low safety", "crit",
+         "Few trades, and a lost round makes it worse: players drift off and play alone."),
+        ("comfort", "Comfort zone", "Low standards / high safety", "warn",
+         "Nobody tilts, but nobody is held to much either: trades are rare whatever the score."),
+    ]
+    mine = r["zone"]
+    facts = (f'Squad deaths traded: <b>{p0(r["trade"])}</b> overall. In the round after a lost round: <b>{p0(r["trade_l"])}</b> traded '
+             f'and <b>{p0(r["alone_l"])}</b> died alone (after a win: {p0(r["trade_w"])} and {p0(r["alone_w"])}). '
+             f'Round after a loss won: <b>{p0(r["bounce"])}</b> (after a win: {p0(r["keep"])}).')
+    tiles = "".join(
+        f'<div class="tm-z {c}{" on" if k == mine else ""}"><div class="tm-h"><b>{_e(name)}</b><span>{_e(tag)}</span></div>'
+        f'<p>{_e(txt)}</p>{"<p class=tm-you>Your squad this match</p>" if k == mine else ""}</div>'
+        for k, name, tag, c, txt in zones)
+    return (f'<section class="card s12 tmx"><div class="cb"><div class="tm-k">Amy Edmondson’s 2×2 team performance matrix</div>'
+            f'<h2>Why safety enables accountability</h2>'
+            f'<p class="desc">A demo shows behaviour, not feelings, so this reads it from play: <i>standards</i> = how often the squad '
+            f'trades its deaths (30%+ is high), <i>safety</i> = whether that holds in the round after a lost round.</p>'
+            f'<div class="tm-g">{tiles}</div><p class="tm-f">{facts}</p></div></section>')
 
 
 def round_scorecard(m: dict, replay: dict) -> list:
@@ -1054,8 +1216,12 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
     dtb = rs.get("death_time_buckets", {})
     cl = rs.get("clutches", [])
     dw = du["overall"]
+    try:
+        tilt = tilt_card(tilt_check(m, duels))
+    except Exception:
+        tilt = ""
     duels_tab = (
-        '<div class="grid">'
+        '<div class="grid">' + tilt
         + card("Duel win %", f'<div class="big-n"><b class="{grade(dw["rate"], .55, .45)}">{pct(dw["rate"])}</b>'
                              f'<span>{dw["wins"]} of {dw["n"]} decided duels won</span></div>'
                + hbars([wr_row("Peeking (you moving)", du["peek"]), wr_row("Holding (you still)", du["hold"])]), 4)
@@ -1481,6 +1647,30 @@ BARS_CSS = r"""
 .sbar~.legend .lg.good{background:#34c46e} .sbar~.legend .lg.series{background:#eef3f7} .sbar~.legend .lg.critical{background:#e5534b}
 .sbar~.legend .lg.neutral{background:#5d6b7a} .sbar~.legend .lg.warning{background:#f5a524}
 .kpis+.sbar.sbar{margin-top:18px}
+.tmx .tm-k{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#4cc27a;margin-bottom:4px}
+.tmx h2{font-size:22px;margin:0 0 4px;color:#fff}
+.tm-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.tm-z{padding:14px 16px;border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.025);opacity:.45}
+.tm-z.on{opacity:1} .tm-z.crit.on{border-color:rgba(229,83,75,.55);background:rgba(229,83,75,.10)}
+.tm-z.good.on{border-color:rgba(52,196,110,.55);background:rgba(52,196,110,.10)} .tm-z.warn.on{border-color:rgba(245,177,61,.55);background:rgba(245,177,61,.08)}
+.tm-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.tm-h b{font-size:16px;letter-spacing:.04em;text-transform:uppercase;color:#fff}
+.tm-h span{font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.08);color:#cfdbe4;white-space:nowrap}
+.tm-z.crit.on .tm-h span{background:rgba(229,83,75,.2);color:#ffb3ad} .tm-z.good.on .tm-h span{background:rgba(52,196,110,.2);color:#9be8b8}
+.tm-z.warn.on .tm-h span{background:rgba(245,177,61,.2);color:#ffd591}
+.tm-z p{margin:0;font-size:14px;line-height:1.5;color:#dce6ee} .tm-z .tm-you{margin-top:8px;font-size:12px;font-weight:700;color:#fff}
+.tm-f{margin:12px 0 0;font-size:13px;color:#cfdbe4} .tm-f b{color:#fff}
+@media(max-width:900px){.tm-g{grid-template-columns:1fr}}
+.tilt{border-left:3px solid var(--c-crit)} .tc-k{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#e5534b;margin-bottom:4px}
+.tilt h2{font-size:22px;margin:0 0 4px;color:#fff}
+.tc-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
+.tc-t{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);padding:14px 16px}
+.tc-h{font-size:24px;font-weight:700;color:#7d8b99} .tc-t.on.warning .tc-h{color:#f5b13d} .tc-t.on.critical .tc-h{color:#f07a6e}
+.tc-s{font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#9fb0be;margin:2px 0 10px}
+.tc-t p{margin:0;font-size:13px;line-height:1.5;color:#cfdbe4} .tc-t p b{color:#fff}
+.tc-v{margin-top:10px;font-size:11.5px;color:var(--text-secondary)} .tc-t.on .tc-v{color:#e6eef4;font-weight:600}
+.tc-fix{margin:12px 0 0;font-size:13px;color:#e6eef4}
+@media(max-width:900px){.tc-g{grid-template-columns:1fr}}
 .sp{position:relative;height:6px;margin:10px 0 4px;background:rgba(255,255,255,.07)}
 .sp i{position:absolute;top:0;bottom:0;background:#b7c3ce} .sp b{position:absolute;top:-3px;width:2px;height:12px;margin-left:-1px;background:#fff}
 .sp-t{font-size:12px;color:#cfdbe4;font-variant-numeric:tabular-nums}
