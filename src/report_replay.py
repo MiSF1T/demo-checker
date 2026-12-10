@@ -69,6 +69,23 @@ const kd = document.getElementById('kd-canvas'), kx = kd.getContext('2d');
 cv.width = kd.width = R0.width; cv.height = kd.height = R0.height;
 const K = R0.width / 1024;
 const imgs = [null, null];
+// reports made before trails were split: one entity id could hold several grenades (ids are reused)
+// and a landed grenade kept reporting its spot, which drew lines across the map and icons that hang around
+D.rounds.forEach(R => {{
+  const out = [];
+  (R.trails || []).forEach(g => {{
+    let s = 0;
+    const push = (a, b) => {{
+      let e = b;                                         // drop the resting tail
+      while (e > a + 1 && Math.hypot(g.x[e] - g.x[e - 1], g.y[e] - g.y[e - 1]) < 0.6) e--;
+      if (e > a) out.push({{...g, tk: g.tk.slice(a, e + 1), x: g.x.slice(a, e + 1), y: g.y.slice(a, e + 1)}});
+    }};
+    for (let i = 1; i < g.tk.length; i++)
+      if (g.tk[i] - g.tk[i - 1] > 24 || Math.hypot(g.x[i] - g.x[i - 1], g.y[i] - g.y[i - 1]) > 70 * R0.width / 1024) {{ push(s, i - 1); s = i; }}
+    push(s, g.tk.length - 1);
+  }});
+  R.trails = out;
+}});
 const NIMG = {{}};                 // game grenade icons for the map, when downloaded
 Object.entries({{smoke: 'smokegrenade', flash: 'flashbang', he: 'hegrenade', molotov: 'molotov', incendiary: 'incgrenade', decoy: 'decoy'}})
   .forEach(([k, f]) => {{ const src = (D.icons || {{}})[f]; if (!src) return; const im = new Image();
