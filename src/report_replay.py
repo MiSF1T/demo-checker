@@ -41,7 +41,7 @@ Grenades fly along their real path (dashed line in the thrower's team colour) wi
   <span><i class="ln"></i>kill line</span><span><i class="tr"></i>your shot</span>
   <span><i class="ni smoke"></i>smoke</span><span><i class="ni flash"></i>flash</span>
   <span><i class="ni he"></i>HE</span><span><i class="ni molotov"></i>molotov</span>
-  <span><i class="fl"></i>flashed (ring = blind time left)</span>
+  <span><i class="fl"></i>flashed (ring = blind time left, full ring 5 s)</span>
   <span><i class="ln"></i>grenade flight (team colour)</span>
  </div>
 </div>
@@ -304,14 +304,16 @@ function draw() {{
       cx.moveTo(x - s, y - s); cx.lineTo(x + s, y + s); cx.moveTo(x + s, y - s); cx.lineTo(x - s, y + s); cx.stroke();
       cx.globalAlpha = 1; return; }}
     alive[p.t]++;
-    const fl = (R.blinds || []).filter(b => b.i === p.i && t >= b.t && t <= b.t + b.d)
-      .map(b => 1 - (t - b.t) / b.d).reduce((m, v) => Math.max(m, v), 0);
-    if (fl > 0) {{                 // flashed: white glow that fades, ring shows the blind time left
-      const g = cx.createRadialGradient(x, y, 0, x, y, 26 * K);
-      g.addColorStop(0, `rgba(255,255,255,${{0.85 * fl}})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+    // seconds of blindness left (longest if flashed twice); the ring is on one scale for everyone:
+    // a full circle = 5 s (a full flash), so a 1 s flash starts as a fifth of a ring
+    const left = (R.blinds || []).filter(b => b.i === p.i && t >= b.t && t <= b.t + b.d)
+      .map(b => (b.t + b.d - t) / TPS).reduce((m, v) => Math.max(m, v), 0);
+    if (left > 0) {{
+      const glow = Math.min(1, left / 2.5), g = cx.createRadialGradient(x, y, 0, x, y, 26 * K);
+      g.addColorStop(0, `rgba(255,255,255,${{0.85 * glow}})`); g.addColorStop(1, 'rgba(255,255,255,0)');
       cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, 26 * K, 0, 7); cx.fill();
       cx.strokeStyle = '#fff'; cx.lineWidth = 2.5 * K; cx.beginPath();
-      cx.arc(x, y, 15 * K, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * fl); cx.stroke();
+      cx.arc(x, y, 15 * K, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * Math.min(1, left / 5)); cx.stroke();
     }}
     const dx = Math.cos(a), dy = -Math.sin(a);
     if (me) {{ cx.fillStyle = imgs[0] ? 'rgba(255,255,255,0.16)' : 'rgba(128,128,128,0.22)'; cx.beginPath(); cx.moveTo(x, y);
