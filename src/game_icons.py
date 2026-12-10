@@ -11,7 +11,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-SOURCE = "https://raw.githubusercontent.com/Juknum/counter-strike-icons/main/cs2/panorama/images/icons/equipment/{}.svg"
+SOURCE = "https://raw.githubusercontent.com/Juknum/counter-strike-icons/main/cs2/panorama/images/icons/{}.svg"
 CACHE = Path(__file__).resolve().parents[1] / "cache" / "icons"
 RETRY = 86400                     # after a failed download, wait a day before trying that icon again
 
@@ -27,6 +27,7 @@ WEAPONS = {
     "tec9": "tec9", "cz75auto": "cz75a", "cz75a": "cz75a", "dualberettas": "elite", "elite": "elite",
     "r8revolver": "revolver", "revolver": "revolver", "zeusx27": "taser",
 }
+ROUND = {"elim": "ui_elimination", "bomb": "ui_bomb_icon", "defuse": "ui_defuser_white", "time": "ui_time_exp"}
 GEAR = {"kevlar": "kevlar", "helmet": "helmet", "kit": "defuser", "flash": "flashbang", "smoke": "smokegrenade",
         "he": "hegrenade", "molotov": "molotov", "incendiary": "incgrenade", "decoy": "decoy"}
 
@@ -44,7 +45,8 @@ def _get(name: str, allow_download: bool) -> str | None:
     if not allow_download or (miss.exists() and time.time() - miss.stat().st_mtime < RETRY):
         return None
     try:
-        req = urllib.request.Request(SOURCE.format(name), headers={"User-Agent": "demo-checker"})
+        path = "ui/" + name[3:] if name.startswith("ui_") else "equipment/" + name
+        req = urllib.request.Request(SOURCE.format(path), headers={"User-Agent": "demo-checker"})
         with urllib.request.urlopen(req, timeout=5) as r:
             svg = r.read().decode("utf-8")
         if "<svg" not in svg:
@@ -65,7 +67,7 @@ def icons_for(replay: dict | None, allow_download: bool = True) -> dict:
     """Icon name -> data URI for every weapon and item in the replay's buy snapshots."""
     if not replay or not replay.get("rounds"):
         return {}
-    names = set(GEAR.values())
+    names = set(GEAR.values()) | set(ROUND.values())
     for r in replay.get("rounds") or []:
         for b in r.get("buy") or []:
             for w in (b.get("gun"), b.get("pistol")):

@@ -798,7 +798,7 @@ def squad_section(m, replay):
 
 
 # Bump when the report page changes (layout, wording, thresholds, colours): reports re-render from saved data.
-RENDER_VERSION = 14
+RENDER_VERSION = 15
 ICON_DOWNLOAD = True        # buy-panel icons: may download into cache/icons (check_demo --offline turns this off)
 
 
@@ -819,6 +819,29 @@ def _fresh(m: dict) -> dict:
         except Exception:
             pass
     return m
+
+
+def round_scorecard(m: dict, replay: dict) -> list:
+    """Per replay round: winner side, why (elimination / bomb / defuse / time) and whether your team won."""
+    rl = m.get("rounds_list") or []
+    pr = {x["round"]: x for x in (m.get("rounds") or {}).get("per_round") or []}
+    tac = {x["round"]: x for x in ((m.get("tactics") or {}).get("rounds") or [])}
+    out = []
+    for R in replay["rounds"]:
+        n = R["n"]
+        w = rl[n - 1].get("winner") if n - 1 < len(rl) else None
+        mine = pr.get(n, {})
+        side = {"T": 2, "CT": 3}.get(mine.get("side"))
+        tr = tac.get(n, {})
+        f = max(0, min((R["end"] - R["t0"]) // R["step"], len(R["players"][0]["l"]) - 1)) if R.get("players") else 0
+        alive = {2: 0, 3: 0}
+        for p in R.get("players") or []:
+            alive[p["t"]] += p["l"][f:f + 1] == "1"
+        lost = {2: 3, 3: 2}.get(w)
+        why = ("bomb" if tr.get("exploded") else "defuse" if tr.get("defused")
+               else "elim" if lost and alive.get(lost) == 0 else "bomb" if w == 2 else "time" if w == 3 else None)
+        out.append(dict(n=n, w=w, why=why, side=side, won=mine.get("won")))
+    return out
 
 
 def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict | None = None) -> str:
@@ -1087,6 +1110,11 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
     panels = "".join(f'<div class="panel" role="tabpanel" id="tab-{k}" {"" if i == 0 else "hidden"}>{body}</div>'
                      for i, (k, _, body) in enumerate(tabs))
 
+    if replay:
+        try:
+            replay["score"] = round_scorecard(m, replay)
+        except Exception:
+            replay["score"] = None
     if replay:
         try:                                     # game icons for grenades and the buy panel (cached download, optional)
             import game_icons
