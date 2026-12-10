@@ -144,7 +144,11 @@ def run_parallel(files: list, before=None, after=None, cfg: dict | None = None) 
         tag = f"[{i}/{total}]"
         say(f"\n=== {tag} {Path(f).name}")
         if before:
-            before(f)
+            try:
+                before(f)
+            except Exception as e:          # one locked folder shouldn't stop the whole batch
+                say(f"{tag} skipped: couldn't set the old report aside ({e}). Close anything that has it open and run again.")
+                return f, False
         cmd = [sys.executable, "-u", str(CHECK), str(f), "--no-open"]
         if n == 1:
             rc = subprocess.call(cmd)
@@ -160,7 +164,10 @@ def run_parallel(files: list, before=None, after=None, cfg: dict | None = None) 
         if not ok:
             say(f"{tag} (failed, see the message above)")
         if after:
-            after(f, ok)
+            try:
+                after(f, ok)
+            except Exception as e:
+                say(f"{tag} (couldn't tidy up the old report: {e})")
         return f, ok
 
     items = list(enumerate(files, 1))
