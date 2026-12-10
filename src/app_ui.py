@@ -352,13 +352,21 @@ window.detect=async()=>{const box=$('#s-players');box.innerHTML='<p class="note"
   }catch(e){box.innerHTML='';toast(e.message,true);}};
 
 function renderTools(){
-  $('#v-tools').innerHTML=`<h1 class="vt">Tools</h1><p class="vsub">Maintenance and sharing.</p><div class="grid">
+  $('#v-tools').innerHTML=`<h1 class="vt">Tools</h1><p class="vsub">Maintenance, backups and moving reports between PCs.</p><div class="grid">
   ${card('Re-analyse everything',`<p class="help" style="margin-top:0">Analyses every demo on this PC again with the current version, replacing their reports. Reports whose demo is gone are kept as they are, so your progress history stays complete.</p>
     <button class="btn danger" onclick="rerun()">Re-analyse everything…</button>`,4)}
-  ${card('Share with a friend',`<p class="help" style="margin-top:0">Creates <code>demo-checker_share.zip</code> next to this folder, without your settings, Steam details, reports or demos.</p>
-    <button class="btn ghost" onclick="run({action:'export'})">Create share zip</button>`,4)}
+  ${card('Back up or move reports',`<p class="help" style="margin-top:0">Puts every match report (${S.matches.length}) into one zip next to this folder: <code>demo-checker_reports_&lt;date&gt;.zip</code>. Keep it as a backup, or import it on another PC. Demos aren't included, and pages are rebuilt on import.</p>
+    <button class="btn" onclick="run({action:'export_reports'})">Export all reports</button>
+    <p class="help">Import adds the matches you don't have and updates any analysed with an older version. Your own reports are never removed.</p>
+    <input type="file" id="imp-file" accept=".zip" hidden onchange="importReports(this)">
+    <button class="btn ghost" onclick="$('#imp-file').click()">Import reports…</button>`,4)}
   ${card('Files',`<p class="help" style="margin-top:0">Open the folder with all reports and data files.</p>
     <button class="btn ghost" onclick="save({action:'open_folder'},'Opened in Explorer')">Open results folder</button>`,4)}</div>`;}
+window.importReports=async inp=>{const f=inp.files[0];inp.value='';if(!f)return;
+  toast(`Uploading ${f.name} (${(f.size/1e6).toFixed(1)} MB)…`);
+  try{const r=await fetch('/api/import_reports',{method:'POST',headers:{'X-Token':TOKEN,'Content-Type':'application/zip'},body:f});
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.statusText);openConsole(true);poll();toast('Importing reports…');}
+  catch(e){toast(e.message,true);}};
 window.rerun=async()=>{let pv;try{pv=await api('/api/rerun_preview');}catch(e){return toast(e.message,true);}
   const ok=await confirmBox('Re-analyse everything?',`<p>${pv.demos} demo(s) will be analysed again with the current version; each one's old report is replaced.</p>
    ${pv.lost.length?`<p class="help">${pv.lost.length} older report(s) have no demo on this PC. They are kept as they are and stay in your progress report:</p><ul class="dirs">${pv.lost.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<p class="help">Every report has its demo.</p>'}`,'Re-analyse');

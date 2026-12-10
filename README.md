@@ -154,7 +154,8 @@ Page changes (layout, wording, thresholds, takeaways) bump `RENDER_VERSION` in `
 | 📈 See my progress | App → *Progress* · or **scripts/progress.bat** |
 | ⬇️ Get demos automatically | App → *Download latest* · or **scripts/get_latest.bat** (setup below) |
 | 🔄 Update the tool | Unzip the new version over the old one → start the app (pages rebuild automatically) · or **scripts/rerender.bat** |
-| 🤝 Share with a friend | App → *Tools → Create share zip* · or **scripts/export_tool.bat** |
+| 💾 Back up or move reports | App → *Tools → Export all reports* / *Import reports…* · or **scripts/export_reports.bat** / **scripts/import_reports.bat** `zip` |
+| 🤝 Share the tool | Send the GitHub link · or **scripts/export_tool.bat** for a zip without your settings and reports |
 | 👤 Switch player | App → *Settings* |
 | ⚡ Analyse faster / lighter | App → *Settings › Analysis*: demos analysed at once, squad analysis on/off, reports for squad mates on/off |
 
@@ -294,6 +295,8 @@ scripts\progress.bat [--days 14 | --from 2026-11-01 --to 2026-11-30 | --all]
 scripts\get_latest.bat [--all] [--setup]
 scripts\rerun_all.bat [--yes]
 scripts\rerender.bat [--force]
+scripts\export_reports.bat [zip]
+scripts\import_reports.bat zip
 scripts\rating3_calibrate.bat [--dry-run] [--no-swing-tune]
 scripts\compare_ratings.bat [--limit 20] [--dir FOLDER]
 scripts\pro_playbook.bat [--only-present]
@@ -319,7 +322,7 @@ scripts\pro_playbook.bat [--only-present]
 
 ## 🔒 Privacy
 
-Everything runs locally. Your Steam API key and logins live in `config.json` / `cache/`, which are git-ignored and left out of *Export a clean copy*. Steam profile names/avatars are fetched with your own API key; radar images come from Valve's game files; weapon icons are downloaded from a public GitHub mirror of the game's icons.
+Everything runs locally. Your Steam API key and logins live in `config.json` / `cache/`, which are git-ignored and left out of *Export a clean copy*. A reports export contains your match data (players' names and Steam IDs from the scoreboard) but no settings, keys or logins; share it only with people you'd show your reports to. Steam profile names/avatars are fetched with your own API key; radar images come from Valve's game files; weapon icons are downloaded from a public GitHub mirror of the game's icons.
 
 ## 🙏 Credits
 

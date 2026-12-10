@@ -352,6 +352,8 @@ def act(body: dict):
         return TASK.start(a, "Re-analyse everything", [PY, "-u", str(SRC / "rerun_all.py"), "--yes"])
     if a == "export":
         return TASK.start(a, "Export a clean copy", [PY, "-u", str(SRC / "export_tool.py")])
+    if a == "export_reports":
+        return TASK.start(a, "Back up all reports", [PY, "-u", str(SRC / "reports_io.py"), "export"])
     if a == "stop":
         TASK.stop()
         return True, ""
@@ -480,12 +482,36 @@ class Handler(BaseHTTPRequestHandler):
         if not self._authed():
             return self._send(403, {"error": "bad token"})
         n = int(self.headers.get("Content-Length") or 0)
+        if urllib.parse.urlparse(self.path).path == "/api/import_reports":   # raw zip upload, streamed to disk
+            return _import_upload(self, n)
         try:
             body = json.loads(self.rfile.read(n) or b"{}")
             ok, msg = act(body)
         except Exception as e:
             ok, msg = False, f"{type(e).__name__}: {e}"
         return self._send(200 if ok else 400, {"ok": ok, "error": msg})
+
+
+def _import_upload(handler, n):
+    if n <= 0 or n > 4 * 1024 ** 3:
+        return handler._send(400, {"ok": False, "error": "empty or too large"})
+    if TASK.running:
+        return handler._send(400, {"ok": False, "error": f"'{TASK.label}' is still running"})
+    d = ROOT / "cache"
+    d.mkdir(exist_ok=True)
+    f = d / "import_reports.zip"
+    left = n
+    with open(f, "wb") as out:
+        while left > 0:
+            chunk = handler.rfile.read(min(1 << 20, left))
+            if not chunk:
+                break
+            out.write(chunk)
+            left -= len(chunk)
+    if left:
+        return handler._send(400, {"ok": False, "error": "upload interrupted"})
+    ok, msg = TASK.start("import_reports", "Import reports", [PY, "-u", str(SRC / "reports_io.py"), "import", str(f)])
+    return handler._send(200 if ok else 400, {"ok": ok, "error": msg})
 
 
 def free_port(start):

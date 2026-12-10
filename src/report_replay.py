@@ -514,17 +514,17 @@ background:var(--surface-2);color:var(--text-primary);cursor:pointer}
 #rp-canvas,#kd-canvas,#ut-canvas{width:100%;height:auto;border-radius:10px;border:1px solid var(--border);display:block}
 #kd-canvas,#rp-canvas{cursor:pointer}
 .rp-stage{position:relative}
-.rsc{display:flex;flex-wrap:wrap;align-items:stretch;gap:3px;margin:0 0 12px}
-.rc{display:flex;flex-direction:column;align-items:center;gap:2px;width:30px;padding:4px 0 3px;border:0;border-top:3px solid #5d6b7a;
+.rsc{display:flex;flex-wrap:nowrap;align-items:stretch;gap:2px;margin:0 0 12px}
+.rc{display:flex;flex-direction:column;align-items:center;gap:3px;flex:1 1 0;min-width:0;max-width:40px;padding:4px 0 3px;border:0;border-top:3px solid #5d6b7a;
  background:rgba(255,255,255,.04);color:#eef3f7;font:inherit;cursor:pointer}
 .rc.t{border-top-color:var(--series-2)} .rc.ct{border-top-color:var(--series-1)}
 .rc.won{background:rgba(255,255,255,.10)} .rc.lost{opacity:.55}
-.rc i{display:flex;align-items:center;justify-content:center;width:16px;height:16px}
-.rc i svg,.rc i img{max-width:16px;max-height:16px;display:block} .rc i svg{width:16px;height:16px}
-.rc b{font-size:10.5px;font-weight:600;color:var(--text-secondary);font-variant-numeric:tabular-nums}
+.rc i{display:flex;align-items:center;justify-content:center;width:18px;height:18px}
+.rc i svg,.rc i img{max-width:18px;max-height:18px;display:block} .rc i svg{width:18px;height:18px}
+.rc b{font-size:13px;font-weight:700;color:var(--text-secondary);font-variant-numeric:tabular-nums}
 .rc.on{outline:2px solid #fff;outline-offset:-2px;opacity:1} .rc:hover{background:rgba(255,255,255,.16);opacity:1}
-.rc-half{align-self:center;padding:0 8px;font-size:12.5px;font-weight:700;color:#e6eef4;font-variant-numeric:tabular-nums}
-.rc-half.end{margin-left:auto;font-size:14px}
+.rc-half{flex:none;align-self:center;padding:0 8px;font-size:16px;font-weight:700;color:#e6eef4;font-variant-numeric:tabular-nums}
+.rc-half.end{margin-left:auto;font-size:22px}
 .rp-pp{position:absolute;left:50%;top:50%;width:76px;height:76px;margin:-38px 0 0 -38px;display:grid;place-items:center;
  font-size:28px;color:#fff;background:rgba(8,14,22,.6);border-radius:50%;opacity:0;pointer-events:none}
 .rp-pp.show{animation:rpPop .6s ease-out}
