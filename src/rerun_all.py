@@ -71,6 +71,24 @@ def remove_report(paths: list[Path]):
             p.unlink()
 
 
+def move_aside(p: Path, b: Path) -> Path:
+    """Rename p to b. Windows refuses while something holds a file in the folder (Explorer, antivirus,
+    the app rebuilding that page), so retry, then fall back to a copy and leave p in place."""
+    import time
+    for i in range(6):
+        try:
+            p.rename(b)
+            return b
+        except PermissionError:
+            time.sleep(0.5 * (i + 1))
+    if p.is_dir():
+        shutil.copytree(p, b)
+    else:
+        shutil.copy2(p, b)
+    print(f"  ({p.name} is in use by another program: kept a copy as {b.name} and analysing over it)")
+    return b
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--yes", action="store_true", help="don't ask for confirmation")
@@ -109,8 +127,7 @@ def main():
             if p.exists():
                 b = p.with_name(p.name + ".old")
                 remove_report([b])
-                p.rename(b)
-                backups[d].append((b, p))
+                backups[d].append((move_aside(p, b), p))
 
     def after(d, good):
         if good:
@@ -118,10 +135,12 @@ def main():
             return
         print(f"  ({d.name}: the previous report is kept)")
         for b, p in backups[d]:
-            if not p.exists():
-                b.rename(p)
-            else:
-                remove_report([b])
+            if p.exists():
+                remove_report([p])          # a half-written new report, or the original we analysed over
+            if p.exists():                  # still locked: keep the copy next to it
+                print(f"  ({p.name} is still in use; the previous report is in {b.name})")
+                continue
+            b.rename(p)
 
     ok = sum(1 for _, good in batch.run_parallel(demos, before, after, cfg) if good)
     print(f"\nDone: {ok} of {len(demos)} demos re-analysed, {len(legacy)} older report(s) kept. "
