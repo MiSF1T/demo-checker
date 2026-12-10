@@ -71,6 +71,23 @@ def _round_buy(buys, t0, t1, pidx, view) -> list | None:
     return out or None
 
 
+def _flights(g: pd.DataFrame) -> list:
+    """One entity id = several grenades (the game reuses ids), and a landed grenade keeps reporting its
+    position: split where the samples jump in time or space, and drop the resting tail."""
+    g = g.sort_values("tick")
+    tk, x, y = g["tick"].to_numpy(), g["x"].to_numpy(float), g["y"].to_numpy(float)
+    cut = np.flatnonzero((np.diff(tk) > 24) | (np.hypot(np.diff(x), np.diff(y)) > 300)) + 1
+    out = []
+    for part in np.split(np.arange(len(g)), cut):
+        if len(part) < 2:
+            continue
+        px, py = x[part], y[part]
+        moving = np.flatnonzero(np.hypot(np.diff(px), np.diff(py)) > 2)
+        end = moving[-1] + 2 if len(moving) else 1
+        out.append(g.iloc[part[:end]])
+    return out
+
+
 def _round_blinds(blinds, t0, t1, pidx, tps) -> list:
     """Who was flashed and for how long (ticks), for the white glow on their dot."""
     if blinds is None or not len(blinds):
@@ -156,14 +173,15 @@ def build_replay(ticks, view: View, rounds, deaths, fires, duels, radar, s: Sett
         trails = []
         if paths is not None and len(paths):
             pr = paths[paths["tick"].between(t0, t1)]
-            for eid, gdf in pr.groupby("eid", sort=False):
-                if len(gdf) < 2:
-                    continue
-                px_, py_ = to_pixel(radar, gdf["x"].to_numpy(float), gdf["y"].to_numpy(float))
-                sid = gdf["steamid"].iloc[0] if "steamid" in gdf.columns else None
-                trails.append(dict(k=gdf["kind"].iloc[0], tk=gdf["tick"].astype(int).tolist(),
-                                   x=np.round(px_).astype(int).tolist(), y=np.round(py_).astype(int).tolist(),
-                                   tm=view.team_of(sid, int(gdf["tick"].iloc[0])) if sid else None, me=sid == me))
+            for eid, whole in pr.groupby("eid", sort=False):
+                for gdf in _flights(whole):
+                    if len(gdf) < 2:
+                        continue
+                    px_, py_ = to_pixel(radar, gdf["x"].to_numpy(float), gdf["y"].to_numpy(float))
+                    sid = gdf["steamid"].iloc[0] if "steamid" in gdf.columns else None
+                    trails.append(dict(k=gdf["kind"].iloc[0], tk=gdf["tick"].astype(int).tolist(),
+                                       x=np.round(px_).astype(int).tolist(), y=np.round(py_).astype(int).tolist(),
+                                       tm=view.team_of(sid, int(gdf["tick"].iloc[0])) if sid else None, me=sid == me))
         out_rounds.append(dict(n=n, t0=t0, t1=t1, step=step, freeze_end=int(r["start"]), trails=trails,
                                end=int(r["end"]), players=rp, kills=kills,
                                shots=shots["tick"].astype(int).tolist(), flagged=flagged, nades=nades,
