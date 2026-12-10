@@ -79,7 +79,7 @@ Page changes (layout, wording, thresholds, takeaways) bump `RENDER_VERSION` in `
 | [![Utility](docs/screenshots/match-utility.jpg)](docs/screenshots/match-utility.jpg)<br>**Utility**: what each grenade did, grenades unthrown at death | [![Squad](docs/screenshots/match-squad.jpg)](docs/screenshots/match-squad.jpg)<br>**Squad**: trading, spacing, flash support, habits |
 | [![Tactics](docs/screenshots/match-tactics.jpg)](docs/screenshots/match-tactics.jpg)<br>**Tactics**: fix next and what worked, with the rounds behind them; round plans* | [![Fights](docs/screenshots/match-fights.jpg)](docs/screenshots/match-fights.jpg)<br>**Fights**: flashed vs dry, fights that work, grenades to learn next, wins by buy* |
 | [![Progress trends](docs/screenshots/progress-trends.jpg)](docs/screenshots/progress-trends.jpg)<br>**Progress · Trends**: one bar per match vs a reference* | [![Progress squad](docs/screenshots/progress-squad.jpg)](docs/screenshots/progress-squad.jpg)<br>**Progress · Squad**: leaderboard, you vs your squad* |
-| [![Progress tactics](docs/screenshots/progress-tactics.jpg)](docs/screenshots/progress-tactics.jpg)<br>**Progress · Tactics**: a sub-tab per map: fix next, plans and holds over time* | |
+| [![Progress tactics](docs/screenshots/progress-tactics.jpg)](docs/screenshots/progress-tactics.jpg)<br>**Progress · Tactics**: a sub-tab per map: fix next, plans and holds over time* | [![2D review](docs/screenshots/match-2d-review.jpg)](docs/screenshots/match-2d-review.jpg)<br>**2D review**: round replay with smokes, fires, flashed players and kills, plus everyone's buy |
 
 <sub>Names anonymised. *Sample data: the tactics pages and pro grenades are illustrative, and the progress pages are built from one real match varied into 14.</sub>
 
