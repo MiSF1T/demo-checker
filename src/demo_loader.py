@@ -207,6 +207,27 @@ def load_demo(path: str, with_events: bool = False):
                     columns={"last_place_name": "place"}).reset_index(drop=True)
     except Exception:
         pass
+    # what everyone bought: loadout once buying is done (20 s after freeze end, or just before the first kill)
+    try:
+        fe = events.get("round_freeze_end")
+        if fe is not None and len(fe):
+            tps = 64
+            dt_ = sorted(int(x) for x in deaths["tick"])
+            snaps = []
+            for f in sorted(int(x) for x in fe["tick"]):
+                first = next((d for d in dt_ if d > f), None)
+                snaps.append(min(f + 20 * tps, first - 1) if first else f + 20 * tps)
+            props = ["inventory", "balance", "armor_value", "has_helmet", "has_defuser", "current_equip_value"]
+            try:
+                bt = p.parse_ticks(props, ticks=sorted(set(snaps)))
+            except Exception:                    # older parser without some of these: keep what it has
+                props = ["inventory", "current_equip_value"]
+                bt = p.parse_ticks(props, ticks=sorted(set(snaps)))
+            if len(bt) and "inventory" in bt.columns:
+                bt["steamid"] = _sid(bt["steamid"])
+                events["buys"] = bt[["tick", "steamid"] + [c for c in props if c in bt.columns]].reset_index(drop=True)
+    except Exception:
+        pass
     events["ranks"] = read_ranks(p, int(ticks["tick"].max()) if len(ticks) else 0)
     return header, ticks, fires, hurts, deaths, events
 

@@ -14,7 +14,7 @@ def replay_section(data: dict | None, part: str = "all") -> str:
     layer_btn = ('<button type="button" id="rp-layer" aria-pressed="false">Lower level</button>'
                  if data["radar"].get("lower_img") else "")
     replay_html = f"""
-<p class="desc">Top-down replay of every round, 8 frames per second. Your dot has the white ring and view cone.
+<p class="desc">Top-down replay of every round, 8 frames per second. Click the map to play or pause; with <i>next round</i> ticked it carries on into the next round. Your dot has the white ring and view cone.
 Markers under the timeline: kills (grey), your hesitations/freezes (amber) and your grenades (small, coloured).
 Grenades fly along their real path (dashed line in the thrower's team colour) with an icon for each type; smokes become a grey cloud and fires burn for their duration, flashes and HEs pop briefly. {src}</p>
 <div class="rp">
@@ -25,6 +25,7 @@ Grenades fly along their real path (dashed line in the thrower's team colour) wi
   <button type="button" id="rp-next" aria-label="Next round">▶</button>
   <select id="rp-speed" aria-label="Speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option>
    <option value="2">2×</option><option value="4">4×</option></select>
+  <label class="chk"><input type="checkbox" id="rp-auto" checked> next round</label>
   <label class="chk"><input type="checkbox" id="rp-names" checked> names</label>
   <label class="chk"><input type="checkbox" id="rp-nades" checked> grenades</label>
   {layer_btn}
@@ -32,13 +33,15 @@ Grenades fly along their real path (dashed line in the thrower's team colour) wi
  </div>
  <div class="rp-time"><input type="range" id="rp-scrub" min="0" max="1" step="1" value="0" aria-label="Round time">
   <div id="rp-marks" class="marks"></div></div>
- <canvas id="rp-canvas" width="1024" height="1024" role="img" aria-label="Top-down replay of the selected round"></canvas>
+ <div class="rp-stage"><canvas id="rp-canvas" width="1024" height="1024" role="img" aria-label="Top-down replay of the selected round"></canvas>
+  <div id="rp-pp" class="rp-pp" aria-hidden="true"></div></div>
  <div class="legend">
   <span><i class="dot t"></i>T</span><span><i class="dot ct"></i>CT</span>
   <span><i class="dot me"></i>You (with view cone)</span><span><i class="xk"></i>death</span>
   <span><i class="ln"></i>kill line</span><span><i class="tr"></i>your shot</span>
   <span><i class="ni smoke"></i>smoke</span><span><i class="ni flash"></i>flash</span>
   <span><i class="ni he"></i>HE</span><span><i class="ni molotov"></i>molotov</span>
+  <span><i class="fl"></i>flashed (ring = blind time left)</span>
   <span><i class="ln"></i>grenade flight (team colour)</span>
  </div>
 </div>
@@ -51,6 +54,9 @@ Grenades fly along their real path (dashed line in the thrower's team colour) wi
  <div class="legend"><span><i class="dot kill"></i>your kills ({len(data['my_kills'])})</span>
   <span><i class="xk d"></i>your deaths ({len(data['my_deaths'])})</span></div>
 </div>"""
+    buy_html = """
+<p class="desc">What each player had once buying was done. Greyed out = dead at this point of the replay.</p>
+<div id="rp-buy" class="buy"></div>"""
     script_html = f"""
 <script id="replay-data" type="application/json">{blob}</script>
 <script>
@@ -63,6 +69,10 @@ const kd = document.getElementById('kd-canvas'), kx = kd.getContext('2d');
 cv.width = kd.width = R0.width; cv.height = kd.height = R0.height;
 const K = R0.width / 1024;
 const imgs = [null, null];
+const NIMG = {{}};                 // game grenade icons for the map, when downloaded
+Object.entries({{smoke: 'smokegrenade', flash: 'flashbang', he: 'hegrenade', molotov: 'molotov', incendiary: 'incgrenade', decoy: 'decoy'}})
+  .forEach(([k, f]) => {{ const src = (D.icons || {{}})[f]; if (!src) return; const im = new Image();
+    im.onload = () => {{ NIMG[k] = im; draw(); }}; im.src = src; }});
 function loadImg(src, i) {{ if (!src) return; const im = new Image(); im.onload = () => {{ imgs[i] = im; draw(); drawKD(); drawUT(); }}; im.src = src; }}
 loadImg(R0.img, 0); loadImg(R0.lower_img, 1);
 
@@ -86,9 +96,74 @@ function setRound(i, at) {{
   R.kills.forEach(k => add(k.tick, 'mk', (D.players[k.a]?.name ?? '?') + ' killed ' + (D.players[k.v]?.name ?? '?')));
   R.flagged.forEach(f => add(f.tick, 'mf', f.kind + (f.ms != null ? ' ' + f.ms + ' ms' : '')));
   (R.nades || []).filter(g => g.me).forEach(g => add(g.t, 'mn ' + g.k, 'your ' + g.k));
-  draw();
+  renderBuy(); draw();
 }}
-function seek(tick) {{ const R = D.rounds[ri]; t = Math.max(R.t0, Math.min(R.t1, tick)); scrub.value = t; draw(); }}
+const buyEl = document.getElementById('rp-buy'), autoChk = document.getElementById('rp-auto');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}})[c]);
+const money = v => '$' + Math.round(v).toLocaleString('en-US');
+const ICON = {{
+  rifle: '<svg viewBox="0 0 48 16"><path d="M1 6h9l1-1h21V4h2v1h13v2H33v1h-3l-1 1h-3l-2 6h-4l1-6h-4l-2 3H9l1-3H3l-2 2z"/></svg>',
+  sniper: '<svg viewBox="0 0 48 16"><path d="M15 2h11v2.5H15zM1 6h10l1-1h21V6h14v1.6H32V9h-4l-1.6 5.5H22.6L24 9h-5l-2 3H9l1-3H3l-2 2z"/></svg>',
+  smg: '<svg viewBox="0 0 48 16"><path d="M8 5h22v1h8v2h-8v2h-4l-1 5h-4l1-5h-3l-2 4h-4l1-4H8z"/></svg>',
+  shotgun: '<svg viewBox="0 0 48 16"><path d="M1 6h9l1-1h22v1h14v1.8H33V9h-1v1h-9V9h-4l-2 3H9l1-3H3l-2 2z"/></svg>',
+  heavy: '<svg viewBox="0 0 48 16"><path d="M2 5h10l1-1h20v1h13v2H33v1h-5v6h-8V8h-3l-2 4H9l1-4H4l-2 2z"/></svg>',
+  pistol: '<svg viewBox="0 0 48 16"><path d="M14 4h20v3H25v1h-3l-2 6h-5l2-6h-3z"/></svg>',
+  kevlar: '<svg viewBox="0 0 16 16"><path d="M4 1h2.5l1.5 2 1.5-2H12l3 3-1.5 2v9h-11V6L1 4z"/></svg>',
+  helmet: '<svg viewBox="0 0 16 16"><path d="M2 11C2 5.5 5 2.5 8.5 2.5S15 5.5 15 10v1.5H9.5V9H7v4H2z"/></svg>',
+  kit: '<svg viewBox="0 0 16 16"><path d="M3 2h3l1 5 1-5h3l-2 7 3 6h-2.4L8 10.6 6.4 15H4l3-6z"/></svg>',
+  smoke: '<svg viewBox="0 0 10 16"><rect x="1.5" y="3.5" width="7" height="11" rx="1.5" fill="#b9c4cf"/><rect x="1.5" y="7" width="7" height="2" fill="#6d7a87"/><rect x="3" y="1.5" width="4" height="2" fill="#8c98a4"/></svg>',
+  flash: '<svg viewBox="0 0 10 16"><rect x="3.2" y="2.5" width="3.6" height="12" rx="1" fill="#f4f6f8"/><rect x="3.2" y="2.5" width="3.6" height="2.2" fill="#f3d23c"/></svg>',
+  he: '<svg viewBox="0 0 10 16"><circle cx="5" cy="9.5" r="4.3" fill="#7b9a4c"/><rect x="3.6" y="3" width="2.8" height="2.6" fill="#c9ced3"/></svg>',
+  molotov: '<svg viewBox="0 0 10 16"><rect x="1.8" y="7" width="6.4" height="8" rx="1.6" fill="#8a5424"/><rect x="3.8" y="4" width="2.4" height="3.5" fill="#a76a2c"/><path d="M5 .5c1.6 1.6 1.4 3-.2 3.6C3.6 3.6 3.6 2 5 .5z" fill="#ff8a1f"/></svg>',
+  decoy: '<svg viewBox="0 0 10 16"><circle cx="5" cy="9.5" r="3.2" fill="#9aa6b2"/></svg>',
+}};
+ICON.incendiary = ICON.molotov;
+document.querySelectorAll('.legend .ni').forEach(el => {{
+  const k = [...el.classList].find(c => c !== 'ni'), f = {{smoke: 'smokegrenade', flash: 'flashbang', he: 'hegrenade', molotov: 'molotov'}}[k];
+  const src = f && (D.icons || {{}})[f];
+  if (src) {{ el.classList.add('gimg-on'); el.innerHTML = `<img src="${{src}}" alt="">`; }} }});
+const GI = D.icons || {{}}, GEAR = {{kevlar: 'kevlar', helmet: 'helmet', kit: 'defuser', flash: 'flashbang', smoke: 'smokegrenade',
+  he: 'hegrenade', molotov: 'molotov', incendiary: 'incgrenade', decoy: 'decoy'}};
+// game icon when it was downloaded, otherwise the simple outline
+const gicon = (file, fallback, cls) => file && GI[file] ? `<img class="${{cls}}" src="${{GI[file]}}" alt="">` : fallback;
+const gear = k => gicon(GEAR[k], ICON[k] || ICON.decoy, 'gimg');
+function buyType(R, rows) {{
+  if (R.n === 1 || R.n === 13) return 'Pistol';
+  const avg = rows.reduce((s, r) => s + r.eq, 0) / Math.max(1, rows.length);
+  return avg < 1500 ? 'Eco' : avg < 3800 ? 'Half buy' : 'Full buy';
+}}
+function renderBuy() {{
+  if (!buyEl) return;
+  const R = D.rounds[ri], B = R.buy;
+  if (!B) {{ buyEl.innerHTML = '<p class="muted">No buy data in this report: analyse the demo again to add it.</p>'; return; }}
+  buyEl.innerHTML = [2, 3].map(tm => {{
+    const rows = B.filter(b => b.tm === tm).sort((a, b) => b.eq - a.eq);
+    if (!rows.length) return '';
+    const tot = rows.reduce((s, r) => s + r.eq, 0);
+    return `<div class="bt ${{tm === 2 ? 't' : 'ct'}}"><div class="bh"><i class="dot ${{tm === 2 ? 't' : 'ct'}}"></i><b>${{tm === 2 ? 'T' : 'CT'}}</b>
+      <span>${{buyType(R, rows)}}</span><em>${{money(tot)}}</em></div>` + rows.map(r => {{
+        const P = D.players[r.i] || {{}};
+        const arm = `<span class="gi${{r.a ? '' : ' off'}}" title="${{r.a ? 'Kevlar' : 'No kevlar'}}">${{gear('kevlar')}}</span>`
+          + `<span class="gi${{r.h ? '' : ' off'}}" title="${{r.h ? 'Helmet' : 'No helmet'}}">${{gear('helmet')}}</span>`;
+        const kit = tm === 3 ? `<span class="gi${{r.k ? '' : ' off'}}" title="${{r.k ? 'Defuse kit' : 'No kit'}}">${{gear('kit')}}</span>` : '<span></span>';
+        const nades = r.nades.map(k => `<span class="gn${{GI[GEAR[k]] ? ' img' : ''}}" title="${{k}}">${{gear(k)}}</span>`).join('');
+        const wcls = r.gun ? (r.gc || 'rifle') : 'pistol', wname = r.gun || r.pistol || '', wfile = r.gun ? r.gi : r.pi;
+        const wicon = wfile && GI[wfile];
+        return `<div class="br${{P.me ? ' me' : ''}}" data-i="${{r.i}}" title="${{esc(P.name)}}: ${{money(r.eq)}} equipment, ${{money(r.m)}} left">
+          <span class="bn">${{esc(P.name || '?')}}</span>
+          <span class="bw" title="${{esc(wname)}}">${{!wname ? '—' : wicon ? `<img class="wimg ${{wcls}}" src="${{GI[wfile]}}" alt="${{esc(wname)}}">`
+            : `<span class="wi ${{wcls}}">${{ICON[wcls]}}</span><span class="wn">${{esc(wname)}}</span>`}}</span>
+          <span class="bg">${{nades}}</span><span class="ba">${{arm}}</span>${{kit}}<span class="be">${{money(r.eq)}}</span></div>`;
+      }}).join('') + '</div>';
+  }}).join('');
+  deadBuy();
+}}
+function deadBuy() {{
+  if (!buyEl) return;
+  const R = D.rounds[ri], dead = new Set(R.kills.filter(k => k.tick <= t).map(k => k.v));
+  buyEl.querySelectorAll('.br').forEach(el => el.classList.toggle('dead', dead.has(+el.dataset.i)));
+}}
+function seek(tick) {{ const R = D.rounds[ri]; t = Math.max(R.t0, Math.min(R.t1, tick)); scrub.value = t; draw(); deadBuy(); }}
 window.rpJump = tick => {{
   const i = D.rounds.findIndex(r => tick >= r.t0 && tick <= r.t1);
   if (i < 0) return; playing = false; playBtn.textContent = 'Play';
@@ -113,14 +188,18 @@ function nadeIcon(c, k, x, y, s, edge) {{
   c.save(); c.translate(x, y);
   c.beginPath(); c.arc(0, 0, s * 0.78, 0, 7); c.fillStyle = 'rgba(10,16,26,.85)'; c.fill();
   c.lineWidth = s * 0.12; c.strokeStyle = edge || '#fff'; c.stroke();
-  const u = s / 10;
-  if (k === 'smoke') {{                       // grey canister with vent band
+  const u = s / 10, gi = NIMG[k];
+  if (gi) {{                                   // game icon, fitted inside the disc
+    const h = s * 1.05, w = Math.min(s * 1.2, h * gi.width / Math.max(1, gi.height));
+    const hh = w < s * 1.2 ? h : w * gi.height / gi.width;
+    c.drawImage(gi, -w / 2, -hh / 2, w, hh);
+  }} else if (k === 'smoke') {{                       // grey canister with vent band
     rr(c, -2.6 * u, -3.6 * u, 5.2 * u, 7.6 * u, 1.2 * u); c.fillStyle = '#b9c4cf'; c.fill();
     c.fillStyle = '#6d7a87'; c.fillRect(-2.6 * u, -1.2 * u, 5.2 * u, 1.4 * u);
     c.fillStyle = '#8c98a4'; c.fillRect(-1.4 * u, -4.8 * u, 2.8 * u, 1.3 * u);
   }} else if (k === 'flash') {{                // white canister, yellow cap, spark
-    rr(c, -2.3 * u, -2.8 * u, 4.6 * u, 6.8 * u, 1 * u); c.fillStyle = '#f4f6f8'; c.fill();
-    c.fillStyle = '#f3d23c'; c.fillRect(-2.3 * u, -2.8 * u, 4.6 * u, 1.6 * u);
+    rr(c, -1.5 * u, -3.2 * u, 3 * u, 7.4 * u, 0.8 * u); c.fillStyle = '#f4f6f8'; c.fill();
+    c.fillStyle = '#f3d23c'; c.fillRect(-1.5 * u, -3.2 * u, 3 * u, 1.4 * u);
     c.strokeStyle = '#f3d23c'; c.lineWidth = 0.9 * u; c.beginPath();
     [[-4.6, -4.6, -3.3, -3.3], [4.6, -4.6, 3.3, -3.3], [0, -6, 0, -4.3]].forEach(([a, b, d, e]) => {{ c.moveTo(a * u, b * u); c.lineTo(d * u, e * u); }});
     c.stroke();
@@ -225,6 +304,15 @@ function draw() {{
       cx.moveTo(x - s, y - s); cx.lineTo(x + s, y + s); cx.moveTo(x + s, y - s); cx.lineTo(x - s, y + s); cx.stroke();
       cx.globalAlpha = 1; return; }}
     alive[p.t]++;
+    const fl = (R.blinds || []).filter(b => b.i === p.i && t >= b.t && t <= b.t + b.d)
+      .map(b => 1 - (t - b.t) / b.d).reduce((m, v) => Math.max(m, v), 0);
+    if (fl > 0) {{                 // flashed: white glow that fades, ring shows the blind time left
+      const g = cx.createRadialGradient(x, y, 0, x, y, 26 * K);
+      g.addColorStop(0, `rgba(255,255,255,${{0.85 * fl}})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+      cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, 26 * K, 0, 7); cx.fill();
+      cx.strokeStyle = '#fff'; cx.lineWidth = 2.5 * K; cx.beginPath();
+      cx.arc(x, y, 15 * K, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * fl); cx.stroke();
+    }}
     const dx = Math.cos(a), dy = -Math.sin(a);
     if (me) {{ cx.fillStyle = imgs[0] ? 'rgba(255,255,255,0.16)' : 'rgba(128,128,128,0.22)'; cx.beginPath(); cx.moveTo(x, y);
       cx.arc(x, y, 90 * K, -a - 0.78, -a + 0.78); cx.closePath(); cx.fill(); now.me = [x, y, dx, dy]; }}
@@ -316,12 +404,18 @@ kd.addEventListener('click', e => {{
 
 function loop(ts) {{
   if (playing) {{ const R = D.rounds[ri]; t += (ts - last) / 1000 * TPS * parseFloat(speedSel.value);
-    if (t >= R.t1) {{ t = R.t1; playing = false; playBtn.textContent = 'Play'; }}
-    scrub.value = t; draw(); }}
+    if (t >= R.t1) {{
+      if (autoChk && autoChk.checked && ri < D.rounds.length - 1) {{ setRound(ri + 1); }}
+      else {{ t = R.t1; playing = false; playBtn.textContent = 'Play'; }}
+    }}
+    scrub.value = t; draw(); deadBuy(); }}
   last = ts; requestAnimationFrame(loop);
 }}
 playBtn.onclick = () => {{ const R = D.rounds[ri]; if (t >= R.t1) t = R.t0; playing = !playing; playBtn.textContent = playing ? 'Pause' : 'Play'; }};
-scrub.oninput = () => {{ t = +scrub.value; draw(); }};
+scrub.oninput = () => {{ t = +scrub.value; draw(); deadBuy(); }};
+const pp = document.getElementById('rp-pp');
+cv.addEventListener('click', () => {{ playBtn.click();
+  pp.textContent = playing ? '▶' : '❚❚'; pp.classList.remove('show'); void pp.offsetWidth; pp.classList.add('show'); }});
 sel.onchange = () => setRound(+sel.value);
 document.getElementById('rp-prev').onclick = () => setRound(ri - 1);
 document.getElementById('rp-next').onclick = () => setRound(ri + 1);
@@ -336,7 +430,7 @@ const firstFlag = D.rounds.findIndex(r => r.flagged.length);
 setRound(firstFlag >= 0 ? firstFlag : 0); drawKD(); drawUT(); requestAnimationFrame(loop);
 }})();
 </script>"""
-    parts = dict(replay=replay_html, kd=kd_html, script=script_html)
+    parts = dict(replay=replay_html, kd=kd_html, buy=buy_html, script=script_html)
     return parts[part] if part in parts else replay_html + kd_html + script_html
 
 
@@ -354,12 +448,39 @@ background:var(--surface-2);color:var(--text-primary);cursor:pointer}
 .marks .mn.he{background:var(--critical)} .marks .mn.molotov{background:var(--series-2)}
 .ni{display:inline-block;width:14px;height:14px;border-radius:50%;background:#0a101a;border:2px solid #8fa3b5;position:relative}
 .ni::after{content:"";position:absolute;inset:3px;border-radius:2px}
-.ni.smoke::after{background:#b9c4cf} .ni.flash::after{background:linear-gradient(#f3d23c 30%,#f4f6f8 30%)}
+.ni.smoke::after{background:#b9c4cf} .ni.flash::after{background:linear-gradient(#f3d23c 30%,#f4f6f8 30%);left:4.5px;right:4.5px}
 .ni.he::after{background:#5e7a3a;border-radius:50%} .ni.molotov::after{background:linear-gradient(#ff8a1f 35%,#7b4a1e 35%)}
 .nz{width:12px;height:12px;border-radius:50%;display:inline-block} .nz.smoke{background:#c9d3dd} .nz.molotov{background:var(--series-2);opacity:.8}
 .nz.flash{border:2px solid #fff6b0;width:8px;height:8px} .nz.he{border:2px solid var(--critical);width:8px;height:8px}
 #rp-canvas,#kd-canvas,#ut-canvas{width:100%;height:auto;border-radius:10px;border:1px solid var(--border);display:block}
-#kd-canvas{cursor:pointer}
+#kd-canvas,#rp-canvas{cursor:pointer}
+.rp-stage{position:relative}
+.rp-pp{position:absolute;left:50%;top:50%;width:76px;height:76px;margin:-38px 0 0 -38px;display:grid;place-items:center;
+ font-size:28px;color:#fff;background:rgba(8,14,22,.6);border-radius:50%;opacity:0;pointer-events:none}
+.rp-pp.show{animation:rpPop .6s ease-out}
+@keyframes rpPop{0%{opacity:.95;transform:scale(.85)}100%{opacity:0;transform:scale(1.15)}}
+.buy{display:flex;flex-direction:column;gap:14px;text-align:left;margin-top:10px}
+.bt .bh{display:flex;align-items:center;gap:8px;padding-bottom:6px;margin-bottom:4px;border-bottom:1px solid var(--border);font-size:13px}
+.bt .bh b{font-size:14px} .bt .bh span{color:var(--text-secondary)} .bt .bh em{margin-left:auto;font-style:normal;font-variant-numeric:tabular-nums;color:#e6eef4}
+.br{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) 52px 34px 16px 54px;gap:8px;align-items:center;padding:5px 0;font-size:13px;
+ border-bottom:1px solid rgba(255,255,255,.04)}
+.br .bn,.br .bw{justify-self:start;text-align:left;min-width:0}
+.br .bn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#e6eef4;max-width:100%} .br.me .bn{font-weight:700;color:#fff}
+.br .bw{display:flex;align-items:center;gap:6px;color:#cfdbe4;max-width:100%}
+.br .wi{flex:none;display:inline-flex;width:40px;height:14px;color:#eef3f7} .br .wi.pistol{color:#b7c3ce}
+.br .wi svg{width:100%;height:100%;fill:currentColor}
+.br .wn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:var(--text-secondary)}
+.br .bg{display:flex;gap:1px;justify-content:flex-end} .br .gn{display:inline-flex;width:10px;height:16px} .br .gn svg{width:100%;height:100%}
+.br .ba{display:flex;gap:2px}
+.br .gi{display:inline-flex;width:16px;height:16px;color:#eef3f7} .br .gi svg{width:100%;height:100%;fill:currentColor}
+.br .gi.off{color:rgba(255,255,255,.12)} .br .gi.off img{opacity:.12}
+.ni.gimg-on{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px}
+.ni.gimg-on::after{content:none} .ni.gimg-on img{max-width:10px;max-height:11px}
+.br .wimg{height:20px;width:auto;max-width:100%;display:block} .br .wimg.pistol{height:16px;opacity:.85}
+.br .gimg{height:100%;width:auto;display:block} .br .gn.img{width:auto;height:15px} .br .gi img{height:15px}
+.br .be{text-align:right;font-variant-numeric:tabular-nums;color:#e6eef4}
+.fl{width:14px;height:14px;border-radius:50%;display:inline-block;background:radial-gradient(#fff 30%,rgba(255,255,255,0) 70%);box-shadow:0 0 0 2px #fff inset}
+.br.dead{opacity:.35} .br.dead .bn{text-decoration:line-through}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--text-secondary);margin-top:8px}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .dot{width:12px;height:12px;border-radius:50%;display:inline-block} .dot.t{background:var(--series-2)}

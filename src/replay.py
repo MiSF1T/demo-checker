@@ -32,8 +32,56 @@ NADE_LIFE_S = {"smoke": 18.0, "molotov": 7.0, "flash": 0.6, "he": 0.6}   # how l
 NADE_RADIUS = {"smoke": 144, "molotov": 120, "flash": 60, "he": 90}       # world units
 
 
+def _loadout(items) -> dict:
+    """Inventory list -> primary, pistol, grenades (kinds)."""
+    from analysis import weapon_class, weapon_name
+    from utility import _inv_kind
+    out = dict(gun=None, gc=None, pistol=None, nades=[])
+    for it in items if isinstance(items, (list, tuple)) else []:
+        k = _inv_kind(it)
+        if k:
+            out["nades"].append(k)
+            continue
+        c = weapon_class(it)
+        if c == "pistol":
+            out["pistol"] = weapon_name(it)
+        elif c in ("rifle", "sniper", "smg", "shotgun", "heavy"):
+            out["gun"], out["gc"] = weapon_name(it), c
+    return out
+
+
+def _round_buy(buys, t0, t1, pidx, view) -> list | None:
+    """Each player's loadout once buying is done: weapons, grenades, armour, kit, money left, equipment value."""
+    if buys is None or not len(buys):
+        return None
+    b = buys[buys["tick"].between(t0, t1)]
+    if b.empty:
+        return None
+    b = b[b["tick"] == b["tick"].min()]
+    num = lambda v: 0 if v is None or v != v else int(v)
+    out = []
+    for r in b.itertuples():
+        if r.steamid not in pidx:
+            continue
+        lo = _loadout(getattr(r, "inventory", None))
+        out.append(dict(i=pidx[r.steamid], tm=view.team_of(r.steamid, int(r.tick)),
+                        eq=num(getattr(r, "current_equip_value", 0)), m=num(getattr(r, "balance", 0)),
+                        a=num(getattr(r, "armor_value", 0)) > 0, h=bool(getattr(r, "has_helmet", False)),
+                        k=bool(getattr(r, "has_defuser", False)), **lo))
+    return out or None
+
+
+def _round_blinds(blinds, t0, t1, pidx, tps) -> list:
+    """Who was flashed and for how long (ticks), for the white glow on their dot."""
+    if blinds is None or not len(blinds):
+        return []
+    b = blinds[blinds["tick"].between(t0, t1) & (blinds["duration"] >= 0.3)]
+    return [dict(i=pidx[r.victim], t=int(r.tick), d=int(round(float(r.duration) * tps)), a=pidx.get(r.attacker))
+            for r in b.itertuples() if r.victim in pidx]
+
+
 def build_replay(ticks, view: View, rounds, deaths, fires, duels, radar, s: Settings, hz: int = 8,
-                 grenades=None, paths=None) -> dict:
+                 grenades=None, paths=None, buys=None, blinds=None) -> dict:
     radar = radar or _fallback_transform(ticks)
     step = max(1, int(round(s.tickrate / hz)))
     tail = int(2 * s.tickrate)
@@ -118,7 +166,9 @@ def build_replay(ticks, view: View, rounds, deaths, fires, duels, radar, s: Sett
                                    tm=view.team_of(sid, int(gdf["tick"].iloc[0])) if sid else None, me=sid == me))
         out_rounds.append(dict(n=n, t0=t0, t1=t1, step=step, freeze_end=int(r["start"]), trails=trails,
                                end=int(r["end"]), players=rp, kills=kills,
-                               shots=shots["tick"].astype(int).tolist(), flagged=flagged, nades=nades))
+                               shots=shots["tick"].astype(int).tolist(), flagged=flagged, nades=nades,
+                               buy=_round_buy(buys, t0, int(r["end"]), pidx, view),
+                               blinds=_round_blinds(blinds, t0, t1, pidx, s.tickrate)))
 
     my_kills, my_deaths = [], []
     for d in deaths.itertuples():
