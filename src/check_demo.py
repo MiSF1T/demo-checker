@@ -303,13 +303,16 @@ def analyse_one(dem: Path, cfg: dict, s: Settings, args, out_dir: Path, load_dem
     (folder / "stats.json").write_text(to_json(m), encoding="utf-8")
     meta = dict(map=mapname, demo=dem.name, date=f"{when:%d %b %Y, %H:%M}")
     profile = get_profile(player, api_key=steam_api_key(), offline=args.offline)
+    import report_html as _rh
+    _rh.ICON_DOWNLOAD = not args.offline
     replay = None
     if not args.no_2d:
         radar = get_radar(meta["map"], allow_download=not args.offline)
         if radar is None:
             print("  (no radar image for this map; the 2D review will use a traced map outline)")
         replay = build_replay(ticks, view, m["rounds_list"], deaths, fires, duels, radar, s,
-                              grenades=events.get("grenades"), paths=events.get("grenade_paths"))
+                              grenades=events.get("grenades"), paths=events.get("grenade_paths"),
+                              buys=events.get("buys"), blinds=events.get("player_blind"))
     html_path = folder / "report.html"
     save_replay(folder, replay)
     html_path.write_text(render(meta, m, duels, replay, profile), encoding="utf-8")
@@ -331,7 +334,7 @@ def analyse_one(dem: Path, cfg: dict, s: Settings, args, out_dir: Path, load_dem
 
 # Bump only when analysis reads something new from the demo that reports need (not for page changes:
 # those are RENDER_VERSION in report_html and re-render from saved data).
-ANALYSIS_VERSION = 1
+ANALYSIS_VERSION = 2
 
 
 def save_replay(folder: Path, replay):
@@ -382,7 +385,8 @@ def member_report(sid, folder, meta, m, ticks, fires, hurts, deaths, events, s, 
     if not args.no_2d:
         radar = get_radar(meta["map"], allow_download=not args.offline)
         replay = build_replay(ticks, view, mm["rounds_list"], deaths, fires, duels, radar, s,
-                              grenades=events.get("grenades"), paths=events.get("grenade_paths"))
+                              grenades=events.get("grenades"), paths=events.get("grenade_paths"),
+                              buys=events.get("buys"), blinds=events.get("player_blind"))
     save_replay(folder, replay)
     (folder / "report.html").write_text(render(meta, mm, duels, replay, profile), encoding="utf-8")
 

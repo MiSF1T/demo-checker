@@ -108,7 +108,7 @@ Page changes (layout, wording, thresholds, takeaways) bump `RENDER_VERSION` in `
 | 💣 **Utility** | Every grenade judged on a map · flashes that worked · utility damage · grenades unthrown at death · lobby comparison |
 | 🤝 **Squad** | You + the friends you queued with: trading, spacing, flash-supported vs dry fights, good & bad habits · site holds, retakes and post-plants per player · **a full report for each friend** |
 | ♟️ **Tactics** | Every round classified: buy, T plan (rush / execute / contact / default / late hit, which site, utility), CT setup and what the enemy did, result · **Fix next / Worked**: only things that cost or won 2+ rounds, each with the rounds (buy, timing, setup), the pattern behind them (players on the site, opening deaths, where your deaths came from, no utility), who it was and a fix from your pro playbook for that spot · **fights**: duels flashed for vs dry, fights that work, **grenades to learn next** for spots you keep dying to dry, what wins by buy (pistol / eco / half / full) · holds / retakes / post-plants per player and what cost the lost ones · best spots and a suggested CT setup · what pros do here (with a pro playbook) |
-| 🗺️ **2D review** | Top-down replay of every round with grenade flights, smokes, fires and your hesitations |
+| 🗺️ **2D review** | Top-down replay of every round with grenade flights, smokes, fires, flashed players and your hesitations, plus each player's buy |
 | 📋 **Scoreboard** | All 10 players · K/D · ADR · KAST · Swing · Rating 2.0≈ / 3.0≈ · **Premier CS Rating** and its change |
 
 🟢 good  🟡 average  🔴 needs work (rough matchmaking guide values)  ·  ★ gold = standout (MVP, Rating 3.0≈ 1.30+, trigger ≤ 60 ms, 3K+ rounds, exceptional highlights; dials and rings turn gold too)
@@ -122,7 +122,7 @@ Page changes (layout, wording, thresholds, takeaways) bump `RENDER_VERSION` in `
 - **Duels & rounds:** duel win % overall, peeking vs holding, close/mid/long, per weapon type · deaths by time into the round · damage dealt/taken per round and ratio · trade kills, deaths traded, clutches · damage per round chart
 - **Utility:** grenades thrown and per round, rounds without utility · utility damage · enemies flashed (1 s+), blind time · what each flash did (blinded an enemy / only teammates / nobody) · kills on flashed enemies, flash assists · team flashes, team damage · HE vs molotov damage · per-round strip · by side · radar map: every grenade with a ✅/❌ verdict, filter by type · "worked best / didn't work" rewatch list · utility economy: money thrown vs grenades unthrown at death · all 10 players compared
 - **Squad:** who's in your squad and why · good / bad as a squad · deaths traded, opening deaths traded, fights won after a mate's flash · spacing when someone died (close / trade range / far / alone / last alive, in metres and run time) · caught together and how often each got traded · win rate after a mate's flash, own flash, dry · per member: traded, trade kills, died alone, distance to nearest mate, opening K/D, flash assists, team flashes · where each member died (callouts) · who trades whom, who flashes for whom, team flashes, each with **▶ R#** buttons into the 2D review · every squad death with **▶ 2D** · *Open report →* for each friend
-- **2D review:** all 10 players, your view cone, kills, your shots · grenades fly along their real path with an icon per type, smokes as grey clouds, fires burning · flagged hesitations/freezes · round picker, speed, timeline markers · Space = play/pause, ←/→ = 2 s
+- **2D review:** all 10 players, your view cone, kills, your shots · grenades fly along their real path with the game icon per type, smokes as grey clouds, fires burning · flashed players glow, with a ring for the blind time left · flagged hesitations/freezes · **buy this round**: each player's weapon, grenades, kevlar/helmet, kit and equipment value, T/CT buy type, dead players greyed as the round plays · plays on into the next round · click the map or Space = play/pause, ←/→ = 2 s · round picker, speed, timeline markers
 - **Scoreboard:** K, D, A, +/−, K/D, ADR, KAST, Impact, Swing, Rating 2.0≈, Rating 3.0≈
 
 </details>
@@ -228,6 +228,7 @@ Also needs **Node.js** (LTS, nodejs.org). Valve deletes demos after a while, so 
 - CS2 doesn't record who queued together: not in the `.dem`, and not in Valve's match file (`.dem.info`: its player list has no party IDs for CS2 matches). So the squad is your list in *Settings › Your squad*; with an empty list it is guessed from your match history (use *never in my squad* for a random who keeps showing up). If Valve ever adds party IDs back, `src/parties.py` picks them up automatically.
 - Timing resolution is one server tick (15.6 ms).
 - Radar images are downloaded once per map into `maps/`. Offline, the 2D view uses a traced outline.
+- Weapon and grenade icons are downloaded once into `cache/icons/`. Offline, simple drawn icons and weapon names are used instead.
 - Match dates come from the `.dem.info` file CS2 saves next to each demo. Without it the download date is used (marked ≈).
 
 </details>
@@ -318,11 +319,12 @@ scripts\pro_playbook.bat [--only-present]
 
 ## 🔒 Privacy
 
-Everything runs locally. Your Steam API key and logins live in `config.json` / `cache/`, which are git-ignored and left out of *Export a clean copy*. Steam profile names/avatars are fetched with your own API key; radar images come from Valve's game files.
+Everything runs locally. Your Steam API key and logins live in `config.json` / `cache/`, which are git-ignored and left out of *Export a clean copy*. Steam profile names/avatars are fetched with your own API key; radar images come from Valve's game files; weapon icons are downloaded from a public GitHub mirror of the game's icons.
 
 ## 🙏 Credits
 
 - [demoparser2](https://github.com/LaihoE/demoparser) by LaihoE: the demo parser everything is built on
+- [counter-strike-icons](https://github.com/Juknum/counter-strike-icons) by Juknum: weapon, gear and grenade icons for the 2D review (downloaded on your PC, not stored in this repo; the icons are Valve's)
 - [node-globaloffensive](https://github.com/DoctorMcKay/node-globaloffensive) and [node-steam-user](https://github.com/DoctorMcKay/node-steam-user): match-history lookup
 - Rating 2.0≈ follows the community reverse-engineering of HLTV Rating 2.0; Rating 3.0≈ uses HLTV's published Rating 3.0 description. Not affiliated with HLTV, Valve or Leetify.
 

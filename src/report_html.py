@@ -798,7 +798,8 @@ def squad_section(m, replay):
 
 
 # Bump when the report page changes (layout, wording, thresholds, colours): reports re-render from saved data.
-RENDER_VERSION = 11
+RENDER_VERSION = 12
+ICON_DOWNLOAD = True        # buy-panel icons: may download into cache/icons (check_demo --offline turns this off)
 
 
 def _fresh(m: dict) -> dict:
@@ -1070,8 +1071,10 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
 
     # ---------- scoreboard & 2D
     score_tab = '<div class="grid">' + card("Scoreboard", scoreboard_html(m), 12) + '</div>'
-    review_tab = ('<div class="grid">' + card("2D review", replay_section(replay, part="replay"), 8, sub="Space play/pause · ←/→ 2 s")
-                  + card("Where you kill and die", replay_section(replay, part="kd"), 4, cls="solo") + '</div>') if replay else \
+    review_tab = ('<div class="grid">' + card("2D review", replay_section(replay, part="replay"), 8,
+                                              sub="click map or Space: play/pause · ←/→ 2 s")
+                  + '<div class="s4 solo col">' + card("Where you kill and die", replay_section(replay, part="kd"), 12)
+                  + card("Buy this round", replay_section(replay, part="buy"), 12) + '</div></div>') if replay else \
         '<div class="grid">' + card("2D review", '<p class="muted">Not included in this report.</p>', 12) + '</div>'
 
     tabs = [("overview", "Overview", overview), ("aim", "Aim", aim), ("reaction", "Reaction", reaction),
@@ -1084,6 +1087,16 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
     panels = "".join(f'<div class="panel" role="tabpanel" id="tab-{k}" {"" if i == 0 else "hidden"}>{body}</div>'
                      for i, (k, _, body) in enumerate(tabs))
 
+    if replay:
+        try:                                     # game icons for grenades and the buy panel (cached download, optional)
+            import game_icons
+            replay["icons"] = game_icons.icons_for(replay, allow_download=ICON_DOWNLOAD)
+            for r in replay["rounds"]:
+                for b in r.get("buy") or []:
+                    b["gi"] = game_icons.icon_file(b["gun"]) if b.get("gun") else None
+                    b["pi"] = game_icons.icon_file(b["pistol"]) if b.get("pistol") else None
+        except Exception:
+            pass
     if replay and replay.get("radar") and (ut or {}).get("spots"):
         from radar import to_pixel
         replay["util"] = [dict(p=[round(v) for v in to_pixel(replay["radar"], sp["x"], sp["y"])], k=sp["kind"],
@@ -1182,6 +1195,7 @@ background:linear-gradient(0deg,rgba(87,203,222,.14),transparent)}
 .card header{display:flex;align-items:baseline;gap:10px;padding:9px 16px;background:var(--head)}
 .card h2{margin:0;font-size:15.5px;font-weight:400;color:#fff;letter-spacing:.01em} .card header small{color:#a9bccb;font-size:12px}
 .cb{padding:16px}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0} .col>.card{width:100%}
 .s3{grid-column:span 3}.s4{grid-column:span 4}.s5{grid-column:span 5}.s6{grid-column:span 6}.s7{grid-column:span 7}.s8{grid-column:span 8}.s12{grid-column:span 12}
 @media(max-width:1200px){.s3,.s4{grid-column:span 6}.s5,.s7,.s8,.solo{grid-column:span 12}}
 @media(max-width:760px){.grid>.card{grid-column:span 12}.hero{flex-wrap:wrap}.hero-r{margin-left:0;flex-wrap:wrap}}
