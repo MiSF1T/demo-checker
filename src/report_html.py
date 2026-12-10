@@ -4,6 +4,7 @@ from __future__ import annotations
 import html
 import json
 import math
+import statistics
 
 from analysis import weapon_name
 from report_replay import REPLAY_CSS, replay_section
@@ -52,6 +53,21 @@ def stat(label, value, sub="", hint=""):
     t = f' title="{_e(hint)}"' if hint else ""
     return (f'<div class="stat"{t}><div class="sl">{_e(label)}</div><div class="sv">{_e(value)}</div>'
             f'<div class="ss">{_e(sub)}</div></div>')
+
+
+def spread_stat(label, st, sub, top):
+    """Median, plus where the middle half of duels fall (25th–75th percentile) on a shared 0–top ms scale."""
+    if not st:
+        return stat(label, "—", sub)
+    lo, hi, med = st.get("p25"), st.get("p75"), st["median"]
+    rng = ""
+    if lo is not None and hi is not None:
+        x = lambda v: min(100.0, max(0.0, v / top * 100))
+        rng = (f'<div class="sp" title="Middle half of duels: {lo:.0f}–{hi:.0f} ms. Narrow = consistent.">'
+               f'<i style="left:{x(lo):.1f}%;width:{max(1.5, x(hi) - x(lo)):.1f}%"></i><b style="left:{x(med):.1f}%"></b></div>'
+               f'<div class="sp-t">most {lo:.0f}–{hi:.0f} ms</div>')
+    return (f'<div class="stat"><div class="sl">{_e(label)}</div><div class="sv">{med:.0f} ms</div>{rng}'
+            f'<div class="ss">{_e(sub)} · {st["n"]} duels</div></div>')
 
 
 # ----------------------------------------------------------------------------- SVG visuals
@@ -253,16 +269,28 @@ def _nice_step(top):
     return 10 * mag
 
 
-def reaction_pipeline(rx):
-    """Segmented timeline: seen -> on target -> first shot -> first damage -> kill (median ms)."""
-    pts = [("Enemy seen", 0)]
-    for lab, key in (("On target", "seen_to_on_ms"), ("First shot", "seen_to_shot_ms"),
-                     ("First damage", "seen_to_damage_ms"), ("Kill", "seen_to_kill_ms")):
-        st = rx.get(key)
-        if st:
-            pts.append((lab, st["median"]))
-    if len(pts) < 2:
-        return '<p class="muted">Not enough duels.</p>'
+TIMELINE_KEYS = (("On target", "seen_to_on_ms"), ("First shot", "seen_to_shot_ms"),
+                 ("First damage", "seen_to_damage_ms"), ("Kill", "seen_to_kill_ms"))
+
+
+def won_duels(duels) -> list:
+    """Clean duels you won where every step happened in order. Medians over one set of duels stay in order
+    (separate medians over different duels don't: fast one-tap kills vs long fights you only damaged)."""
+    from analysis import clean
+    out = []
+    for d in clean(duels):
+        v = [getattr(d, k, None) for _, k in TIMELINE_KEYS]
+        if d.outcome == "kill" and all(x is not None and x == x and x >= 0 for x in v) and v == sorted(v):
+            out.append(d)
+    return out
+
+
+def reaction_pipeline(duels):
+    """Segmented timeline of a typical won duel: seen -> on target -> first shot -> first damage -> kill."""
+    won = won_duels(duels)
+    if len(won) < 3:
+        return f'<p class="muted">Not enough duels you won with every step recorded ({len(won)}) to draw a timeline.</p>'
+    pts = [("Enemy seen", 0)] + [(lab, float(statistics.median([getattr(d, k) for d in won]))) for lab, k in TIMELINE_KEYS]
     end = max(v for _, v in pts) or 1                 # the bar is the whole duel: ends at the kill
     segs, prev = "", 0
     names = ["aim", "trigger", "hit", "finish"]
@@ -770,7 +798,7 @@ def squad_section(m, replay):
 
 
 # Bump when the report page changes (layout, wording, thresholds, colours): reports re-render from saved data.
-RENDER_VERSION = 9
+RENDER_VERSION = 11
 
 
 def _fresh(m: dict) -> dict:
@@ -963,12 +991,10 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
         + '</div>')
 
     # ---------- reaction
-    react_stats = "".join([
-        stat("Seen → on target", ms(rx.get("seen_to_on_ms")), "crosshair reaches him"),
-        stat("Seen → first shot", ms(rx.get("seen_to_shot_ms")), "reaction"),
-        stat("Time to damage", ms(rx.get("seen_to_damage_ms")), "seen → first hit"),
-        stat("Time to kill", ms(rx.get("seen_to_kill_ms")), "seen → kill"),
-    ])
+    tiles = [("Seen → on target", "seen_to_on_ms", "crosshair reaches him"), ("Seen → first shot", "seen_to_shot_ms", "reaction"),
+             ("Time to damage", "seen_to_damage_ms", "hit, won or not"), ("Time to kill", "seen_to_kill_ms", "duels you won")]
+    top = max([rx[k].get("p75") or 0 for _, k, _ in tiles if rx.get(k)] or [0]) * 1.15 or 1   # one scale for all four
+    react_stats = "".join(spread_stat(lab, rx.get(k), sub, top) for lab, k, sub in tiles)
     worst = sorted([d for d in duels if "FREEZE" in d.flags or "hesitation" in d.flags],
                    key=lambda d: ("FREEZE" not in d.flags, -(d.on_to_shot_ms or 0)))[:14]
     worst_rows = [[(f'<button type="button" class="rw" onclick="rpJump({d.seen_tick})">▶ 2D</button>' if replay else ""),
@@ -978,8 +1004,9 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
                    OUTCOME.get(d.outcome, _e(d.outcome))] for d in worst]
     reaction = (
         '<div class="grid">'
-        + card("Duel timeline", reaction_pipeline(rx) + f'<div class="stats four" style="margin-top:14px">{react_stats}</div>', 8,
-               sub="median of clean duels (one enemy, gun in hand, not already firing)")
+        + card("Duel timeline", reaction_pipeline(duels) + f'<div class="stats four" style="margin-top:14px">{react_stats}</div>', 8,
+               sub=f"a typical duel you won: median of {len(won_duels(duels))} clean duels with every step "
+                   "(one enemy, gun in hand, not already firing)")
         + card("Trigger discipline", trig_g, 4, cls="center")
         + card("Consistency", '<div class="rings">'
                + ring(rx.get("hesitation_rate"), "Hesitations", f"> {hes_ms:.0f} ms, of aimed duels",
@@ -1412,6 +1439,9 @@ BARS_CSS = r"""
 .sbar~.legend .lg.good{background:#34c46e} .sbar~.legend .lg.series{background:#eef3f7} .sbar~.legend .lg.critical{background:#e5534b}
 .sbar~.legend .lg.neutral{background:#5d6b7a} .sbar~.legend .lg.warning{background:#f5a524}
 .kpis+.sbar.sbar{margin-top:18px}
+.sp{position:relative;height:6px;margin:10px 0 4px;background:rgba(255,255,255,.07)}
+.sp i{position:absolute;top:0;bottom:0;background:#b7c3ce} .sp b{position:absolute;top:-3px;width:2px;height:12px;margin-left:-1px;background:#fff}
+.sp-t{font-size:12px;color:#cfdbe4;font-variant-numeric:tabular-nums}
 .pipe-bar.pipe-bar{margin:0}
 .pm i{width:2px;height:8px;background:#c4cfdc;box-shadow:none}
 """
