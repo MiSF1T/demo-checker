@@ -33,6 +33,7 @@ Grenades fly along their real path (dashed line in the thrower's team colour) wi
  </div>
  <div class="rp-time"><input type="range" id="rp-scrub" min="0" max="1" step="1" value="0" aria-label="Round time">
   <div id="rp-marks" class="marks"></div></div>
+ <div id="rp-score" class="rsc" aria-label="Round results"></div>
  <div class="rp-stage"><canvas id="rp-canvas" width="1024" height="1024" role="img" aria-label="Top-down replay of the selected round"></canvas>
   <div id="rp-pp" class="rp-pp" aria-hidden="true"></div></div>
  <div class="legend">
@@ -113,7 +114,7 @@ function setRound(i, at) {{
   R.kills.forEach(k => add(k.tick, 'mk', (D.players[k.a]?.name ?? '?') + ' killed ' + (D.players[k.v]?.name ?? '?')));
   R.flagged.forEach(f => add(f.tick, 'mf', f.kind + (f.ms != null ? ' ' + f.ms + ' ms' : '')));
   (R.nades || []).filter(g => g.me).forEach(g => add(g.t, 'mn ' + g.k, 'your ' + g.k));
-  renderBuy(); draw();
+  renderBuy(); markScore(); draw();
 }}
 const buyEl = document.getElementById('rp-buy'), autoChk = document.getElementById('rp-auto');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}})[c]);
@@ -144,6 +145,45 @@ const GI = D.icons || {{}}, GEAR = {{kevlar: 'kevlar', helmet: 'helmet', kit: 'd
 // game icon when it was downloaded, otherwise the simple outline
 const gicon = (file, fallback, cls) => file && GI[file] ? `<img class="${{cls}}" src="${{GI[file]}}" alt="">` : fallback;
 const gear = k => gicon(GEAR[k], ICON[k] || ICON.decoy, 'gimg');
+// round scorecard: winner colour, how it was won, your result; click to jump to that round
+const scEl = document.getElementById('rp-score');
+const WHY = {{elim: ['ui_elimination', 'elimination', '<svg viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2.4"/></svg>'],
+  bomb: ['ui_bomb_icon', 'bomb exploded', '<svg viewBox="0 0 16 16"><circle cx="8" cy="9" r="5" fill="currentColor"/><path d="M10 4l2-2" stroke="currentColor" stroke-width="1.6"/></svg>'],
+  defuse: ['ui_defuser_white', 'bomb defused', ICON.kit],
+  time: ['ui_time_exp', 'time ran out', '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 4.5V8l2.5 1.6" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>']}};
+function renderScore() {{
+  if (!scEl) return;
+  const S = D.score;
+  if (!S || !S.length) {{ scEl.hidden = true; return; }}
+  let us = 0, them = 0, html = '';
+  S.forEach((s, i) => {{
+    if (s.won === true) us++; else if (s.won === false) them++;
+    const [file, label, svg] = WHY[s.why] || [null, '', ''];
+    const ic = file && GI[file] ? `<img src="${{GI[file]}}" alt="">` : svg;
+    const team = s.w === 2 ? 't' : s.w === 3 ? 'ct' : 'none';
+    const res = s.won === true ? 'won' : s.won === false ? 'lost' : '';
+    html += `<button type="button" class="rc ${{team}} ${{res}}" data-i="${{i}}" title="Round ${{s.n}}: ${{s.w === 2 ? 'T' : s.w === 3 ? 'CT' : '?'}} win`
+      + `${{label ? ' (' + label + ')' : ''}}${{res ? ', you ' + res : ''}} · ${{us}}–${{them}}"><i>${{ic}}</i><b>${{s.n}}</b></button>`;
+    const n = s.n;
+    if (n === 12 || (n > 24 && (n - 24) % 3 === 0 && i < S.length - 1))
+      html += `<span class="rc-half">${{us}}–${{them}}</span>`;
+  }});
+  scEl.innerHTML = html + `<span class="rc-half end" id="rp-live" title="Score at this point of the replay (final ${{us}}–${{them}})"></span>`;
+  scEl.querySelectorAll('.rc').forEach(b => b.onclick = () => {{ setRound(+b.dataset.i); }});
+  markScore();
+}}
+function markScore() {{ if (scEl) scEl.querySelectorAll('.rc').forEach(b => b.classList.toggle('on', +b.dataset.i === ri)); liveScore(); }}
+// score as the replay stands: rounds before this one, plus this one once it has ended
+let lastLive = '';
+function liveScore() {{
+  const el = document.getElementById('rp-live'), S = D.score;
+  if (!el || !S) return;
+  const R = D.rounds[ri], done = t >= R.end;
+  let us = 0, them = 0;
+  S.forEach((s, i) => {{ if (i < ri || (i === ri && done)) {{ if (s.won === true) us++; else if (s.won === false) them++; }} }});
+  const txt = `${{us}}–${{them}}`;
+  if (txt !== lastLive) {{ el.textContent = txt; lastLive = txt; }}
+}}
 function buyType(R, rows) {{
   if (R.n === 1 || R.n === 13) return 'Pistol';
   const avg = rows.reduce((s, r) => s + r.eq, 0) / Math.max(1, rows.length);
@@ -180,7 +220,7 @@ function deadBuy() {{
   const R = D.rounds[ri], dead = new Set(R.kills.filter(k => k.tick <= t).map(k => k.v));
   buyEl.querySelectorAll('.br').forEach(el => el.classList.toggle('dead', dead.has(+el.dataset.i)));
 }}
-function seek(tick) {{ const R = D.rounds[ri]; t = Math.max(R.t0, Math.min(R.t1, tick)); scrub.value = t; draw(); deadBuy(); }}
+function seek(tick) {{ const R = D.rounds[ri]; t = Math.max(R.t0, Math.min(R.t1, tick)); scrub.value = t; draw(); deadBuy(); liveScore(); }}
 window.rpJump = tick => {{
   const i = D.rounds.findIndex(r => tick >= r.t0 && tick <= r.t1);
   if (i < 0) return; playing = false; playBtn.textContent = 'Play';
@@ -427,11 +467,11 @@ function loop(ts) {{
       if (autoChk && autoChk.checked && ri < D.rounds.length - 1) {{ setRound(ri + 1); }}
       else {{ t = R.t1; playing = false; playBtn.textContent = 'Play'; }}
     }}
-    scrub.value = t; draw(); deadBuy(); }}
+    scrub.value = t; draw(); deadBuy(); liveScore(); }}
   last = ts; requestAnimationFrame(loop);
 }}
 playBtn.onclick = () => {{ const R = D.rounds[ri]; if (t >= R.t1) t = R.t0; playing = !playing; playBtn.textContent = playing ? 'Pause' : 'Play'; }};
-scrub.oninput = () => {{ t = +scrub.value; draw(); deadBuy(); }};
+scrub.oninput = () => {{ t = +scrub.value; draw(); deadBuy(); liveScore(); }};
 const pp = document.getElementById('rp-pp');
 cv.addEventListener('click', () => {{ playBtn.click();
   pp.textContent = playing ? '▶' : '❚❚'; pp.classList.remove('show'); void pp.offsetWidth; pp.classList.add('show'); }});
@@ -446,7 +486,7 @@ document.addEventListener('keydown', e => {{ if (e.target.closest('input,select,
   if (e.code === 'Space') {{ e.preventDefault(); playBtn.click(); }}
   if (e.code === 'ArrowRight') seek(t + 2 * TPS); if (e.code === 'ArrowLeft') seek(t - 2 * TPS); }});
 const firstFlag = D.rounds.findIndex(r => r.flagged.length);
-setRound(firstFlag >= 0 ? firstFlag : 0); drawKD(); drawUT(); requestAnimationFrame(loop);
+renderScore(); setRound(firstFlag >= 0 ? firstFlag : 0); drawKD(); drawUT(); requestAnimationFrame(loop);
 }})();
 </script>"""
     parts = dict(replay=replay_html, kd=kd_html, buy=buy_html, script=script_html)
@@ -474,6 +514,17 @@ background:var(--surface-2);color:var(--text-primary);cursor:pointer}
 #rp-canvas,#kd-canvas,#ut-canvas{width:100%;height:auto;border-radius:10px;border:1px solid var(--border);display:block}
 #kd-canvas,#rp-canvas{cursor:pointer}
 .rp-stage{position:relative}
+.rsc{display:flex;flex-wrap:wrap;align-items:stretch;gap:3px;margin:0 0 12px}
+.rc{display:flex;flex-direction:column;align-items:center;gap:2px;width:30px;padding:4px 0 3px;border:0;border-top:3px solid #5d6b7a;
+ background:rgba(255,255,255,.04);color:#eef3f7;font:inherit;cursor:pointer}
+.rc.t{border-top-color:var(--series-2)} .rc.ct{border-top-color:var(--series-1)}
+.rc.won{background:rgba(255,255,255,.10)} .rc.lost{opacity:.55}
+.rc i{display:flex;align-items:center;justify-content:center;width:16px;height:16px}
+.rc i svg,.rc i img{max-width:16px;max-height:16px;display:block} .rc i svg{width:16px;height:16px}
+.rc b{font-size:10.5px;font-weight:600;color:var(--text-secondary);font-variant-numeric:tabular-nums}
+.rc.on{outline:2px solid #fff;outline-offset:-2px;opacity:1} .rc:hover{background:rgba(255,255,255,.16);opacity:1}
+.rc-half{align-self:center;padding:0 8px;font-size:12.5px;font-weight:700;color:#e6eef4;font-variant-numeric:tabular-nums}
+.rc-half.end{margin-left:auto;font-size:14px}
 .rp-pp{position:absolute;left:50%;top:50%;width:76px;height:76px;margin:-38px 0 0 -38px;display:grid;place-items:center;
  font-size:28px;color:#fff;background:rgba(8,14,22,.6);border-radius:50%;opacity:0;pointer-events:none}
 .rp-pp.show{animation:rpPop .6s ease-out}
