@@ -241,6 +241,11 @@ def analyse_one(dem: Path, cfg: dict, s: Settings, args, out_dir: Path, load_dem
     s = copy.copy(s)                                   # use_spotted may be switched off for this demo only
     print(f"\nparsing {dem.name} ...")
     header, ticks, fires, hurts, deaths, events = load_demo(str(dem), with_events=True)
+    bl = events.get("player_blind")
+    if bl is not None and len(bl):
+        d = bl["duration"]
+        print(f"  flash blinds: {len(bl)} from {events.get('blind_source', '?')}, "
+              f"{d.min():.1f}–{d.max():.1f} s (median {d.median():.1f} s)")
     if not cfg.get("player"):
         cfg["player"] = pick_player(ticks)
         save_settings(cfg)
