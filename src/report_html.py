@@ -4,6 +4,7 @@ from __future__ import annotations
 import html
 import json
 import math
+import statistics
 
 from analysis import weapon_name
 from report_replay import REPLAY_CSS, replay_section
@@ -253,16 +254,28 @@ def _nice_step(top):
     return 10 * mag
 
 
-def reaction_pipeline(rx):
-    """Segmented timeline: seen -> on target -> first shot -> first damage -> kill (median ms)."""
-    pts = [("Enemy seen", 0)]
-    for lab, key in (("On target", "seen_to_on_ms"), ("First shot", "seen_to_shot_ms"),
-                     ("First damage", "seen_to_damage_ms"), ("Kill", "seen_to_kill_ms")):
-        st = rx.get(key)
-        if st:
-            pts.append((lab, st["median"]))
-    if len(pts) < 2:
-        return '<p class="muted">Not enough duels.</p>'
+TIMELINE_KEYS = (("On target", "seen_to_on_ms"), ("First shot", "seen_to_shot_ms"),
+                 ("First damage", "seen_to_damage_ms"), ("Kill", "seen_to_kill_ms"))
+
+
+def won_duels(duels) -> list:
+    """Clean duels you won where every step happened in order. Medians over one set of duels stay in order
+    (separate medians over different duels don't: fast one-tap kills vs long fights you only damaged)."""
+    from analysis import clean
+    out = []
+    for d in clean(duels):
+        v = [getattr(d, k, None) for _, k in TIMELINE_KEYS]
+        if d.outcome == "kill" and all(x is not None and x == x and x >= 0 for x in v) and v == sorted(v):
+            out.append(d)
+    return out
+
+
+def reaction_pipeline(duels):
+    """Segmented timeline of a typical won duel: seen -> on target -> first shot -> first damage -> kill."""
+    won = won_duels(duels)
+    if len(won) < 3:
+        return f'<p class="muted">Not enough duels you won with every step recorded ({len(won)}) to draw a timeline.</p>'
+    pts = [("Enemy seen", 0)] + [(lab, float(statistics.median([getattr(d, k) for d in won]))) for lab, k in TIMELINE_KEYS]
     end = max(v for _, v in pts) or 1                 # the bar is the whole duel: ends at the kill
     segs, prev = "", 0
     names = ["aim", "trigger", "hit", "finish"]
@@ -770,7 +783,7 @@ def squad_section(m, replay):
 
 
 # Bump when the report page changes (layout, wording, thresholds, colours): reports re-render from saved data.
-RENDER_VERSION = 9
+RENDER_VERSION = 10
 
 
 def _fresh(m: dict) -> dict:
@@ -963,11 +976,12 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
         + '</div>')
 
     # ---------- reaction
+    nn = lambda k: f' · {rx[k]["n"]} duels' if rx.get(k) else ""
     react_stats = "".join([
-        stat("Seen → on target", ms(rx.get("seen_to_on_ms")), "crosshair reaches him"),
-        stat("Seen → first shot", ms(rx.get("seen_to_shot_ms")), "reaction"),
-        stat("Time to damage", ms(rx.get("seen_to_damage_ms")), "seen → first hit"),
-        stat("Time to kill", ms(rx.get("seen_to_kill_ms")), "seen → kill"),
+        stat("Seen → on target", ms(rx.get("seen_to_on_ms")), "crosshair reaches him" + nn("seen_to_on_ms")),
+        stat("Seen → first shot", ms(rx.get("seen_to_shot_ms")), "reaction" + nn("seen_to_shot_ms")),
+        stat("Time to damage", ms(rx.get("seen_to_damage_ms")), "hit, won or not" + nn("seen_to_damage_ms")),
+        stat("Time to kill", ms(rx.get("seen_to_kill_ms")), "duels you won" + nn("seen_to_kill_ms")),
     ])
     worst = sorted([d for d in duels if "FREEZE" in d.flags or "hesitation" in d.flags],
                    key=lambda d: ("FREEZE" not in d.flags, -(d.on_to_shot_ms or 0)))[:14]
@@ -978,8 +992,9 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
                    OUTCOME.get(d.outcome, _e(d.outcome))] for d in worst]
     reaction = (
         '<div class="grid">'
-        + card("Duel timeline", reaction_pipeline(rx) + f'<div class="stats four" style="margin-top:14px">{react_stats}</div>', 8,
-               sub="median of clean duels (one enemy, gun in hand, not already firing)")
+        + card("Duel timeline", reaction_pipeline(duels) + f'<div class="stats four" style="margin-top:14px">{react_stats}</div>', 8,
+               sub=f"a typical duel you won: median of {len(won_duels(duels))} clean duels with every step "
+                   "(one enemy, gun in hand, not already firing)")
         + card("Trigger discipline", trig_g, 4, cls="center")
         + card("Consistency", '<div class="rings">'
                + ring(rx.get("hesitation_rate"), "Hesitations", f"> {hes_ms:.0f} ms, of aimed duels",
