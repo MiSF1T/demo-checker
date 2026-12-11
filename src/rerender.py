@@ -101,11 +101,13 @@ def folders(results: Path = Path("results")) -> list[Path]:
     return out
 
 
-def rerender_all(results: Path = Path("results"), force: bool = False, log=print) -> tuple[int, int]:
+def rerender_all(results: Path = Path("results"), force: bool = False, log=print, progress=None) -> tuple[int, int]:
+    """progress(i, n, folder) is called before each page (n = pages to rebuild)."""
+    todo = [f for f in folders(results) if force or is_stale(f)]
     done = failed = 0
-    for f in folders(results):
-        if not force and not is_stale(f):
-            continue
+    for i, f in enumerate(todo, 1):
+        if progress:
+            progress(i, len(todo), f)
         try:
             render_folder(f)
             done += 1

@@ -207,8 +207,11 @@ def fresh_report(f: Path):
     try:
         import rerender
         if rerender.is_stale(f.parent):
+            if RENDER_LOCK.locked():
+                print(f"Opening {f.parent.name}: waiting for the page rebuild to finish...", flush=True)
             with RENDER_LOCK:
                 if rerender.is_stale(f.parent):
+                    print(f"Rebuilding {f.parent.name} for the current page version...", flush=True)
                     rerender.render_folder(f.parent)
     except Exception as e:
         print(f"(could not rebuild {f.parent.name}: {e})")
@@ -217,10 +220,20 @@ def fresh_report(f: Path):
 def _rerender_stale():
     try:
         import rerender
+        from report_html import RENDER_VERSION
+
+        def progress(i, n, f):
+            if i == 1:
+                print(f"Rebuilding {n} report page(s) for page version {RENDER_VERSION} (new layout or cards). "
+                      "Reports open once their page is rebuilt.", flush=True)
+            if n >= 5 and (i == n or i % max(1, n // 5) == 0):
+                lab = f"{f.parent.parent.name} ({f.name})" if f.parent.name == "players" else f.name
+                print(f"  {i}/{n} {lab}", flush=True)
+
         with RENDER_LOCK:
-            done, failed = rerender.rerender_all(RESULTS, log=lambda s: None)
+            done, failed = rerender.rerender_all(RESULTS, log=lambda s: None, progress=progress)
         if done or failed:
-            print(f"Rebuilt {done} report page(s) for the current version" + (f" ({failed} failed)" if failed else "") + ".")
+            print(f"Done: rebuilt {done} report page(s)" + (f" ({failed} failed)" if failed else "") + ".")
     except Exception as e:
         print(f"(could not rebuild report pages: {e})")
 
