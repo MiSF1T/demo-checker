@@ -232,6 +232,11 @@ def main():
             if not isinstance(e, SystemExit):
                 traceback.print_exc()
             print(f"\n! {dem.name} could not be analysed: {failures.reason(e)}")
+    try:                                         # one report per match, real-ish dates for undated demos
+        from match_time import tidy_reports
+        tidy_reports(out_dir, verbose=True)
+    except Exception:
+        pass
     if failed:
         sys.exit(1)
 
@@ -256,6 +261,7 @@ def analyse_one(dem: Path, cfg: dict, s: Settings, args, out_dir: Path, load_dem
         s.use_spotted = False
     view = compute_view(ticks, player, s)
     duels = find_duels(ticks, fires, hurts, deaths, player, s, view=view)
+    _peeks(duels, view, ticks, hurts, events, s)
     m, shots = match_stats(view, duels, ticks, fires, hurts, deaths, events, s)
     summ = m["reaction"]
     try:
@@ -339,7 +345,19 @@ def analyse_one(dem: Path, cfg: dict, s: Settings, args, out_dir: Path, load_dem
 
 # Bump only when analysis reads something new from the demo that reports need (not for page changes:
 # those are RENDER_VERSION in report_html and re-render from saved data).
-ANALYSIS_VERSION = 2
+ANALYSIS_VERSION = 4
+
+
+def _peeks(duels, view, ticks, hurts, events, s):
+    """Peek type, support and situation checks on each duel (optional: analysis works without)."""
+    try:
+        import peeks
+        ev = dict(events or {})
+        if "weapon" in hurts.columns:
+            ev["he_hurts"] = hurts[hurts["weapon"].astype(str).str.contains("hegrenade", case=False, na=False)]
+        peeks.classify(duels, view, ticks, ev, s)
+    except Exception as e:
+        print(f"  (peek analysis skipped: {e})")
 
 
 def save_replay(folder: Path, replay):
@@ -371,6 +389,7 @@ def member_report(sid, folder, meta, m, ticks, fires, hurts, deaths, events, s, 
     folder.mkdir(parents=True, exist_ok=True)
     view = compute_view(ticks, sid, s)
     duels = find_duels(ticks, fires, hurts, deaths, sid, s, view=view)
+    _peeks(duels, view, ticks, hurts, events, s)
     mm, _ = match_stats(view, duels, ticks, fires, hurts, deaths, events, s)
     r3 = m.get("rating3")
     mm["rating3"] = dict(r3, me=(r3.get("players") or {}).get(str(sid))) if r3 else None

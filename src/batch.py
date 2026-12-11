@@ -60,9 +60,14 @@ def analysed() -> dict[str, dict]:
             demo = Path(src.read_text(encoding="utf-8").strip()).name
         if not demo:
             continue
-        out[Path(demo).stem] = dict(report=f.parent / "report.html", folder=f.parent.name, stats=f,
-                                    map=mt.get("map") or "", rating=((s.get("rating3") or {}).get("me") or {}).get("rating3", (s.get("rating") or {}).get("rating2")),
-                                    player=s.get("player"))
+        info = dict(report=f.parent / "report.html", folder=f.parent.name, stats=f,
+                    map=mt.get("map") or "", rating=((s.get("rating3") or {}).get("me") or {}).get("rating3", (s.get("rating") or {}).get("rating2")),
+                    player=s.get("player"), time=mt.get("time"), time_source=mt.get("time_source"))
+        out[Path(demo).stem] = info
+        from match_time import match_id
+        mid = match_id(demo)
+        if mid:                                  # the same match saved under another file name counts as analysed
+            out.setdefault("id:" + mid, info)
     for f in RESULTS.glob("*_stats.json"):
         stem = f.name[: -len("_stats.json")]
         out.setdefault(stem, dict(report=RESULTS / f"{stem}_report.html", folder=stem, stats=f, map="", rating=None,
@@ -75,9 +80,12 @@ def status(extra_dirs=None) -> list[dict]:
     rows = []
     for p in all_demos(extra_dirs):
         st = p.stat()
-        info = done.get(p.stem)
-        from match_time import match_time
+        from match_time import match_id, match_time
+        info = done.get(p.stem) or done.get("id:" + (match_id(p.name) or "-"))
         when, how = match_time(p)
+        if info and how == "file" and info.get("time_source") == "estimated" and info.get("time"):
+            import datetime as _dt
+            when, how = _dt.datetime.fromisoformat(info["time"]), "estimated"
         bad = None if info else failures.get(p)
         rows.append(dict(path=str(p), name=p.name, size_mb=round(st.st_size / 1e6), played=when.isoformat(timespec="minutes"),
                          time_source=how, failed=bad["reason"] if bad else None,

@@ -202,7 +202,7 @@ function render(){
 function matchCard(x,timeOnly){const res=x.won>x.lost?'good':x.lost>x.won?'critical':'neutral';
   const w=x.rating==null?0:Math.max(4,Math.min(100,(x.rating-0.4)/1.4*100));
   return `<a class="mcard" href="${esc(x.url)}" target="_blank" rel="noopener"><div class="mc-top"><span class="mc-map">${esc(x.map.replace('de_',''))}</span>
-  <span class="mc-score"><span class="pill ${res}">${x.won??'?'} : ${x.lost??'?'}</span></span></div><div class="mc-date">${esc(timeOnly?clock(x.time):when(x.time))}${x.time_source==='file'?' <span title="No match info file next to the demo: this is when the file was downloaded">≈</span>':''}</div>
+  <span class="mc-score"><span class="pill ${res}">${x.won??'?'} : ${x.lost??'?'}</span></span></div><div class="mc-date">${esc(timeOnly?clock(x.time):when(x.time))}${x.time_source==='file'?' <span title="No match info file next to the demo: this is when the file was downloaded">≈</span>':x.time_source==='estimated'?' <span title="No match info file next to the demo: date estimated from the match ID">≈</span>':''}</div>
   <div class="mc-stats"><span><b>${f2(x.rating)}</b>rating ${esc(x.rating_kind||'')}</span><span><b>${x.kills??'—'}/${x.deaths??'—'}</b>K/D</span><span><b>${f0(x.adr)}</b>ADR</span></div>
   <div class="rate" title="Rating ${esc(x.rating_kind||'')}"><i class="${rcls(x.rating)}" style="width:${w}%"></i></div></a>`;}
 
@@ -234,7 +234,7 @@ function renderDemos(){
   const tabs=['new','analysed',...(d.some(x=>x.failed)?['failed']:[]),'all'], rows=d.filter(x=>is(x,demoFilter));
   const body=rows.length?`<div class="tbl-wrap"><table class="dem"><thead><tr><th><input type="checkbox" id="sel-all" aria-label="select all"></th><th>Played</th><th>Status</th>
    <th>Map</th><th class="n">Rating</th><th class="n">Size</th><th>File</th><th></th></tr></thead><tbody>${rows.map(x=>`<tr>
-   <td><input type="checkbox" class="sel" value="${esc(x.path)}" ${x.analysed||x.failed?'':'checked'}></td><td>${esc(when(x.played))}${x.time_source==='file'?' <span class="muted" title="No match info file next to this demo: this is when the file was downloaded, not when the match was played">≈</span>':''}</td>
+   <td><input type="checkbox" class="sel" value="${esc(x.path)}" ${x.analysed||x.failed?'':'checked'}></td><td>${esc(when(x.played))}${x.time_source==='file'?' <span class="muted" title="No match info file next to this demo: this is when the file was downloaded, not when the match was played">≈</span>':x.time_source==='estimated'?' <span class="muted" title="No match info file next to this demo: date estimated from the match ID">≈</span>':''}</td>
    <td>${x.analysed?'<span class="pill good">analysed</span>':x.failed?`<span class="pill critical" title="${esc(x.failed)}">failed</span>`:'<span class="pill warning">new</span>'}</td><td>${esc(x.map||'')}</td>
    <td class="n">${f2(x.rating)}</td><td class="n">${x.size_mb} MB</td><td class="fn" title="${esc(x.path)}">${esc(x.name)}${x.failed?`<br><small class="muted">${esc(x.failed)}</small>`:''}</td>
    <td>${x.report_url?`<a href="${esc(x.report_url)}" target="_blank" rel="noopener">report →</a>`:''}</td></tr>`).join('')}</tbody></table></div>`
@@ -245,7 +245,7 @@ function renderDemos(){
     <span class="grow"></span><button class="btn ghost" onclick="load().then(()=>toast('Refreshed'))">↻ Refresh</button>
     <button class="btn ghost" onclick="analyseSel()">Analyse selected</button>
     <button class="btn" ${d.some(x=>is(x,'new'))?'':'disabled'} onclick="run({action:'analyse_new'})">▶ Analyse all new</button></div>${body}
-    <p class="note">Selecting an analysed demo analyses it again and replaces its report. Failed demos are left out of <i>Analyse all new</i>; select one to try again. ≈ = no match info file next to the demo, so the date is when it was downloaded. ${S.demo_error?'Error: '+esc(S.demo_error):''}</p>`,12,
+    <p class="note">Selecting an analysed demo analyses it again and replaces its report. Failed demos are left out of <i>Analyse all new</i>; select one to try again. ≈ = no match info file next to the demo: the date is estimated from the match ID, or is when it was downloaded. ${S.demo_error?'Error: '+esc(S.demo_error):''}</p>`,12,
     `searching ${S.searched_dirs.length} folder(s)`)}</div>`;
   const sa=$('#sel-all');if(sa)sa.onchange=()=>document.querySelectorAll('.sel').forEach(c=>c.checked=sa.checked);
 }

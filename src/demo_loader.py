@@ -7,7 +7,9 @@ TICK_PROPS = ["X", "Y", "Z", "pitch", "yaw", "is_alive", "team_num"]
 OPTIONAL_PROPS = {"active_weapon_name": "active_weapon_name",
                   "approximate_spotted_by": "spotted_by",
                   "is_warmup_period": "is_warmup_period",
-                  "current_equip_value": "equip"}
+                  "current_equip_value": "equip",
+                  "duck_amount": "duck_amount",            # 0 standing … 1 fully crouched
+                  "ducked": "ducked"}
 
 
 def _col(df: pd.DataFrame, *names, default=None):
