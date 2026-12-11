@@ -242,7 +242,7 @@ def progress_pages():
     d = RESULTS / "_progress"
     if not d.exists():
         return []
-    return [dict(url=f"/results/_progress/{p.name}", name=p.stem.replace("progress_", "").replace("_", " · "),
+    return [dict(url=f"/results/_progress/{p.name}", file=p.name, name=p.stem.replace("progress_", "").replace("_", " · "),
                  mtime=p.stat().st_mtime) for p in sorted(d.glob("*.html"), key=lambda p: p.stat().st_mtime, reverse=True)]
 
 
@@ -367,6 +367,16 @@ def act(body: dict):
         return TASK.start(a, "Export a clean copy", [PY, "-u", str(SRC / "export_tool.py")])
     if a == "export_reports":
         return TASK.start(a, "Back up all reports", [PY, "-u", str(SRC / "reports_io.py"), "export"])
+    if a == "delete_progress":
+        d = (RESULTS / "_progress").resolve()
+        names = body.get("names") or []
+        gone = 0
+        for n in names if isinstance(names, list) else []:
+            f = (d / str(n)).resolve()
+            if f.parent == d and f.suffix == ".html" and f.name.startswith("progress_") and f.exists():
+                f.unlink()
+                gone += 1
+        return True, f"Deleted {gone} progress report(s)."
     if a == "stop":
         TASK.stop()
         return True, ""

@@ -283,7 +283,12 @@ function renderProgress(){const pp=S.progress, n=S.matches.length;
   <div class="grid">${card('New progress report',`<div class="period">${opts.map(o=>`<button ${n?'':'disabled'} onclick="run(${o[0]==='all'?"{action:'progress',all:true}":`{action:'progress',days:${o[0]}}`})"><b>${o[1]}</b><span>${o[0]==='all'?'every match':'vs the '+o[1]+' before'}</span></button>`).join('')}</div>
    <div class="row" style="margin-top:14px"><div class="field" style="margin:0"><label>From</label><input type="date" id="p-from"></div>
    <div class="field" style="margin:0"><label>To</label><input type="date" id="p-to"></div><button class="btn ghost" style="align-self:end" onclick="customProg()">Custom period</button></div>`,7)}
-  ${card('Saved progress reports',pp.length?`<ul class="dirs">${pp.map((x,i)=>`<li><span class="grow">${i==0?'<span class="pill good">latest</span> ':''}${esc(x.name)}</span><a href="${esc(x.url)}" target="_blank" rel="noopener">open →</a></li>`).join('')}</ul>`:'<div class="empty">None yet.</div>',5)}</div>`;}
+  ${card('Saved progress reports',pp.length?`<ul class="dirs">${pp.map((x,i)=>`<li><span class="grow">${i==0?'<span class="pill good">latest</span> ':''}${esc(x.name)}</span><a href="${esc(x.url)}" target="_blank" rel="noopener">open →</a><button class="btn sm ghost" title="Delete this report" onclick="delProg([${i}])">Delete</button></li>`).join('')}</ul>
+   ${pp.length>1?`<div class="row" style="margin-top:10px"><button class="btn sm ghost" onclick="delProg(S.progress.map((_,i)=>i).slice(1))">Delete all but the latest</button></div>`:''}
+   <p class="note">Only the saved pages are deleted: your match reports stay, and you can make a new progress report any time.</p>`:'<div class="empty">None yet.</div>',5)}</div>`;}
+window.delProg=async idx=>{const files=idx.map(i=>S.progress[i]?.file).filter(Boolean);if(!files.length)return;
+  if(!confirm(files.length==1?`Delete the progress report "${S.progress[idx[0]].name}"?`:`Delete ${files.length} older progress reports?`))return;
+  try{const r=await api('/api/run',{action:'delete_progress',names:files});toast(r.error||'Deleted');await load();renderProgress();}catch(e){toast(e.message,true);}};
 window.customProg=()=>{const f=$('#p-from').value,t=$('#p-to').value;if(!f)return toast('Pick a start date',true);run({action:'progress',from:f,to:t});};
 
 function renderDownload(){const c=S.config, ready=c.has_api_key&&c.steamid64&&c.auth_code&&c.known_code&&c.bot_user;
