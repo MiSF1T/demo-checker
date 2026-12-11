@@ -2,15 +2,28 @@
 from report_html import CSS as THEME
 
 
+def versions() -> str:
+    """analysis (re-analyse when it goes up) · render (pages rebuild by themselves) · pro cache."""
+    out = []
+    for lab, mod, name in (("analysis", "check_demo", "ANALYSIS_VERSION"), ("render", "report_html", "RENDER_VERSION"),
+                           ("pro", "tactics.pro", "VERSION")):
+        try:
+            out.append(f"{lab} v{getattr(__import__(mod, fromlist=[name]), name)}")
+        except Exception:
+            pass
+    return " · ".join(out)
+
+
 def page(token: str) -> str:
     return (HTML.replace("__THEME__", THEME).replace("__CSS__", CSS).replace("__JS__", JS)
-            .replace("__TOKEN__", token))
+            .replace("__TOKEN__", token).replace("__VERSIONS__", versions()))
 
 
 HTML = r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0a1220">
 <title>Demo Checker</title><style>__THEME____CSS__</style></head>
 <body><div class="viz-root"><div class="stars" aria-hidden="true"></div>
+<div class="vers" title="Analysis: a re-analyse is offered when it goes up. Render: report pages rebuild by themselves. Pro: cached pro demos.">__VERSIONS__</div>
 <div class="app">
  <aside class="side">
   <div class="brand"><span class="logo">◎</span><div><b>Demo Checker</b><small>CS2 match analysis</small></div></div>
@@ -57,6 +70,7 @@ body{overflow-x:hidden}
 .app{position:relative;display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100vh}
 .side{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:18px;padding:22px 14px;
 background:linear-gradient(180deg,rgba(10,20,32,.92),rgba(10,20,32,.75));border-right:1px solid var(--border);backdrop-filter:blur(8px)}
+.vers{position:fixed;top:8px;right:14px;z-index:5;font-size:11px;color:var(--text-secondary);opacity:.75;pointer-events:auto;user-select:text}
 .brand{display:flex;gap:10px;align-items:center;padding:0 8px}
 .logo{width:38px;height:38px;border-radius:8px;display:grid;place-items:center;font-size:20px;color:#fff;
 background:linear-gradient(135deg,#35adbd,#2a6fd6 55%,#7a1c2a)}
