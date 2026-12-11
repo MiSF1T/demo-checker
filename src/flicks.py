@@ -93,3 +93,22 @@ def sensitivity(duels, min_n: int = 15) -> dict | None:
     rate = lambda xs, k: (sum(d.flick == k for d in xs) / len(xs)) if xs else None
     return dict(n=n, over=over, under=under, clean=1 - over - under, verdict=verdict,
                 big_n=len(big), big_over=rate(big, "over"), big_under=rate(big, "under"))
+
+
+def cm360(sens: float, dpi: float) -> float:
+    """Mouse travel for a full turn (CS2 yaw = 0.022° per count)."""
+    return 360 / (0.022 * sens) / dpi * 2.54
+
+
+def suggest(sn: dict | None, sens: float | None, dpi: float | None) -> dict | None:
+    """Turn the verdict into a sensitivity to try: 5-10% in the direction the flicks point, bigger when it's lopsided."""
+    if not sens or not dpi:
+        return None
+    out = dict(sens=sens, dpi=dpi, edpi=sens * dpi, cm=cm360(sens, dpi))
+    if not sn or sn.get("verdict") not in ("high", "low"):
+        return out
+    step = min(10, max(5, round(abs(sn["over"] - sn["under"]) * 25)))
+    f = 1 - step / 100 if sn["verdict"] == "high" else 1 + step / 100
+    new = round(sens * f, 2)
+    out.update(step=step, new_sens=new, new_edpi=new * dpi, new_cm=cm360(new, dpi))
+    return out

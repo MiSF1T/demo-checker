@@ -284,7 +284,7 @@ def state():
         settings=dict(player=player, demo_dirs=settings.get("demo_dirs", []), squad=settings.get("squad", []),
                       not_squad=settings.get("not_squad", []), squad_analysis=settings.get("squad_analysis", True),
                       squad_reports=settings.get("squad_reports", True), workers=int(settings.get("workers") or 0),
-                      auto_workers=_auto_workers()),
+                      auto_workers=_auto_workers(), mouse_dpi=settings.get("mouse_dpi"), game_sens=settings.get("game_sens")),
         searched_dirs=dirs,
         config=dict(has_api_key=bool(cfg.get("steam_api_key")) and not str(cfg.get("steam_api_key")).startswith("YOUR"),
                     steamid64=cfg.get("steamid64", ""), auth_code=cfg.get("auth_code", ""),
@@ -384,6 +384,16 @@ def act(body: dict):
         for k in ("squad_analysis", "squad_reports"):
             if k in body:
                 s[k] = bool(body[k])
+        for k, lo, hi in (("mouse_dpi", 50, 40000), ("game_sens", 0.01, 20)):
+            if k in body:
+                try:
+                    v = float(body[k])
+                    if lo <= v <= hi:
+                        s[k] = int(v) if k == "mouse_dpi" else round(v, 4)
+                    elif not v:
+                        s.pop(k, None)
+                except (TypeError, ValueError):
+                    s.pop(k, None)
         if "workers" in body:
             try:
                 s["workers"] = max(0, min(16, int(body["workers"])))   # 0 = automatic

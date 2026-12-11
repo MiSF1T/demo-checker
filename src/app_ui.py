@@ -323,6 +323,12 @@ function renderSettings(){const s=S.settings,c=S.config, latest=S.demos[0];
       <span class="help">A complete match report for each friend. Adds a few seconds and a few MB per match.</span></div></div>
     <button class="btn" onclick="save({action:'settings',workers:+$('#s-workers').value,squad_analysis:$('#s-sqa').checked,squad_reports:$('#s-sqr').checked},'Analysis settings saved')">Save</button>
     <p class="note">Applies to demos analysed from now on.</p>`,12)}
+  ${card('Mouse',`<div class="grid" style="gap:0 18px">
+    <div class="field s4"><label>Mouse DPI</label><input id="s-dpi" type="number" min="50" step="50" value="${s.mouse_dpi||''}" placeholder="e.g. 800" oninput="edpi()"></div>
+    <div class="field s4"><label>In-game sensitivity</label><input id="s-sens" type="number" min="0.01" step="0.01" value="${s.game_sens||''}" placeholder="e.g. 1.25" oninput="edpi()"></div>
+    <div class="field s4"><label>eDPI · cm/360</label><div id="s-edpi" class="help" style="font-size:15px;color:#fff;padding-top:8px">—</div></div></div>
+    <button class="btn" onclick="save({action:'settings',mouse_dpi:+$('#s-dpi').value||0,game_sens:+$('#s-sens').value||0},'Mouse saved')">Save</button>
+    <p class="note">Optional. The Progress report's Coach tab uses it to turn the overshoot/undershoot check into a concrete sensitivity to try.</p>`,12)}
   ${card('Your squad',`<p class="help" style="margin-top:0">Teammates you queue with get the <b>Squad</b> tab and their own match report. Anyone who was on your team in another checked match counts automatically; list friends here to include them from the first match, or exclude someone who just happened to be on your team twice.</p>
     <div class="grid" style="gap:0 18px"><div class="field s6"><label>Always in my squad (names or SteamID64, comma separated)</label><input id="s-squad" value="${esc((s.squad||[]).join(', '))}"></div>
     <div class="field s6"><label>Never in my squad</label><input id="s-nosquad" value="${esc((s.not_squad||[]).join(', '))}"></div></div>
@@ -342,7 +348,9 @@ function renderSettings(){const s=S.settings,c=S.config, latest=S.demos[0];
     <div class="field s6"><label>Steam login name for the lookup</label><input id="c-bot" value="${esc(c.bot_user)}" placeholder="login name, not display name">
      <span class="help">Preferably a secondary account. The password is asked once on the Download page.</span></div></div>
     <button class="btn" onclick="saveCfg()">Save Steam details</button>`,12)}
-  </div>`;loadSuggest();}
+  </div>`;loadSuggest();edpi();}
+window.edpi=()=>{const d=+$('#s-dpi')?.value, s=+$('#s-sens')?.value, o=$('#s-edpi');if(!o)return;
+  o.textContent=d&&s?`${Math.round(d*s)} · ${(360/(0.022*s)/d*2.54).toFixed(1)} cm`:'—';};
 window.saveCfg=()=>save({action:'config',steam_api_key:$('#c-key').value,steamid64:$('#c-sid').value,auth_code:$('#c-auth').value,known_code:$('#c-code').value,bot_user:$('#c-bot').value},'Steam details saved');
 async function loadSuggest(){const box=$('#s-suggest');if(!box)return;let r;
   try{r=await api('/api/squad_suggest');}catch(e){box.innerHTML=`<p class="muted">${esc(e.message)}</p>`;return;}

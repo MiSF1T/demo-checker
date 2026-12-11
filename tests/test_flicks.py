@@ -59,3 +59,13 @@ def test_sensitivity_verdict():
     assert flicks.sensitivity([mk("under")] * 8 + [mk("clean")] * 10 + [mk("over")])["verdict"] == "low"
     assert flicks.sensitivity([mk("clean")] * 16 + [mk("over"), mk("under")])["verdict"] == "fits"
     assert flicks.sensitivity([mk("over")] * 3)["verdict"] is None
+
+
+def test_suggest():
+    assert abs(flicks.cm360(1.0, 800) - 51.9) < .1
+    sg = flicks.suggest(dict(verdict="high", over=.4, under=.1), 1.5, 800)
+    assert sg["step"] == 8 and sg["new_sens"] == 1.38 and sg["new_cm"] > sg["cm"]
+    sg = flicks.suggest(dict(verdict="low", over=.05, under=.3), 2.0, 400)
+    assert sg["new_sens"] == 2.12
+    assert "new_sens" not in flicks.suggest(dict(verdict="fits", over=.1, under=.1), 1.0, 800)
+    assert flicks.suggest(dict(verdict="high", over=.4, under=.1), None, 800) is None

@@ -661,6 +661,11 @@ def _coach_tab(cur):
             except Exception:
                 pass
         p = coach.profile(duels, stats)
+        try:
+            from check_demo import load_settings
+            mouse = load_settings()
+        except Exception:
+            mouse = {}
         if p["n_dec"] < 30:
             return ('<div class="grid">' + card("Coach", '<p class="muted">Needs more matches in this period '
                     f'(30+ decided duels, have {p["n_dec"]}).</p>', 12) + "</div>")
@@ -687,7 +692,20 @@ def _coach_tab(cur):
                            "Try raising it 5-10% and give it a week of DM."),
                    "fits": ("good", "Fits you", "Overshoots and undershoots are balanced: no reason to change it.")}[sn["verdict"]]
             p0 = lambda v: "—" if v is None else f"{v * 100:.0f}%"
-            sens = (f'<div class="co-h"><span class="pill {msg[0]}">{msg[1]}</span></div><p>{_e(msg[2])}</p>'
+            sg = flicks.suggest(sn, mouse.get("game_sens"), mouse.get("mouse_dpi"))
+            if sg and sg.get("new_sens"):
+                msg = (msg[0], msg[1], f'You overshoot far more than you stop short.' if sn["verdict"] == "high" else
+                       'You stop short and need a second movement far more than you overshoot.')
+                try_ = (f'<div class="co-try">Try <b>{sg["new_sens"]:g}</b> in game ({"−" if sn["verdict"] == "high" else "+"}'
+                        f'{sg["step"]}%): eDPI {sg["edpi"]:.0f} → {sg["new_edpi"]:.0f}, '
+                        f'{sg["cm"]:.1f} → {sg["new_cm"]:.1f} cm/360. Give it a week of deathmatch, then check again.</div>')
+            elif sg:
+                try_ = (f'<div class="co-try">Now: {sg["sens"]:g} at {sg["dpi"]:.0f} DPI · eDPI {sg["edpi"]:.0f} · '
+                        f'{sg["cm"]:.1f} cm/360.</div>')
+            else:
+                try_ = ('<p class="desc">Add your mouse DPI and in-game sensitivity under Settings › Mouse to get a '
+                        'concrete value to try.</p>' if sn["verdict"] in ("high", "low") else "")
+            sens = (f'<div class="co-h"><span class="pill {msg[0]}">{msg[1]}</span></div><p>{_e(msg[2])}</p>{try_}'
                     f'<div class="co-st">'
                     f'<div><b>{p0(sn["over"])}</b><span>overshoot</span></div>'
                     f'<div><b>{p0(sn["under"])}</b><span>undershoot</span></div>'
@@ -1198,6 +1216,7 @@ EXTRA_CSS = r"""
 .co-h{font-size:18px;font-weight:600;color:#fff;margin:0 0 8px}
 .co-ev li{margin:4px 0;color:var(--text-secondary)} .co-list li{margin-bottom:16px} .co-list p{margin:6px 0 4px}
 .co-d{font-size:12.5px;color:#7fd1c7}
+.co-try{background:rgba(127,209,199,.08);border-left:3px solid #7fd1c7;border-radius:6px;padding:10px 12px;margin:10px 0}
 .co-st{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}
 .co-st div{background:rgba(255,255,255,.04);border-radius:10px;padding:12px 14px}
 .co-st b{display:block;font-size:24px;color:#fff;font-weight:600} .co-st span{font-size:12px;color:var(--text-secondary)}
