@@ -5,7 +5,8 @@ Peek types (after Styko's peeking guide):
   info peeks   jiggle (show a shoulder, back to cover, no shot) · jump peek (in the air when he appears)
   hold         you weren't moving: he came to you
 Support: duo peek (a teammate within trade distance) · utility peek (he was flashed / hit by an HE
-just before) · dry solo (neither).
+just before) · last alive (1vX: nobody left to trade) · dry solo (teammates alive, none close).
+Off guard: his crosshair over 40° away from you when you appeared (a timing peek).
 Execution: counter-strafed = first shot under 34% of the gun's top speed, or crouched on the ground.
 
 Situation checks (the guide's "when to use"):
@@ -13,7 +14,8 @@ Situation checks (the guide's "when to use"):
   short strafe into an AWP             AWPers hold tight angles: swing wide past them
   jump peek with a rifle out           can't shoot accurately in the air: jump with knife/nade, or an SMG
   shot while still moving              counter-strafe (or crouch) before the click
-  dry solo peek                        nobody to trade and no utility: duo peek or flash it
+  dry solo peek                        teammates alive but none close, no utility, and he was watching
+                                       your angle: duo peek or flash it (1vX and timings aren't flagged)
 """
 from __future__ import annotations
 
@@ -25,6 +27,7 @@ from analysis import MAX_SPEED, accurate_speed, weapon_key
 TYPES = ["short strafe", "wide swing", "crouch peek", "donk slide", "crab walk", "jiggle", "jump peek", "hold"]
 INFO = {"jiggle", "jump peek"}
 TRADE_DIST = 600.0          # u: a teammate this close can trade (about 15 m, 2.5 s run)
+OFF_GUARD_DEG = 40.0        # his crosshair this far off you when you appeared: a timing, not a dry peek
 SPRAY_SMG = ("mac10", "tec9", "mp9", "bizon", "ppbizon")
 
 
@@ -57,6 +60,7 @@ def classify(duels, view, ticks: pd.DataFrame, events: dict, s) -> None:
     ys = ticks.pivot_table(index="tick", columns="steamid", values="Y", aggfunc="first").reindex(T)
     wpn = (ticks.set_index(["steamid", "tick"])["active_weapon_name"].sort_index()
            if "active_weapon_name" in ticks.columns else None)
+    pos = ticks.drop_duplicates(["steamid", "tick"]).set_index(["steamid", "tick"])[["X", "Y", "yaw"]].sort_index()
     bl = events.get("player_blind") if events else None
     he = events.get("he_hurts")
 
@@ -99,12 +103,13 @@ def classify(duels, view, ticks: pd.DataFrame, events: dict, s) -> None:
         d.peek = kind
 
         # support: teammate close enough to trade, or utility on him just before
-        mates = 0
+        mates, alive_mates = 0, 0
         for sid in xs.columns:
             if sid == view.player or view.team_of(sid, d.seen_tick) != view.team_of(view.player, d.seen_tick):
                 continue
             if sid in view.alive.columns and not bool(view.alive[sid].iloc[i]):
                 continue
+            alive_mates += 1
             mx, my = xs[sid].iloc[i], ys[sid].iloc[i]
             if pd.notna(mx) and np.hypot(mx - x[i], my - y[i]) <= TRADE_DIST:
                 mates += 1
@@ -115,7 +120,17 @@ def classify(duels, view, ticks: pd.DataFrame, events: dict, s) -> None:
             util = any(view.team_of(a, d.seen_tick) == view.team_of(view.player, d.seen_tick) for a in hit["attacker"])
         if not util and he is not None and len(he):
             util = bool(len(he[(he["victim"] == d.enemy) & he["tick"].between(d.seen_tick - int(2 * tps), d.seen_tick)]))
-        d.peek_support = "utility" if util else "duo" if mates else "dry solo"
+        d.peek_support = ("utility" if util else "duo" if mates else "last alive" if not alive_mates else "dry solo")
+
+        # was he watching you? angle between his view and the line to you; wide = caught off guard (timing)
+        d.enemy_aim_deg = None
+        try:
+            ex, ey, eyaw = pos.loc[(d.enemy, int(T[i]))]
+            to_me = np.degrees(np.arctan2(y[i] - ey, x[i] - ex))
+            d.enemy_aim_deg = round(float(abs((eyaw - to_me + 180) % 360 - 180)), 1)
+        except (KeyError, ValueError, TypeError):
+            pass
+        off_guard = d.enemy_aim_deg is not None and d.enemy_aim_deg > OFF_GUARD_DEG
 
         # checks
         flags = []
@@ -134,7 +149,7 @@ def classify(duels, view, ticks: pd.DataFrame, events: dict, s) -> None:
             flags.append("short into AWP")
         if kind == "jump peek" and d.first_shot_tick is not None and weapon_key(w) not in SPRAY_SMG:
             flags.append("jump shooting")
-        if kind not in ("hold", "jiggle", "jump peek") and d.peek_support == "dry solo":
+        if kind not in ("hold", "jiggle", "jump peek") and d.peek_support == "dry solo" and not off_guard:
             flags.append("dry solo")
         d.peek_flags = flags
 
@@ -151,14 +166,17 @@ def summary(duels) -> dict:
         shot = [d for d in ds if d.first_shot_tick is not None and t != "hold"]
         by[t] = dict(n=len(ds), won=rate([d.outcome == "kill" for d in ds]),
                      stopped=rate(["shot moving" not in d.peek_flags for d in shot]),
-                     supported=rate([d.peek_support != "dry solo" for d in ds]) if t != "hold" else None)
+                     supported=rate([d.peek_support in ("duo", "utility") for d in ds]) if t != "hold" else None)
     checks = {}
     for f in ("wide into 2+", "short into AWP", "jump shooting", "shot moving", "dry solo"):
         ds = [d for d in dec if f in d.peek_flags]
         if ds:
             checks[f] = dict(n=len(ds), won=rate([d.outcome == "kill" for d in ds]),
-                             ticks=[d.seen_tick for d in ds][:8])
+                             ticks=[(d.seen_tick, d.outcome == "kill") for d in
+                                       sorted(ds, key=lambda d: d.outcome == "kill")][:8])
     peeks = [d for d in dec if d.peek != "hold"]
-    sup = {k: [d for d in peeks if d.peek_support == k] for k in ("dry solo", "duo", "utility")}
+    sup = {k: [d for d in peeks if d.peek_support == k] for k in ("dry solo", "duo", "utility", "last alive")}
+    og = [d for d in peeks if (getattr(d, "enemy_aim_deg", None) or 0) > OFF_GUARD_DEG]
     return dict(types=by, checks=checks, n_peeks=len(peeks),
+                off_guard=dict(n=len(og), won=rate([d.outcome == "kill" for d in og])),
                 support={k: dict(n=len(v), won=rate([d.outcome == "kill" for d in v])) for k, v in sup.items() if v})

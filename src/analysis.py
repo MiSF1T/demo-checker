@@ -85,6 +85,7 @@ class Duel:
     peek_support: str = ""          # duo / utility / dry solo
     peek_flags: list[str] = field(default_factory=list)
     enemy_weapon: str = ""
+    enemy_aim_deg: float | None = None   # his crosshair's angle off you at sighting
 
     def row(self) -> dict:
         d = asdict(self)

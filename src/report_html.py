@@ -802,7 +802,7 @@ def squad_section(m, replay):
 
 
 # Bump when the report page changes (layout, wording, thresholds, colours): reports re-render from saved data.
-RENDER_VERSION = 18
+RENDER_VERSION = 19
 ICON_DOWNLOAD = True        # buy-panel icons: may download into cache/icons (check_demo --offline turns this off)
 
 
@@ -944,8 +944,8 @@ PEEK_CHECKS = {
                        "Swing wide past him, jiggle for the shot, or flash it."),
     "jump shooting": ("Shooting in the air", "Jump peeks are for info: no rifle is accurate in the air. "
                       "Jump to look, then take the fight on the ground."),
-    "dry solo": ("Dry peek, no trade", "No teammate close enough to trade and no flash or HE on him. "
-                 "Peek with someone right behind, or pop utility first."),
+    "dry solo": ("Dry peek, no trade", "Teammates alive but none close enough to trade, no flash or HE, "
+                 "and he was watching your angle. Peek with someone right behind, or pop utility first."),
 }
 
 
@@ -965,24 +965,28 @@ def peek_card(duels, replay) -> str:
                      p0(v["stopped"]), p0(v["supported"])])
     tbl = table(["Peek", "", "Fights", "Won", "Stopped first", "Trade or utility"], rows, num_cols=(2, 3, 4, 5))
     sup = sm.get("support") or {}
-    sup_lab = {"dry solo": "Dry, alone", "duo": "Teammate in trade range", "utility": "Behind a flash / HE"}
+    sup_lab = {"dry solo": "Dry, teammates far", "duo": "Teammate in trade range", "utility": "Behind a flash / HE",
+               "last alive": "Last alive (1vX)"}
     sup_rows = [(sup_lab[k], v["won"], f'{p0(v["won"])} of {v["n"]}', grade(v["won"], .55, .45)) for k, v in sup.items()]
+    og = sm.get("off_guard") or {}
+    og_txt = (f'<p class="desc">Caught off guard (his crosshair over 40° away from you): <b>{og["n"]}</b> peeks, '
+              f'won {p0(og["won"])}. Dry peeks on a timing like these aren\'t flagged.</p>' if og.get("n") else "")
     by = {d.seen_tick: d for d in duels}
     checks = ""
     for f, v in sorted(sm["checks"].items(), key=lambda kv: -kv[1]["n"]):
         h, why = PEEK_CHECKS[f]
         jumps = ('<span class="jumps">' + "".join(
             f'<button type="button" class="rw" onclick="rpJump({t})" title="Watch in the 2D review">▶ '
-            f'{_e((by[t].enemy_name or "")[:10])}</button>' for t in v["ticks"]) + "</span>") if replay else ""
+            f'{"✓" if won else "✗"} {_e((by[t].enemy_name or "")[:10])}</button>' for t, won in v["ticks"]) + "</span>") if replay else ""
         checks += (f'<li><b>{_e(h)}</b> <span class="muted">× {v["n"]}, won {p0(v["won"])}</span>'
                    f'<div class="muted pk-why">{_e(why)}</div>{jumps}</li>')
     checks = f'<ul class="plain pk-list">{checks}</ul>' if checks else '<p class="muted">No peek mistakes flagged.</p>'
     return (card("Your peeks", tbl + '<p class="desc">Kill peeks: short strafe, wide swing, crouch peek, Donk slide, crab walk. '
                  'Info peeks: jiggle, jump. Stopped first = first bullet under 34% of the gun\'s top speed, or crouched.</p>', 8,
                  sub=f'{sm["n_peeks"]} fights you peeked into, by how you peeked')
-            + card("Peek support", hbars(sup_rows) if sup_rows else '<p class="muted">No peeks.</p>', 4,
+            + card("Peek support", (hbars(sup_rows) if sup_rows else '<p class="muted">No peeks.</p>') + og_txt, 4,
                    sub="won %, by what backed the peek")
-            + card("Peeks to fix", checks, 12, sub="when the peek didn't suit the situation · ▶ opens it in the 2D review"))
+            + card("Peeks to fix", checks, 12, sub="when the peek didn't suit the situation · lost fights first · ▶ opens it in the 2D review"))
 
 
 def team_matrix(m: dict) -> dict | None:
