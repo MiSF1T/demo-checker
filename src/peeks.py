@@ -130,6 +130,13 @@ def classify(duels, view, ticks: pd.DataFrame, events: dict, s) -> None:
             d.enemy_aim_deg = round(float(abs((eyaw - to_me + 180) % 360 - 180)), 1)
         except (KeyError, ValueError, TypeError):
             pass
+        try:
+            j = view.idx(d.seen_tick - int(0.1 * tps))
+            ex0, ey0, _ = pos.loc[(d.enemy, int(T[j]))]
+            ex1, ey1, _ = pos.loc[(d.enemy, int(T[i]))]
+            d.enemy_speed = round(float(np.hypot(ex1 - ex0, ey1 - ey0) / max(1, T[i] - T[j]) * tps), 1)
+        except (KeyError, ValueError, TypeError):
+            d.enemy_speed = None
         off_guard = d.enemy_aim_deg is not None and d.enemy_aim_deg > OFF_GUARD_DEG
 
         # checks

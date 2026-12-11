@@ -644,6 +644,72 @@ def squad_together(cur, player, bench: str | None = None) -> str:
             + right + wrong + spacing + sup + members + sparks)
 
 
+def _coach_tab(cur):
+    """Coach: aim style that fits, sensitivity hint, what is clearly holding you back (needs many duels)."""
+    from report_html import card
+    try:
+        import coach
+        import flicks
+        from analysis import load_duels
+        duels, stats = [], []
+        for x in cur:
+            if x["path"].name != "stats.json":
+                continue
+            duels += load_duels(x["path"].parent / "duels.csv")
+            try:
+                stats.append(json.loads(x["path"].read_text(encoding="utf-8")))
+            except Exception:
+                pass
+        p = coach.profile(duels, stats)
+        if p["n_dec"] < 30:
+            return ('<div class="grid">' + card("Coach", '<p class="muted">Needs more matches in this period '
+                    f'(30+ decided duels, have {p["n_dec"]}).</p>', 12) + "</div>")
+        sty = coach.aim_style(p)
+        if sty:
+            ev = "".join(f"<li>{_e(x)}</li>" for x in sty["evidence"])
+            close = ' <span class="pill">close call</span>' if sty["margin"] < .1 else ""
+            style_c = card("Aim style that fits you", f'<div class="co-h">{_e(sty["title"])}{close}</div>'
+                           f'<p>{_e(sty["how"])}</p><ul class="plain co-ev">{ev}</ul>'
+                           f'<p class="desc">Picked from your own numbers, not the best style in general: play to your '
+                           f'strengths, practise your weaknesses. Less suited: {_e(", ".join(sty["work_on"]))}.</p>', 6)
+        else:
+            style_c = card("Aim style that fits you", '<p class="muted">Needs 60+ decided duels.</p>', 6)
+        sn = flicks.sensitivity(duels)
+        if not sn:
+            sens = '<p class="muted">No flick data yet: re-analyse your demos to measure overshoots and undershoots.</p>'
+        elif sn["verdict"] is None:
+            sens = f'<p class="muted">{sn["n"]} measured flicks; needs 15+ for a hint.</p>'
+        else:
+            msg = {"high": ("warning", "Probably too high",
+                            "You overshoot far more than you stop short. Try lowering it 5-10% and give it a week of DM."),
+                   "low": ("warning", "Probably too low",
+                           "You stop short and need a second movement far more than you overshoot. "
+                           "Try raising it 5-10% and give it a week of DM."),
+                   "fits": ("good", "Fits you", "Overshoots and undershoots are balanced: no reason to change it.")}[sn["verdict"]]
+            p0 = lambda v: "—" if v is None else f"{v * 100:.0f}%"
+            sens = (f'<div class="co-h"><span class="pill {msg[0]}">{msg[1]}</span></div><p>{_e(msg[2])}</p>'
+                    f'<div class="co-st">'
+                    f'<div><b>{p0(sn["over"])}</b><span>overshoot</span></div>'
+                    f'<div><b>{p0(sn["under"])}</b><span>undershoot</span></div>'
+                    f'<div><b>{p0(sn["clean"])}</b><span>clean</span></div></div>'
+                    f'<p class="desc">{sn["n"]} flicks of 5°+ onto an enemy who wasn\'t moving much on your screen. '
+                    f'One change at a time; tiredness and new setups also cause overshoots.</p>')
+        sens_c = card("Sensitivity check", sens, 6, sub="from overshoots and undershoots in fights")
+        fs = coach.findings(p)
+        if fs:
+            items = "".join(f'<li><b>{_e(f["title"])}</b><div class="muted">{_e(f["evidence"])}</div>'
+                            f'<p>{_e(f["guide"])}</p><div class="co-d">Practice: {_e(f["drill"])}</div></li>' for f in fs)
+            fix = f'<ul class="plain co-list">{items}</ul><p class="desc">{_e(coach.ROUTINE)}</p>'
+        else:
+            fix = '<p class="muted">Nothing stands out clearly over this period.</p>'
+        st_ = "".join(f"<li>{_e(x)}</li>" for x in coach.strengths(p)) or "<li class='muted'>None clear yet.</li>"
+        return ('<div class="grid">' + style_c + sens_c
+                + card("What's holding you back", fix, 8, sub="only shown when the gap is clear over many duels")
+                + card("Strengths", f'<ul class="plain co-ev">{st_}</ul>', 4) + "</div>")
+    except Exception as e:
+        return '<div class="grid">' + card("Coach", f'<p class="muted">Coach tab failed: {_e(e)}</p>', 12) + "</div>"
+
+
 def _tactics_tab(cur):
     try:
         import tactics
@@ -1085,7 +1151,7 @@ def render(title, period_txt, prev_txt, cur, prev, profile, player_name):
                    + '</div>')
 
     tabs = [("overview", "Overview", overview), ("trends", "Trends", trends), ("metrics", "All metrics", metrics),
-            ("maps", "Maps", maps_tab(cur)), ("squad", "Squad", _squad_tab(cur)), ("tactics", "Tactics", _tactics_tab(cur)),
+            ("maps", "Maps", maps_tab(cur)), ("squad", "Squad", _squad_tab(cur)), ("tactics", "Tactics", _tactics_tab(cur)), ("coach", "Coach", _coach_tab(cur)),
             ("matches", "Matches", matches_tab)]
     tabs = [x for x in tabs if x[2] is not None]
     nav = "".join(f'<button role="tab" type="button" data-tab="{k}" aria-selected="{"true" if i == 0 else "false"}">{lab}</button>'
@@ -1129,6 +1195,12 @@ def render(title, period_txt, prev_txt, cur, prev, profile, player_name):
 
 
 EXTRA_CSS = r"""
+.co-h{font-size:18px;font-weight:600;color:#fff;margin:0 0 8px}
+.co-ev li{margin:4px 0;color:var(--text-secondary)} .co-list li{margin-bottom:16px} .co-list p{margin:6px 0 4px}
+.co-d{font-size:12.5px;color:#7fd1c7}
+.co-st{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0}
+.co-st div{background:rgba(255,255,255,.04);border-radius:10px;padding:12px 14px}
+.co-st b{display:block;font-size:24px;color:#fff;font-weight:600} .co-st span{font-size:12px;color:var(--text-secondary)}
 .lead{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;text-align:left}
 .ld{display:flex;gap:12px;align-items:center;background:var(--panel-2);padding:10px 12px;min-width:0}
 .ld-av{width:42px;height:42px;flex:none;display:grid;place-items:center;background:linear-gradient(135deg,#f2c14e,#b8862c);color:#1a1206;font-weight:800;font-size:15px}

@@ -358,6 +358,11 @@ def _peeks(duels, view, ticks, hurts, events, s):
         peeks.classify(duels, view, ticks, ev, s)
     except Exception as e:
         print(f"  (peek analysis skipped: {e})")
+    try:
+        import flicks
+        flicks.classify(duels, view, s)
+    except Exception as e:
+        print(f"  (flick analysis skipped: {e})")
 
 
 def save_replay(folder: Path, replay):
