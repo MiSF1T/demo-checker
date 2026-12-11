@@ -80,10 +80,16 @@ class Duel:
     seen_to_damage_ms: float | None = None
     seen_to_kill_ms: float | None = None
     first_to_damage: bool | None = None
+    # how you peeked (peeks.py)
+    peek: str = ""                  # short strafe / wide swing / crouch peek / donk slide / crab walk / jiggle / jump peek / hold
+    peek_support: str = ""          # duo / utility / dry solo
+    peek_flags: list[str] = field(default_factory=list)
+    enemy_weapon: str = ""
 
     def row(self) -> dict:
         d = asdict(self)
         d["flags"] = ";".join(self.flags)
+        d["peek_flags"] = ";".join(self.peek_flags)
         return d
 
 
@@ -448,7 +454,8 @@ def load_duels(path) -> list[Duel]:
     p = Path(path)
     if not p.exists() or p.stat().st_size == 0:
         return []
-    df = pd.read_csv(p, dtype={"enemy": str, "enemy_name": str, "place": str, "flags": str}, float_precision="round_trip")
+    df = pd.read_csv(p, dtype={"enemy": str, "enemy_name": str, "place": str, "flags": str, "peek_flags": str,
+                               "peek": str, "peek_support": str, "enemy_weapon": str}, float_precision="round_trip")
     fs = {f.name: str(f.type) for f in dataclasses.fields(Duel)}
     out = []
     for r in df.to_dict("records"):
@@ -458,13 +465,13 @@ def load_duels(path) -> list[Duel]:
                 continue
             if isinstance(v, float) and v != v:
                 v = None
-            if k == "flags":
+            if k in ("flags", "peek_flags"):
                 v = [x for x in str(v or "").split(";") if x]
             elif v is not None and "int" in fs[k] and "float" not in fs[k]:
                 v = int(v)
             elif v is not None and fs[k].startswith("bool"):
                 v = bool(v)
-            elif k in ("enemy", "enemy_name", "place", "weapon", "outcome"):
+            elif k in ("enemy", "enemy_name", "place", "weapon", "outcome", "peek", "peek_support", "enemy_weapon"):
                 v = "" if v is None else str(v)
             if v is None and fs[k] in ("str", "float", "int", "bool"):
                 continue                                    # keep the dataclass default

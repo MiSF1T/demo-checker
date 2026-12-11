@@ -79,7 +79,15 @@ def shot_table(view: View, fires: pd.DataFrame, hurts: pd.DataFrame, s: Settings
 
     ids = [view.idx(t) for t in f["tick"]]
     f["speed"] = [float(view.speed[i]) for i in ids]
-    f["moving"] = [sp > accurate_speed(w, s) for sp, w in zip(f["speed"], f["weapon"])]
+    # moving = over 34% of the gun's top speed; crouched on the ground counts as stopped
+    duck = np.zeros(len(view.ticks))
+    for c in ("duck_amount", "ducked"):
+        if c in view.me.columns:
+            duck = np.maximum(duck, pd.to_numeric(view.me[c].replace({True: 1, False: 0}), errors="coerce").fillna(0).to_numpy(float))
+    z = pd.to_numeric(view.me["Z"], errors="coerce").ffill().fillna(0).to_numpy(float)
+    dz = np.abs(np.diff(z, prepend=z[0]))
+    f["crouched"] = [bool(duck[i] > 0.5 and dz[max(0, i - 2):i + 3].max() < 2.5) for i in ids]
+    f["moving"] = [sp > accurate_speed(w, s) and not c for sp, w, c in zip(f["speed"], f["weapon"], f["crouched"])]
     # the demo's line-of-sight flag is approximate and lags: count a shot as "spotted" if an
     # enemy was in sight at any point in the last 0.5 s (also covers the killing shot)
     look = max(3, int(0.5 * s.tickrate))

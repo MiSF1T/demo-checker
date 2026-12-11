@@ -802,7 +802,7 @@ def squad_section(m, replay):
 
 
 # Bump when the report page changes (layout, wording, thresholds, colours): reports re-render from saved data.
-RENDER_VERSION = 17
+RENDER_VERSION = 18
 ICON_DOWNLOAD = True        # buy-panel icons: may download into cache/icons (check_demo --offline turns this off)
 
 
@@ -923,6 +923,66 @@ def tilt_card(tc: dict) -> str:
     return (f'<section class="card s12 tilt"><div class="cb"><div class="tc-k">Tilt check</div><h2>Chasing results to feel confident</h2>'
             f'<p class="desc">Do setbacks change your next fights? Compares what you do after losing with what you do after winning.</p>'
             f'<div class="tc-g">{body}</div>{fix}</div></section>')
+
+
+PEEK_INFO = {
+    "short strafe": "a step out and back: clears one held angle at a time",
+    "wide swing": "full-speed swing past the angle: beats tight holds and AWPs",
+    "crouch peek": "out, stop, crouch and shoot: off the usual head level",
+    "donk slide": "spraying while crouch-moving: close range, SMG/rifle spray",
+    "crab walk": "crouch-walking into the angle: slow but quiet and low",
+    "jiggle": "info peek: shoulder out and straight back, no shot",
+    "jump peek": "in the air when he appears: info or a bait for the AWP",
+    "hold": "you weren't moving: he came to you",
+}
+PEEK_CHECKS = {
+    "shot moving": ("Shot before stopping", "First bullet above 34% of the gun's top speed and not crouched. "
+                    "Counter-strafe (or crouch) before the click."),
+    "wide into 2+": ("Wide swing into 2+ enemies", "Swinging wide shows you to everyone at once. "
+                     "Slice the angles one by one with short strafes."),
+    "short into AWP": ("Short peek into an AWP", "An AWPer holding a tight angle wins short peeks. "
+                       "Swing wide past him, jiggle for the shot, or flash it."),
+    "jump shooting": ("Shooting in the air", "Jump peeks are for info: no rifle is accurate in the air. "
+                      "Jump to look, then take the fight on the ground."),
+    "dry solo": ("Dry peek, no trade", "No teammate close enough to trade and no flash or HE on him. "
+                 "Peek with someone right behind, or pop utility first."),
+}
+
+
+def peek_card(duels, replay) -> str:
+    import peeks
+    if not any(getattr(d, "peek", "") for d in duels):
+        return ""
+    sm = peeks.summary(duels)
+    if not sm["types"]:
+        return ""
+    p0 = lambda v: "—" if v is None else f"{v * 100:.0f}%"
+    rows = []
+    for k, v in sm["types"].items():
+        rows.append([f'<b>{_e(k.capitalize())}</b>' + (' <span class="pill">info</span>' if k in peeks.INFO else ""),
+                     f'<span class="muted">{_e(PEEK_INFO[k])}</span>', str(v["n"]),
+                     f'<span class="{grade(v["won"], .55, .45) if v["n"] >= 3 else ""}">{p0(v["won"])}</span>',
+                     p0(v["stopped"]), p0(v["supported"])])
+    tbl = table(["Peek", "", "Fights", "Won", "Stopped first", "Trade or utility"], rows, num_cols=(2, 3, 4, 5))
+    sup = sm.get("support") or {}
+    sup_lab = {"dry solo": "Dry, alone", "duo": "Teammate in trade range", "utility": "Behind a flash / HE"}
+    sup_rows = [(sup_lab[k], v["won"], f'{p0(v["won"])} of {v["n"]}', grade(v["won"], .55, .45)) for k, v in sup.items()]
+    by = {d.seen_tick: d for d in duels}
+    checks = ""
+    for f, v in sorted(sm["checks"].items(), key=lambda kv: -kv[1]["n"]):
+        h, why = PEEK_CHECKS[f]
+        jumps = ('<span class="jumps">' + "".join(
+            f'<button type="button" class="rw" onclick="rpJump({t})" title="Watch in the 2D review">▶ '
+            f'{_e((by[t].enemy_name or "")[:10])}</button>' for t in v["ticks"]) + "</span>") if replay else ""
+        checks += (f'<li><b>{_e(h)}</b> <span class="muted">× {v["n"]}, won {p0(v["won"])}</span>'
+                   f'<div class="muted pk-why">{_e(why)}</div>{jumps}</li>')
+    checks = f'<ul class="plain pk-list">{checks}</ul>' if checks else '<p class="muted">No peek mistakes flagged.</p>'
+    return (card("Your peeks", tbl + '<p class="desc">Kill peeks: short strafe, wide swing, crouch peek, Donk slide, crab walk. '
+                 'Info peeks: jiggle, jump. Stopped first = first bullet under 34% of the gun\'s top speed, or crouched.</p>', 8,
+                 sub=f'{sm["n_peeks"]} fights you peeked into, by how you peeked')
+            + card("Peek support", hbars(sup_rows) if sup_rows else '<p class="muted">No peeks.</p>', 4,
+                   sub="won %, by what backed the peek")
+            + card("Peeks to fix", checks, 12, sub="when the peek didn't suit the situation · ▶ opens it in the 2D review"))
 
 
 def team_matrix(m: dict) -> dict | None:
@@ -1221,8 +1281,12 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
         tilt = tilt_card(tilt_check(m, duels))
     except Exception:
         tilt = ""
+    try:
+        pk = peek_card(duels, replay)
+    except Exception:
+        pk = ""
     duels_tab = (
-        '<div class="grid">' + tilt
+        '<div class="grid">' + tilt + pk
         + card("Duel win %", f'<div class="big-n"><b class="{grade(dw["rate"], .55, .45)}">{pct(dw["rate"])}</b>'
                              f'<span>{dw["wins"]} of {dw["n"]} decided duels won</span></div>'
                + hbars([wr_row("Peeking (you moving)", du["peek"]), wr_row("Holding (you still)", du["hold"])]), 4)
@@ -1663,6 +1727,7 @@ BARS_CSS = r"""
 .tm-z p{margin:0;font-size:14px;line-height:1.5;color:#dce6ee} .tm-z .tm-you{margin-top:8px;font-size:12px;font-weight:700;color:#fff}
 .tm-f{margin:12px 0 0;font-size:13px;color:#cfdbe4} .tm-f b{color:#fff}
 @media(max-width:900px){.tm-g{grid-template-columns:1fr}}
+.pk-list li{margin-bottom:10px} .pk-why{font-size:12px;margin:2px 0 4px}
 .tilt{border-left:3px solid var(--c-crit)} .tc-k{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#e5534b;margin-bottom:4px}
 .tilt h2{font-size:22px;margin:0 0 4px;color:#fff}
 .tc-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
