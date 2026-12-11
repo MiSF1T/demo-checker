@@ -71,6 +71,8 @@ body{overflow-x:hidden}
 .side{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:18px;padding:22px 14px;
 background:linear-gradient(180deg,rgba(10,20,32,.92),rgba(10,20,32,.75));border-right:1px solid var(--border);backdrop-filter:blur(8px)}
 .vers{position:fixed;top:8px;right:14px;z-index:5;font-size:11px;color:var(--text-secondary);opacity:.75;pointer-events:auto;user-select:text}
+.trash{background:none;border:0;color:var(--text-secondary);cursor:pointer;padding:4px;margin-left:10px;border-radius:6px;display:inline-flex;opacity:.7}
+.trash:hover{color:#e5534b;opacity:1;background:rgba(229,83,75,.1)}
 .brand{display:flex;gap:10px;align-items:center;padding:0 8px}
 .logo{width:38px;height:38px;border-radius:8px;display:grid;place-items:center;font-size:20px;color:#fff;
 background:linear-gradient(135deg,#35adbd,#2a6fd6 55%,#7a1c2a)}
@@ -283,7 +285,7 @@ function renderProgress(){const pp=S.progress, n=S.matches.length;
   <div class="grid">${card('New progress report',`<div class="period">${opts.map(o=>`<button ${n?'':'disabled'} onclick="run(${o[0]==='all'?"{action:'progress',all:true}":`{action:'progress',days:${o[0]}}`})"><b>${o[1]}</b><span>${o[0]==='all'?'every match':'vs the '+o[1]+' before'}</span></button>`).join('')}</div>
    <div class="row" style="margin-top:14px"><div class="field" style="margin:0"><label>From</label><input type="date" id="p-from"></div>
    <div class="field" style="margin:0"><label>To</label><input type="date" id="p-to"></div><button class="btn ghost" style="align-self:end" onclick="customProg()">Custom period</button></div>`,7)}
-  ${card('Saved progress reports',pp.length?`<ul class="dirs">${pp.map((x,i)=>`<li><span class="grow">${i==0?'<span class="pill good">latest</span> ':''}${esc(x.name)}</span><a href="${esc(x.url)}" target="_blank" rel="noopener">open →</a><button class="btn sm ghost" title="Delete this report" onclick="delProg([${i}])">Delete</button></li>`).join('')}</ul>
+  ${card('Saved progress reports',pp.length?`<ul class="dirs">${pp.map((x,i)=>`<li><span class="grow">${i==0?'<span class="pill good">latest</span> ':''}${esc(x.name)}</span><a href="${esc(x.url)}" target="_blank" rel="noopener">open →</a><button class="trash" title="Delete this report" aria-label="Delete this report" onclick="delProg([${i}])"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button></li>`).join('')}</ul>
    ${pp.length>1?`<div class="row" style="margin-top:10px"><button class="btn sm ghost" onclick="delProg(S.progress.map((_,i)=>i).slice(1))">Delete all but the latest</button></div>`:''}
    <p class="note">Only the saved pages are deleted: your match reports stay, and you can make a new progress report any time.</p>`:'<div class="empty">None yet.</div>',5)}</div>`;}
 window.delProg=async idx=>{const files=idx.map(i=>S.progress[i]?.file).filter(Boolean);if(!files.length)return;
