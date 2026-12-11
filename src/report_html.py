@@ -1125,7 +1125,8 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
                         "First-bullet hit rate when you were stopped"),
                        ("Moving", a.get("moving_first_acc"), pct(a.get("moving_first_acc")) + " hit", "critical", None,
                         "First-bullet hit rate when you were still moving")])
-        + f'<p class="desc">First-bullet hit rate when stopped vs moving (faster than {m["settings"]["accurate_speed"]:.0f} u/s). '
+        + f'<p class="desc">First-bullet hit rate when stopped vs moving (faster than 34% of the gun\'s top speed, e.g. 73 u/s with an AK, 82 with a pistol: '
+            f'below that the first shot is fully accurate even while still sliding). '
           'The gap is what counter-strafing is worth to you.</p>') if a else '<p class="muted">No shots.</p>'
     cp_body = ('<div class="cp">' + crosshair_target(cp) + '<div class="stats one">'
                + stat("Median distance", f'{cp["median_deg"]:.1f}°', "to the head at first sight")

@@ -6,7 +6,10 @@
    time comes straight from Valve's matchmaking servers.
 3. "file": the demo file's modified time. This is when the demo was downloaded, not
    played, so it's only a fallback.
-The number inside Valve's own file names is NOT a time and is ignored.
+4. "estimated": a "file" date replaced by one worked out from the match ID. Valve's match IDs
+   (the 21-digit number in the file name) grow with time, so a match placed between two matches
+   with known dates gets an interpolated date. Never later than the download date.
+The second number in Valve's file names is NOT a time and is ignored.
 """
 from __future__ import annotations
 
@@ -107,6 +110,8 @@ def fix_dates(results: Path = Path("results"), demos: list[Path] | None = None, 
         if dem is None:
             continue
         when, how = match_time(dem)
+        if how == "file" and mt.get("time_source") == "estimated":
+            continue                                   # keep the date worked out from the match ID
         new_iso = when.isoformat(timespec="minutes")
         if mt.get("time") == new_iso and mt.get("time_source") == how:
             continue
@@ -119,4 +124,115 @@ def fix_dates(results: Path = Path("results"), demos: list[Path] | None = None, 
         fixed += 1
         if verbose:
             print(f"  date fixed: {dem.name} -> {when:%d %b %Y %H:%M} ({how})")
+    return fixed + tidy_reports(results, verbose)
+
+
+_MID = re.compile(r"(?<!\d)(\d{21})(?!\d)")
+
+
+def match_id(demo_name: str | None) -> str | None:
+    """Valve's match ID from a demo file name (match730_<id>_..., <id>_....dem), or None."""
+    m = _MID.search(demo_name or "")
+    return m.group(1) if m else None
+
+
+def _reports(results: Path):
+    import json
+    for f in sorted(results.glob("*/stats.json")):
+        if f.parent.name.startswith("_"):
+            continue
+        try:
+            yield f, json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+
+
+def dedupe_reports(results: Path = Path("results"), verbose=True) -> int:
+    """The same match analysed from two demo files (match730_<id>_….dem and <id>_….dem): keep one
+    report, move the others to results/_duplicates/ (nothing is deleted)."""
+    groups: dict[str, list] = {}
+    for f, s in _reports(results):
+        mid = match_id((s.get("match") or {}).get("demo"))
+        if mid:
+            groups.setdefault(mid, []).append((f, s))
+    moved = 0
+    for mid, xs in groups.items():
+        if len(xs) < 2:
+            continue
+        rank = lambda fs: ((fs[1].get("match") or {}).get("time_source") in ("info", "gc"),
+                           fs[1].get("analysis_version", 1), fs[0].stat().st_mtime)
+        xs.sort(key=rank, reverse=True)
+        dup = results / "_duplicates"
+        dup.mkdir(exist_ok=True)
+        for f, _ in xs[1:]:
+            target, i = dup / f.parent.name, 2
+            while target.exists():
+                target, i = dup / f"{f.parent.name}_{i}", i + 1
+            try:
+                f.parent.rename(target)
+                moved += 1
+                if verbose:
+                    print(f"  duplicate of {xs[0][0].parent.name}: {f.parent.name} moved to _duplicates/")
+            except OSError:
+                pass
+    return moved
+
+
+def estimate_dates(results: Path = Path("results"), verbose=True) -> int:
+    """Replace download dates ("file") with a date interpolated from the match ID between matches
+    whose real date is known. Capped at the download date (a match is played before it's downloaded)."""
+    import json
+    known, todo = [], []
+    for f, s in _reports(results):
+        mt = s.get("match") or {}
+        mid = match_id(mt.get("demo"))
+        if not mid or not mt.get("time"):
+            continue
+        try:
+            when = dt.datetime.fromisoformat(mt["time"])
+        except ValueError:
+            continue
+        if mt.get("time_source") in ("info", "gc"):
+            known.append((int(mid), when.timestamp()))
+        elif mt.get("time_source") == "file":
+            todo.append((f, s, int(mid), when))
+    if len(known) < 2 or not todo:
+        return 0
+    known.sort()
+    ids = [k for k, _ in known]
+    fixed = 0
+    for f, s, mid, filetime in todo:
+        import bisect
+        i = bisect.bisect_left(ids, mid)
+        a, b = (known[i - 1], known[i]) if 0 < i < len(known) else (known[0], known[1]) if i == 0 else (known[-2], known[-1])
+        if b[0] == a[0]:
+            continue
+        ts = a[1] + (mid - a[0]) * (b[1] - a[1]) / (b[0] - a[0])
+        when = min(dt.datetime.fromtimestamp(ts), filetime).replace(second=0, microsecond=0)
+        mt = s["match"]
+        mt.update(time=when.isoformat(timespec="minutes"), time_source="estimated")
+        f.write_text(json.dumps(s, indent=2), encoding="utf-8")
+        mapname = mt.get("map") or re.sub(r"^\d{4}-\d{2}-\d{2}_\d{4}_", "", f.parent.name)
+        target, folder = results / f"{when:%Y-%m-%d_%H%M}_{mapname}", f.parent
+        if target != folder and not target.exists():
+            try:
+                folder.rename(target)
+                folder = target
+            except OSError:
+                pass
+        try:                                           # the page shows the date: rebuild it
+            import rerender
+            if (folder / "report.html").exists():
+                rerender.render_folder(folder)
+        except Exception:
+            pass
+        fixed += 1
+        if verbose:
+            print(f"  date estimated from match ID: {mt.get('demo')} -> {when:%d %b %Y %H:%M}")
     return fixed
+
+
+def tidy_reports(results: Path = Path("results"), verbose=True) -> int:
+    if not results.exists():
+        return 0
+    return dedupe_reports(results, verbose) + estimate_dates(results, verbose)

@@ -80,13 +80,18 @@ def import_reports(zpath: Path, results: Path = RESULTS, log=print) -> dict:
             for f in sorted(src_root.glob("*_stats.json")) + sorted(src_root.glob("*_duels.csv")):
                 if not (results / f.name).exists():
                     shutil.copy2(f, results / f.name)
-            have = {}                                     # demo file -> its report folder here
+            from match_time import match_id
+            have = {}                                     # demo file / match ID -> its report folder here
             for f in _match_dirs(results):
-                have.setdefault(_stats(f).get("match", {}).get("demo"), f)
+                demo = _stats(f).get("match", {}).get("demo")
+                have.setdefault(demo, f)
+                if match_id(demo):
+                    have.setdefault("id:" + match_id(demo), f)
             for d in _match_dirs(src_root):
                 new = _stats(d)
                 demo = new.get("match", {}).get("demo")
-                here = have.get(demo) if demo else (results / d.name if (results / d.name).exists() else None)
+                here = (have.get(demo) or have.get("id:" + (match_id(demo) or "-"))) if demo else \
+                    (results / d.name if (results / d.name).exists() else None)
                 if here is None:
                     target, i = results / d.name, 2        # free name (same minute and map can happen)
                     while target.exists():
@@ -111,6 +116,11 @@ def import_reports(zpath: Path, results: Path = RESULTS, log=print) -> dict:
             shutil.rmtree(tmp, ignore_errors=True)
     log(f"{added} added, {updated} updated (newer analysis), {same} already here, {kept} kept (yours is as new or newer).")
     if added or updated:
+        try:
+            from match_time import tidy_reports
+            tidy_reports(results, verbose=False)
+        except Exception:
+            pass
         try:
             import rerender
             done, failed = rerender.rerender_all(results, log=log)

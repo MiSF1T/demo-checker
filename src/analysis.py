@@ -44,7 +44,8 @@ class Settings:
     use_spotted: bool = True        # use the demo's spotted mask (line of sight)
     peek_speed: float = 100.0       # u/s at sighting above which you count as the peeker
     burst_gap_s: float = 0.20       # gap between shots that starts a new burst
-    accurate_speed: float = 75.0    # u/s; shooting faster than this = moving shot
+    accurate_speed: float = 75.0    # u/s; fallback when the weapon's max speed is unknown (34% of a rifle's)
+    accurate_share: float = 0.34    # a first shot is accurate below 34% of the weapon's max speed
     trade_window_s: float = 5.0
 
 
@@ -101,6 +102,24 @@ def _angles(px, py, pz, ex, ey, ez, height):
     pitch = -np.degrees(np.arctan2(dz, horiz))
     dist = np.sqrt(horiz ** 2 + dz ** 2)
     return yaw, pitch, dist
+
+
+# run speed with each weapon in hand (u/s, CS2 weapon data); accurate below accurate_share of it
+MAX_SPEED = {
+    "ak47": 215, "m4a4": 225, "m4a1": 225, "m4a1s": 225, "m4a1silencer": 225, "m4a1_silencer": 225, "famas": 220, "galilar": 215,
+    "aug": 220, "sg553": 210, "sg556": 210, "awp": 200, "ssg08": 230, "g3sg1": 215, "scar20": 215,
+    "mp9": 240, "mac10": 240, "mp7": 220, "mp5sd": 235, "ump45": 230, "p90": 230, "ppbizon": 240, "bizon": 240,
+    "nova": 220, "xm1014": 215, "mag7": 225, "sawedoff": 210, "negev": 150, "m249": 195,
+    "glock": 240, "glock18": 240, "usps": 240, "uspsilencer": 240, "usp_silencer": 240, "hkp2000": 240, "p2000": 240, "p250": 240,
+    "fiveseven": 240, "tec9": 240, "cz75a": 240, "cz75auto": 240, "elite": 240, "dualberettas": 240,
+    "deagle": 230, "deserteagle": 230, "revolver": 220, "r8revolver": 220,
+}
+
+
+def accurate_speed(weapon: str, s: "Settings") -> float:
+    """Speed under which a shot with this weapon is accurate (34% of its max speed; 81.6 u/s with a pistol)."""
+    v = MAX_SPEED.get(weapon_key(weapon) if weapon else "")
+    return v * s.accurate_share if v else s.accurate_speed
 
 
 def weapon_key(w) -> str:

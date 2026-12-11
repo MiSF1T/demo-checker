@@ -232,7 +232,7 @@ Also needs **Node.js** (LTS, nodejs.org). Valve deletes demos after a while, so 
 | Term | Meaning |
 |---|---|
 | **Hit** | A bullet that damaged an enemy (bursts = shots < 0.2 s apart) |
-| **Moving** | Faster than 75 units/s when you fire |
+| **Moving** | Faster than 34% of your gun's top speed when you fire (73 u/s with an AK, 77 with an M4, 82 with a pistol). Below that the first shot is fully accurate even while still sliding, which is what a good counter-strafe hits |
 | **HE / fire worked well** | 40+ / 30+ damage to enemies |
 | **Squad** | The friends in *Settings › Your squad*. Only while that list is empty, a guess: teammates who were on your team in other matches you checked · randoms excluded |
 | **Spacing** | Distance to the nearest living teammate when you die, in metres and rifle run time: under 8 m (<1.5 s) close · 8–23 m (1.5–4 s) trade range · 23–38 m (4–7 s) far · more = alone. 1 game unit ≈ 1 inch; a rifle runs ~220 units/s |
@@ -260,7 +260,8 @@ Also needs **Node.js** (LTS, nodejs.org). Valve deletes demos after a while, so 
 - Timing resolution is one server tick (15.6 ms).
 - Radar images are downloaded once per map into `maps/`. Offline, the 2D view uses a traced outline.
 - Weapon and grenade icons are downloaded once into `cache/icons/`. Offline, simple drawn icons and weapon names are used instead.
-- Match dates come from the `.dem.info` file CS2 saves next to each demo. Without it the download date is used (marked ≈).
+- Match dates come from the `.dem.info` file CS2 saves next to each demo. Without it the date is estimated from the match ID between your dated matches (never later than the download date), marked ≈.
+- The same match saved under two file names (`match730_<id>_….dem` and `<id>_….dem`) gets one report; the extra one is moved to `results/_duplicates/`.
 
 </details>
 
@@ -340,7 +341,7 @@ scripts\pro_playbook.bat [--only-present]
 | Problem | Fix |
 |---|---|
 | "No supported Python found" | Install Python 3.13 (Quick start, step 1) |
-| Dates look wrong | Keep the `.dem.info` file next to each demo |
+| Dates look wrong | Keep the `.dem.info` file next to each demo (without it, dates are estimated from the match ID, marked ≈) |
 | No radar image in 2D review | Go online once, or put `<map>.png` + `<map>.txt` into `maps/` |
 | Old report looks out of date | Run **scripts/rerender.bat** (rebuilds pages from saved data, demo not needed) |
 | A section is empty in an old report | Run **scripts/rerun_all.bat** (needs the demos) |

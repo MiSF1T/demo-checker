@@ -7,7 +7,7 @@ from collections import Counter, defaultdict
 import numpy as np
 import pandas as pd
 
-from analysis import (Duel, Settings, View, clean, is_gun, weapon_class, weapon_key, weapon_name)
+from analysis import (Duel, Settings, View, accurate_speed, clean, is_gun, weapon_class, weapon_key, weapon_name)
 
 SHOTGUNS = ("nova", "xm1014", "mag7", "sawedoff")
 UTILITY_DMG = ("hegrenade", "inferno", "molotov", "incgrenade")
@@ -79,7 +79,7 @@ def shot_table(view: View, fires: pd.DataFrame, hurts: pd.DataFrame, s: Settings
 
     ids = [view.idx(t) for t in f["tick"]]
     f["speed"] = [float(view.speed[i]) for i in ids]
-    f["moving"] = f["speed"] > s.accurate_speed
+    f["moving"] = [sp > accurate_speed(w, s) for sp, w in zip(f["speed"], f["weapon"])]
     # the demo's line-of-sight flag is approximate and lags: count a shot as "spotted" if an
     # enemy was in sight at any point in the last 0.5 s (also covers the killing shot)
     look = max(3, int(0.5 * s.tickrate))
@@ -379,7 +379,7 @@ def tendencies(m: dict) -> list[tuple[str, str]]:
     if acc:
         if acc.get("moving_first_bullet_rate") and acc["moving_first_bullet_rate"] > 0.25:
             out.append(("bad", f"{pct(acc['moving_first_bullet_rate'])} of your first bullets are fired while moving "
-                               f"(> {m['settings']['accurate_speed']:.0f} u/s): counter-strafe before the click."))
+                               f"(over 34% of the gun's top speed): counter-strafe before the click."))
         fb, sp = acc.get("first_bullet_acc"), acc.get("spray_acc")
         if fb is not None and sp is not None and acc.get("spray_shots", 0) >= 20 and sp < fb * 0.5:
             out.append(("warn", f"Spray control drops off: first bullet {pct(fb)} vs bullet 4+ {pct(sp)}. "

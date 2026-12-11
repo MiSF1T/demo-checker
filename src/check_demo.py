@@ -232,6 +232,11 @@ def main():
             if not isinstance(e, SystemExit):
                 traceback.print_exc()
             print(f"\n! {dem.name} could not be analysed: {failures.reason(e)}")
+    try:                                         # one report per match, real-ish dates for undated demos
+        from match_time import tidy_reports
+        tidy_reports(out_dir, verbose=True)
+    except Exception:
+        pass
     if failed:
         sys.exit(1)
 
@@ -339,7 +344,7 @@ def analyse_one(dem: Path, cfg: dict, s: Settings, args, out_dir: Path, load_dem
 
 # Bump only when analysis reads something new from the demo that reports need (not for page changes:
 # those are RENDER_VERSION in report_html and re-render from saved data).
-ANALYSIS_VERSION = 2
+ANALYSIS_VERSION = 3
 
 
 def save_replay(folder: Path, replay):
