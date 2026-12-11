@@ -207,8 +207,11 @@ def fresh_report(f: Path):
     try:
         import rerender
         if rerender.is_stale(f.parent):
+            if RENDER_LOCK.locked():
+                print(f"Opening {f.parent.name}: waiting for the page rebuild to finish...", flush=True)
             with RENDER_LOCK:
                 if rerender.is_stale(f.parent):
+                    print(f"Rebuilding {f.parent.name} for the current page version...", flush=True)
                     rerender.render_folder(f.parent)
     except Exception as e:
         print(f"(could not rebuild {f.parent.name}: {e})")
@@ -217,10 +220,20 @@ def fresh_report(f: Path):
 def _rerender_stale():
     try:
         import rerender
+        from report_html import RENDER_VERSION
+
+        def progress(i, n, f):
+            if i == 1:
+                print(f"Rebuilding {n} report page(s) for page version {RENDER_VERSION} (new layout or cards). "
+                      "Reports open once their page is rebuilt.", flush=True)
+            if n >= 5 and (i == n or i % max(1, n // 5) == 0):
+                lab = f"{f.parent.parent.name} ({f.name})" if f.parent.name == "players" else f.name
+                print(f"  {i}/{n} {lab}", flush=True)
+
         with RENDER_LOCK:
-            done, failed = rerender.rerender_all(RESULTS, log=lambda s: None)
+            done, failed = rerender.rerender_all(RESULTS, log=lambda s: None, progress=progress)
         if done or failed:
-            print(f"Rebuilt {done} report page(s) for the current version" + (f" ({failed} failed)" if failed else "") + ".")
+            print(f"Done: rebuilt {done} report page(s)" + (f" ({failed} failed)" if failed else "") + ".")
     except Exception as e:
         print(f"(could not rebuild report pages: {e})")
 
@@ -229,7 +242,7 @@ def progress_pages():
     d = RESULTS / "_progress"
     if not d.exists():
         return []
-    return [dict(url=f"/results/_progress/{p.name}", name=p.stem.replace("progress_", "").replace("_", " · "),
+    return [dict(url=f"/results/_progress/{p.name}", file=p.name, name=p.stem.replace("progress_", "").replace("_", " · "),
                  mtime=p.stat().st_mtime) for p in sorted(d.glob("*.html"), key=lambda p: p.stat().st_mtime, reverse=True)]
 
 
@@ -271,7 +284,7 @@ def state():
         settings=dict(player=player, demo_dirs=settings.get("demo_dirs", []), squad=settings.get("squad", []),
                       not_squad=settings.get("not_squad", []), squad_analysis=settings.get("squad_analysis", True),
                       squad_reports=settings.get("squad_reports", True), workers=int(settings.get("workers") or 0),
-                      auto_workers=_auto_workers()),
+                      auto_workers=_auto_workers(), mouse_dpi=settings.get("mouse_dpi"), game_sens=settings.get("game_sens")),
         searched_dirs=dirs,
         config=dict(has_api_key=bool(cfg.get("steam_api_key")) and not str(cfg.get("steam_api_key")).startswith("YOUR"),
                     steamid64=cfg.get("steamid64", ""), auth_code=cfg.get("auth_code", ""),
@@ -354,6 +367,16 @@ def act(body: dict):
         return TASK.start(a, "Export a clean copy", [PY, "-u", str(SRC / "export_tool.py")])
     if a == "export_reports":
         return TASK.start(a, "Back up all reports", [PY, "-u", str(SRC / "reports_io.py"), "export"])
+    if a == "delete_progress":
+        d = (RESULTS / "_progress").resolve()
+        names = body.get("names") or []
+        gone = 0
+        for n in names if isinstance(names, list) else []:
+            f = (d / str(n)).resolve()
+            if f.parent == d and f.suffix == ".html" and f.name.startswith("progress_") and f.exists():
+                f.unlink()
+                gone += 1
+        return True, f"Deleted {gone} progress report(s)."
     if a == "stop":
         TASK.stop()
         return True, ""
@@ -371,6 +394,16 @@ def act(body: dict):
         for k in ("squad_analysis", "squad_reports"):
             if k in body:
                 s[k] = bool(body[k])
+        for k, lo, hi in (("mouse_dpi", 50, 40000), ("game_sens", 0.01, 20)):
+            if k in body:
+                try:
+                    v = float(body[k])
+                    if lo <= v <= hi:
+                        s[k] = int(v) if k == "mouse_dpi" else round(v, 4)
+                    elif not v:
+                        s.pop(k, None)
+                except (TypeError, ValueError):
+                    s.pop(k, None)
         if "workers" in body:
             try:
                 s["workers"] = max(0, min(16, int(body["workers"])))   # 0 = automatic

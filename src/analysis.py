@@ -85,6 +85,10 @@ class Duel:
     peek_support: str = ""          # duo / utility / dry solo
     peek_flags: list[str] = field(default_factory=list)
     enemy_weapon: str = ""
+    enemy_aim_deg: float | None = None   # his crosshair's angle off you at sighting
+    enemy_speed: float | None = None     # his speed at sighting (u/s): he was the one peeking
+    flick: str = ""                 # clean / over / under (flicks.py), "" = no 5°+ flick
+    flick_deg: float | None = None
 
     def row(self) -> dict:
         d = asdict(self)
@@ -455,7 +459,7 @@ def load_duels(path) -> list[Duel]:
     if not p.exists() or p.stat().st_size == 0:
         return []
     df = pd.read_csv(p, dtype={"enemy": str, "enemy_name": str, "place": str, "flags": str, "peek_flags": str,
-                               "peek": str, "peek_support": str, "enemy_weapon": str}, float_precision="round_trip")
+                               "peek": str, "peek_support": str, "enemy_weapon": str, "flick": str}, float_precision="round_trip")
     fs = {f.name: str(f.type) for f in dataclasses.fields(Duel)}
     out = []
     for r in df.to_dict("records"):
@@ -471,7 +475,7 @@ def load_duels(path) -> list[Duel]:
                 v = int(v)
             elif v is not None and fs[k].startswith("bool"):
                 v = bool(v)
-            elif k in ("enemy", "enemy_name", "place", "weapon", "outcome", "peek", "peek_support", "enemy_weapon"):
+            elif k in ("enemy", "enemy_name", "place", "weapon", "outcome", "peek", "peek_support", "enemy_weapon", "flick"):
                 v = "" if v is None else str(v)
             if v is None and fs[k] in ("str", "float", "int", "bool"):
                 continue                                    # keep the dataclass default

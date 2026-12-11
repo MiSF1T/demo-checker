@@ -345,7 +345,7 @@ def analyse_one(dem: Path, cfg: dict, s: Settings, args, out_dir: Path, load_dem
 
 # Bump only when analysis reads something new from the demo that reports need (not for page changes:
 # those are RENDER_VERSION in report_html and re-render from saved data).
-ANALYSIS_VERSION = 4
+ANALYSIS_VERSION = 5
 
 
 def _peeks(duels, view, ticks, hurts, events, s):
@@ -358,6 +358,11 @@ def _peeks(duels, view, ticks, hurts, events, s):
         peeks.classify(duels, view, ticks, ev, s)
     except Exception as e:
         print(f"  (peek analysis skipped: {e})")
+    try:
+        import flicks
+        flicks.classify(duels, view, s)
+    except Exception as e:
+        print(f"  (flick analysis skipped: {e})")
 
 
 def save_replay(folder: Path, replay):

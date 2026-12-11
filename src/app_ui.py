@@ -2,15 +2,28 @@
 from report_html import CSS as THEME
 
 
+def versions() -> str:
+    """analysis (re-analyse when it goes up) · render (pages rebuild by themselves) · pro cache."""
+    out = []
+    for lab, mod, name in (("analysis", "check_demo", "ANALYSIS_VERSION"), ("render", "report_html", "RENDER_VERSION"),
+                           ("pro", "tactics.pro", "VERSION")):
+        try:
+            out.append(f"{lab} v{getattr(__import__(mod, fromlist=[name]), name)}")
+        except Exception:
+            pass
+    return " · ".join(out)
+
+
 def page(token: str) -> str:
     return (HTML.replace("__THEME__", THEME).replace("__CSS__", CSS).replace("__JS__", JS)
-            .replace("__TOKEN__", token))
+            .replace("__TOKEN__", token).replace("__VERSIONS__", versions()))
 
 
 HTML = r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0a1220">
 <title>Demo Checker</title><style>__THEME____CSS__</style></head>
 <body><div class="viz-root"><div class="stars" aria-hidden="true"></div>
+<div class="vers" title="Analysis: a re-analyse is offered when it goes up. Render: report pages rebuild by themselves. Pro: cached pro demos.">__VERSIONS__</div>
 <div class="app">
  <aside class="side">
   <div class="brand"><span class="logo">◎</span><div><b>Demo Checker</b><small>CS2 match analysis</small></div></div>
@@ -57,6 +70,9 @@ body{overflow-x:hidden}
 .app{position:relative;display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100vh}
 .side{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:18px;padding:22px 14px;
 background:linear-gradient(180deg,rgba(10,20,32,.92),rgba(10,20,32,.75));border-right:1px solid var(--border);backdrop-filter:blur(8px)}
+.vers{position:fixed;top:8px;right:14px;z-index:5;font-size:11px;color:var(--text-secondary);opacity:.75;pointer-events:auto;user-select:text}
+.trash{background:none;border:0;color:var(--text-secondary);cursor:pointer;padding:4px;margin-left:10px;border-radius:6px;display:inline-flex;opacity:.7}
+.trash:hover{color:#e5534b;opacity:1;background:rgba(229,83,75,.1)}
 .brand{display:flex;gap:10px;align-items:center;padding:0 8px}
 .logo{width:38px;height:38px;border-radius:8px;display:grid;place-items:center;font-size:20px;color:#fff;
 background:linear-gradient(135deg,#35adbd,#2a6fd6 55%,#7a1c2a)}
@@ -269,7 +285,12 @@ function renderProgress(){const pp=S.progress, n=S.matches.length;
   <div class="grid">${card('New progress report',`<div class="period">${opts.map(o=>`<button ${n?'':'disabled'} onclick="run(${o[0]==='all'?"{action:'progress',all:true}":`{action:'progress',days:${o[0]}}`})"><b>${o[1]}</b><span>${o[0]==='all'?'every match':'vs the '+o[1]+' before'}</span></button>`).join('')}</div>
    <div class="row" style="margin-top:14px"><div class="field" style="margin:0"><label>From</label><input type="date" id="p-from"></div>
    <div class="field" style="margin:0"><label>To</label><input type="date" id="p-to"></div><button class="btn ghost" style="align-self:end" onclick="customProg()">Custom period</button></div>`,7)}
-  ${card('Saved progress reports',pp.length?`<ul class="dirs">${pp.map((x,i)=>`<li><span class="grow">${i==0?'<span class="pill good">latest</span> ':''}${esc(x.name)}</span><a href="${esc(x.url)}" target="_blank" rel="noopener">open →</a></li>`).join('')}</ul>`:'<div class="empty">None yet.</div>',5)}</div>`;}
+  ${card('Saved progress reports',pp.length?`<ul class="dirs">${pp.map((x,i)=>`<li><span class="grow">${i==0?'<span class="pill good">latest</span> ':''}${esc(x.name)}</span><a href="${esc(x.url)}" target="_blank" rel="noopener">open →</a><button class="trash" title="Delete this report" aria-label="Delete this report" onclick="delProg([${i}])"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button></li>`).join('')}</ul>
+   ${pp.length>1?`<div class="row" style="margin-top:10px"><button class="btn sm ghost" onclick="delProg(S.progress.map((_,i)=>i).slice(1))">Delete all but the latest</button></div>`:''}
+   <p class="note">Only the saved pages are deleted: your match reports stay, and you can make a new progress report any time.</p>`:'<div class="empty">None yet.</div>',5)}</div>`;}
+window.delProg=async idx=>{const files=idx.map(i=>S.progress[i]?.file).filter(Boolean);if(!files.length)return;
+  if(!confirm(files.length==1?`Delete the progress report "${S.progress[idx[0]].name}"?`:`Delete ${files.length} older progress reports?`))return;
+  try{const r=await api('/api/run',{action:'delete_progress',names:files});toast(r.error||'Deleted');await load();renderProgress();}catch(e){toast(e.message,true);}};
 window.customProg=()=>{const f=$('#p-from').value,t=$('#p-to').value;if(!f)return toast('Pick a start date',true);run({action:'progress',from:f,to:t});};
 
 function renderDownload(){const c=S.config, ready=c.has_api_key&&c.steamid64&&c.auth_code&&c.known_code&&c.bot_user;
@@ -309,6 +330,12 @@ function renderSettings(){const s=S.settings,c=S.config, latest=S.demos[0];
       <span class="help">A complete match report for each friend. Adds a few seconds and a few MB per match.</span></div></div>
     <button class="btn" onclick="save({action:'settings',workers:+$('#s-workers').value,squad_analysis:$('#s-sqa').checked,squad_reports:$('#s-sqr').checked},'Analysis settings saved')">Save</button>
     <p class="note">Applies to demos analysed from now on.</p>`,12)}
+  ${card('Mouse',`<div class="grid" style="gap:0 18px">
+    <div class="field s4"><label>Mouse DPI</label><input id="s-dpi" type="number" min="50" step="50" value="${s.mouse_dpi||''}" placeholder="e.g. 800" oninput="edpi()"></div>
+    <div class="field s4"><label>In-game sensitivity</label><input id="s-sens" type="number" min="0.01" step="0.01" value="${s.game_sens||''}" placeholder="e.g. 1.25" oninput="edpi()"></div>
+    <div class="field s4"><label>eDPI · cm/360</label><div id="s-edpi" class="help" style="font-size:15px;color:#fff;padding-top:8px">—</div></div></div>
+    <button class="btn" onclick="save({action:'settings',mouse_dpi:+$('#s-dpi').value||0,game_sens:+$('#s-sens').value||0},'Mouse saved')">Save</button>
+    <p class="note">Optional. The Progress report's Coach tab uses it to turn the overshoot/undershoot check into a concrete sensitivity to try.</p>`,12)}
   ${card('Your squad',`<p class="help" style="margin-top:0">Teammates you queue with get the <b>Squad</b> tab and their own match report. Anyone who was on your team in another checked match counts automatically; list friends here to include them from the first match, or exclude someone who just happened to be on your team twice.</p>
     <div class="grid" style="gap:0 18px"><div class="field s6"><label>Always in my squad (names or SteamID64, comma separated)</label><input id="s-squad" value="${esc((s.squad||[]).join(', '))}"></div>
     <div class="field s6"><label>Never in my squad</label><input id="s-nosquad" value="${esc((s.not_squad||[]).join(', '))}"></div></div>
@@ -328,7 +355,9 @@ function renderSettings(){const s=S.settings,c=S.config, latest=S.demos[0];
     <div class="field s6"><label>Steam login name for the lookup</label><input id="c-bot" value="${esc(c.bot_user)}" placeholder="login name, not display name">
      <span class="help">Preferably a secondary account. The password is asked once on the Download page.</span></div></div>
     <button class="btn" onclick="saveCfg()">Save Steam details</button>`,12)}
-  </div>`;loadSuggest();}
+  </div>`;loadSuggest();edpi();}
+window.edpi=()=>{const d=+$('#s-dpi')?.value, s=+$('#s-sens')?.value, o=$('#s-edpi');if(!o)return;
+  o.textContent=d&&s?`${Math.round(d*s)} · ${(360/(0.022*s)/d*2.54).toFixed(1)} cm`:'—';};
 window.saveCfg=()=>save({action:'config',steam_api_key:$('#c-key').value,steamid64:$('#c-sid').value,auth_code:$('#c-auth').value,known_code:$('#c-code').value,bot_user:$('#c-bot').value},'Steam details saved');
 async function loadSuggest(){const box=$('#s-suggest');if(!box)return;let r;
   try{r=await api('/api/squad_suggest');}catch(e){box.innerHTML=`<p class="muted">${esc(e.message)}</p>`;return;}
