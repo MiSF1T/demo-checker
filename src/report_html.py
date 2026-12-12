@@ -802,7 +802,7 @@ def squad_section(m, replay):
 
 
 # Bump when the report page changes (layout, wording, thresholds, colours): reports re-render from saved data.
-RENDER_VERSION = 19
+RENDER_VERSION = 20
 ICON_DOWNLOAD = True        # buy-panel icons: may download into cache/icons (check_demo --offline turns this off)
 
 
@@ -987,6 +987,18 @@ def peek_card(duels, replay) -> str:
             + card("Peek support", (hbars(sup_rows) if sup_rows else '<p class="muted">No peeks.</p>') + og_txt, 4,
                    sub="won %, by what backed the peek")
             + card("Peeks to fix", checks, 12, sub="when the peek didn't suit the situation · lost fights first · ▶ opens it in the 2D review"))
+
+
+def spam_note(ef: dict) -> str:
+    """Bullets with no enemy in sight: what they earned. Whether spam got you killed can't be told from the demo."""
+    base = (f'{ef["unspotted"]} bullets ({pct(ef["unspotted_share"])}) were fired with no enemy in sight '
+            f'(pre-fires, wallbangs, spam through smokes)')
+    if ef.get("unspotted_damage") is None:          # analysed before spam payoff was measured
+        return f'<p class="desc">{base}; {ef["unspotted_hits"]} of them still did damage.</p>'
+    dmg, k = ef["unspotted_damage"], ef["unspotted_kills"]
+    pill = '<span class="pill good">Paid off</span> ' if k or dmg >= 100 else ""
+    return (f'<p class="desc">{pill}{base}: <b>{ef["unspotted_hits"]}</b> hit for <b>{dmg:.0f}</b> damage and '
+            f'<b>{k}</b> kill{"s" if k != 1 else ""}.</p>')
 
 
 def team_matrix(m: dict) -> dict | None:
@@ -1224,8 +1236,7 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
             + stack_bar([("hit the head", ef["head_hits"], "good"), ("hit the body", ef["body_hits"], "series"),
                          ("missed, enemy in sight", ef["missed_spotted"], "critical"),
                          ("missed, no enemy in sight", ef["missed_unspotted"], "neutral")], f'{ef["bullets"]} bullets')
-            + f'<p class="desc">{ef["unspotted"]} bullets ({pct(ef["unspotted_share"])}) were fired with no enemy in sight '
-              f'(pre-fires, wallbangs, spam); {ef["unspotted_hits"]} of them still did damage.</p>')
+            + spam_note(ef))
     else:
         eff_body = '<p class="muted">No shots.</p>'
     aim = (
