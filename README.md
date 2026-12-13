@@ -49,11 +49,12 @@ Install [Node.js LTS](https://nodejs.org). The app installs the rest the first t
 
 ### 🔄 Updating
 
-- *Download ZIP* again and copy it over the old folder, or `git pull`.
-- Your settings, reports and demos are kept: they're never in the repository.
+- App → **Tools › Update** (or **scripts/update.bat**). Git isn't needed: a git clone updates with `git pull`, a downloaded copy by downloading the latest zip. Then *Restart to finish*.
+- The app checks for a new version when it starts (at most every 6 hours) and shows a card on Home when there is one. Turn it off in the Update card.
+- Your settings, reports and demos are kept: they're never in the repository, and the updater skips them.
 - Report pages rebuild themselves from saved data when the app starts. No demos needed. The console shows how many pages are being rebuilt and the progress.
 - Re-analyse only when the app says a newer analysis is available (*Tools › Re-analyse everything*).
-- The app's top right shows the current versions in grey (`analysis v5 · render v19 · pro v4`).
+- The app's top right shows the current versions in grey (`analysis v6 · render v21 · pro v4`).
 
 <details>
 <summary><b>Manual install / command line (any OS with Python)</b></summary>
@@ -84,8 +85,8 @@ Page changes (layout, wording, thresholds, takeaways) bump `RENDER_VERSION` in `
 
 | | |
 |:-:|:-:|
-| [![Aim](docs/screenshots/match-aim.jpg)](docs/screenshots/match-aim.jpg)<br>**Aim**: hit rate per bullet, counter-strafing, bullet efficiency, crosshair placement | [![Reaction](docs/screenshots/match-reaction.jpg)](docs/screenshots/match-reaction.jpg)<br>**Reaction**: seen → on target → shot → kill, duels to rewatch |
-| [![Duels](docs/screenshots/match-duels.jpg)](docs/screenshots/match-duels.jpg)<br>**Duels & rounds**: tilt check, win % by situation, when you die | [![Utility](docs/screenshots/match-utility.jpg)](docs/screenshots/match-utility.jpg)<br>**Utility**: what each grenade did, grenades unthrown at death |
+| [![Shooting](docs/screenshots/match-aim.jpg)](docs/screenshots/match-aim.jpg)<br>**Shooting**: hit rate per bullet, counter-strafing, bullet efficiency | [![Aim](docs/screenshots/match-reaction.jpg)](docs/screenshots/match-reaction.jpg)<br>**Aim**: seen → on target → shot → kill |
+| [![Fights](docs/screenshots/match-duels.jpg)](docs/screenshots/match-duels.jpg)<br>**Fights**: tilt check, win % by situation, when you die | [![Utility](docs/screenshots/match-utility.jpg)](docs/screenshots/match-utility.jpg)<br>**Utility**: what each grenade did, grenades unthrown at death |
 | [![Squad](docs/screenshots/match-squad.jpg)](docs/screenshots/match-squad.jpg)<br>**Squad**: trading, spacing, habits, team performance matrix | [![Tactics](docs/screenshots/match-tactics.jpg)](docs/screenshots/match-tactics.jpg)<br>**Tactics**: fix next and what worked, with the rounds behind them; round plans* |
 | [![Fights](docs/screenshots/match-fights.jpg)](docs/screenshots/match-fights.jpg)<br>**Fights**: flashed vs dry, fights that work, grenades to learn next, wins by buy* | [![2D review](docs/screenshots/match-2d-review.jpg)](docs/screenshots/match-2d-review.jpg)<br>**2D review**: round replay with everyone's buy and the round scorecard |
 | [![Progress trends](docs/screenshots/progress-trends.jpg)](docs/screenshots/progress-trends.jpg)<br>**Progress · Trends**: one bar per match vs a reference* | [![Progress squad](docs/screenshots/progress-squad.jpg)](docs/screenshots/progress-squad.jpg)<br>**Progress · Squad**: leaderboard, you vs your squad* |
@@ -111,12 +112,12 @@ Page changes (layout, wording, thresholds, takeaways) bump `RENDER_VERSION` in `
 
 | Tab | What it shows |
 |---|---|
-| 🏠 **Overview** | Rating 3.0≈ · trigger discipline · K/D/A, ADR, KAST · highlights · key takeaways |
-| 🎯 **Aim** | Hit rate per bullet · counter-strafing · spray · crosshair placement · weapons |
-| ⏱️ **Reaction** | Seen → aim → shot → damage → kill, with the spread · hesitations · duels to rewatch |
-| ⚔️ **Duels & rounds** | **Tilt check** · **your peeks** and peeks to fix · win % by situation · when you die · trades & clutches |
+| 🏠 **Overview** | Rating 3.0≈ · K/D/A, ADR, KAST · **Coach: this match** (fix next / keep doing, vs your usual) · highlights · rounds |
+| 🎯 **Aim** | *Before the fight:* crosshair placement · flicks · *In the fight:* seen → aim → shot → damage → kill · trigger discipline · consistency |
+| 🔫 **Shooting** | Counter-strafing · hit rate per bullet · spray · bullet efficiency · weapons |
+| ⚔️ **Fights** | *Duels:* win % · **duels to rewatch** · tilt check · *Peeks* · *Deaths:* **how you died** · *Rounds:* damage, trades & clutches |
 | 💣 **Utility** | Every grenade judged on a map · flashes that worked · grenades unthrown at death |
-| 🤝 **Squad** | Trading, spacing, flash support · **team performance matrix** · a full report for each friend |
+| 🤝 **Squad** | **You vs your squad** side by side · trading, spacing · **team performance matrix** · optional full report for each friend |
 | ♟️ **Tactics** | Round plans · **Fix next / Worked** with the rounds behind them · grenades to learn next |
 | 🗺️ **2D review** | Replay of every round · **buy panel** · **round scorecard** · flashed players |
 | 📋 **Scoreboard** | All 10 players · Rating 2.0≈ / 3.0≈ · Premier CS Rating and its change |
@@ -128,12 +129,12 @@ Page changes (layout, wording, thresholds, takeaways) bump `RENDER_VERSION` in `
 <details>
 <summary><b>Every stat, tab by tab</b></summary>
 
-- **Overview:** Rating 3.0≈ gauge (+ 2.0≈, Swing) · on target → shot time · K/D/A, ADR, Impact, multi-kills · KAST, HS kills, opening duels, deaths traded · highlights: time to kill, time to damage, enemies flashed, kills on flashed enemies, utility damage, bullets that did damage · plain-language takeaways · best weapon · six Rating 3.0 sub-ratings · flash outcomes, grenades/round, grenades unthrown at death · round strip
-- **Aim:** hit rate for first bullet, bullets 2–3, 4+, enemy in sight, head, all shots · % of first bullets fired while moving, hit rate stopped vs moving · bullets that did damage, damage per bullet / per hit, bullets & hits per kill, bullets before first hit, single-hit kills, where every bullet went · hit % per bullet in a spray · crosshair distance to the head when an enemy appears (too high/low, left/right) · per weapon: kills, shots, hit %, head hits, HS kills, damage
-- **Reaction:** duel timeline of a typical won duel (seen → on target → first shot → first damage → kill) · each step's median with the middle half of duels as a range · hesitation (crosshair on him, no click yet) · hesitation rate · hit-first rate · freezes · list of worst duels with **▶ 2D** and `demo_gototick` buttons
-- **Duels & rounds:** **tilt check** (*chasing results to feel confident*): after a lost duel, do you hesitate or lose more · after a lost round, do you take more forced peeks · in losing streaks, are your deaths earlier and untraded · each lit only when your numbers show it · **your peeks**: every fight you peeked into, by type (short strafe, wide swing, crouch peek, Donk slide, crab walk, jiggle, jump peek, or hold), with win %, stopped before shooting and trade/utility backing · **peek support**: dry, duo, behind utility, last alive (1vX), and peeks that caught him looking elsewhere · **peeks to fix**: shot before stopping, wide swing into 2+, short peek into an AWP, shooting in the air, dry peek with no trade; lost fights first, each with **▶ 2D** · duel win % overall, peeking vs holding, close/mid/long, per weapon type · deaths by time into the round · damage dealt/taken per round and ratio · trade kills, deaths traded, clutches · damage per round chart
+- **Overview:** Rating 3.0≈ gauge (+ 2.0≈, Swing) · K/D/A, ADR, Impact, multi-kills · KAST, HS kills, opening duels, deaths traded · **Coach: this match**: up to 3 things to fix and 2 to keep, each with this match's number vs your usual (median of your previous 15 matches), whether it's a habit or a one-off, what to do, and **▶** jumps into the 2D review; only points with enough events and a clear gap show (dying without a fight, first of your team to die, first bullet while moving, grenades unthrown, losing held angles, slow click, crosshair off the head, lost openings, peek checks) · all observations folded underneath · highlights: time to kill, time to damage, enemies flashed, kills on flashed enemies, utility damage, bullets that did damage · round strip · six Rating 3.0 sub-ratings · best weapon
+- **Aim:** crosshair distance to the head when an enemy appears (too high/low, left/right) · **flicks** this match: clean, overshot, stopped short · duel timeline of a typical won duel (seen → on target → first shot → first damage → kill) · each step's median with the middle half of duels as a range · trigger discipline (on target → shot) · hesitation rate · hit-first rate · freezes
+- **Shooting:** % of first bullets fired while moving, hit rate stopped vs moving · hit rate for first bullet, bullets 2–3, 4+, enemy in sight, head, all shots · hit % per bullet in a spray · bullets that did damage, damage per bullet / per hit, bullets & hits per kill, bullets before first hit, single-hit kills, where every bullet went, and what bullets with no enemy in sight earned (hits, damage, kills) · per weapon: kills, shots, hit %, head hits, HS kills, damage
+- **Fights:** duel win % overall, peeking vs holding, close/mid/long, per weapon type · **duels to rewatch**: every lost or badly gone duel, tagged with what went wrong (never fired, slow click, shot moving, crosshair far off, slow to target, he hit first, 2+ enemies, peek checks), most mistakes first, with **▶ 2D** and `demo_gototick` · **tilt check** (*chasing results to feel confident*): after a lost duel, do you hesitate or lose more · after a lost round, do you take more forced peeks · in losing streaks, are your deaths earlier and untraded · each lit only when your numbers show it · **your peeks**: every fight you peeked into, by type (short strafe, wide swing, crouch peek, Donk slide, crab walk, jiggle, jump peek, or hold), with win %, stopped before shooting and trade/utility backing · **peek support**: dry, duo, behind utility, last alive (1vX), and peeks that caught him looking elsewhere · **peeks to fix**: shot before stopping, wide swing into 2+, short peek into an AWP, shooting in the air, dry peek with no trade; lost fights first, each with **▶ 2D** · **how you died**: in a duel vs without a fight (no duel in the 5 s before), how many of those you were looking his way, traded, first of your team to die · deaths by time into the round · damage dealt/taken per round and ratio · trade kills, deaths traded, clutches · damage per round chart
 - **Utility:** grenades thrown and per round, rounds without utility · utility damage · enemies flashed (1 s+), blind time · what each flash did (blinded an enemy / only teammates / nobody) · kills on flashed enemies, flash assists · team flashes, team damage · HE vs molotov damage · per-round strip · by side · radar map: every grenade with a ✅/❌ verdict, filter by type · "worked best / didn't work" rewatch list · utility economy: money thrown vs grenades unthrown at death · all 10 players compared
-- **Squad:** who's in your squad and why · good / bad as a squad · **team performance matrix** (Amy Edmondson's 2×2, read from play: trade rate vs whether it holds after a lost round) · deaths traded, opening deaths traded, fights won after a mate's flash · spacing when someone died (close / trade range / far / alone / last alive, in metres and run time) · caught together and how often each got traded · win rate after a mate's flash, own flash, dry · per member: traded, trade kills, died alone, distance to nearest mate, opening K/D, flash assists, team flashes · where each member died (callouts) · who trades whom, who flashes for whom, team flashes, each with **▶ R#** buttons into the 2D review · every squad death with **▶ 2D** · *Open report →* for each friend
+- **Squad:** who's in your squad and why · **you vs your squad**: overall, aim, shooting and utility side by side, best per row in gold (works without full reports for them) · good / bad as a squad · **team performance matrix** (Amy Edmondson's 2×2, read from play: trade rate vs whether it holds after a lost round) · deaths traded, opening deaths traded, fights won after a mate's flash · spacing when someone died (close / trade range / far / alone / last alive, in metres and run time) · caught together and how often each got traded · win rate after a mate's flash, own flash, dry · per member: traded, trade kills, died alone, distance to nearest mate, opening K/D, flash assists, team flashes · where each member died (callouts) · who trades whom, who flashes for whom, team flashes, each with **▶ R#** buttons into the 2D review · every squad death with **▶ 2D** · *Open report →* for each friend (when full squad reports are on)
 - **2D review:** all 10 players, your view cone, kills, your shots · grenades fly along their real path with the game icon per type, smokes as grey clouds, fires burning · flashed players glow, with a ring for the blind time left · flagged hesitations/freezes · **buy this round**: each player's weapon, grenades, kevlar/helmet, kit and equipment value, T/CT buy type, dead players greyed as the round plays · **round scorecard**: winner side and how (elimination / bomb / defuse / time) for every round, your wins highlighted, half-time and live score, click to jump · plays on into the next round · click the map or Space = play/pause, ←/→ = 2 s · round picker, speed, timeline markers
 - **Tactics:** every round classified: buy, T plan (rush / execute / contact / default / late hit, which site, utility), CT setup and what the enemy did, result · **Fix next / Worked**: only things that cost or won 2+ rounds, each with the rounds, the pattern behind them, who it was and a fix from your pro playbook · fights flashed for vs dry, fights that work, **grenades to learn next**, wins by buy · holds / retakes / post-plants per player · best spots and a suggested CT setup · what pros do here (with a pro playbook)
 - **Scoreboard:** K, D, A, +/−, K/D, ADR, KAST, Impact, Swing, Rating 2.0≈, Rating 3.0≈
@@ -153,7 +154,7 @@ App → **Progress** → pick 7 days · 2 weeks · 1 month · 3 months · all ti
 | 📋 **All metrics** | Every stat: before → now · *Improved / Worse / Steady* |
 | 🗺️ **Maps** | Win % and rating per map · heatmaps of kills, deaths and grenades |
 | ♟️ **Tactics** | One sub-tab per map: plans, Fix next / Worked, fights, grenades to learn next |
-| 🤝 **Squad** | Leaderboard · who leads each stat · benchmark team · per map · positions |
+| 🤝 **Squad** | Leaderboard · **you vs your squad: aim, shooting, utility** averaged over matches together · who leads each stat · benchmark team · per map · positions |
 | 🧑‍🏫 **Coach** | The aim style your numbers fit · sensitivity check · what's clearly holding you back, with a drill · strengths |
 | 🗂️ **Matches** | Every match with a link to its report |
 
@@ -182,11 +183,12 @@ App → **Progress** → pick 7 days · 2 weeks · 1 month · 3 months · all ti
 | 🗑️ Delete old progress reports | App → *Progress › Saved progress reports*: trash icon, or *Delete all but the latest* |
 | 🖱️ Get a sensitivity suggestion | App → *Settings › Mouse*: mouse DPI and in-game sens, then a new progress report (*Coach* tab) |
 | ⬇️ Get demos automatically | App → *Download latest* · or **scripts/get_latest.bat** (setup below) |
-| 🔄 Update the tool | Unzip the new version over the old one → start the app (pages rebuild automatically) · or **scripts/rerender.bat** |
+| 🔄 Update the tool | App → *Tools › Update* · or **scripts/update.bat** (no git needed; settings, reports and demos are kept) |
+| 🤝 Compare with friends | Add them under *Settings › Your squad*: every match then has *You vs your squad* (Squad tab), no full reports needed |
 | 💾 Back up or move reports | App → *Tools → Export all reports* / *Import reports…* · or **scripts/export_reports.bat** / **scripts/import_reports.bat** `zip` |
 | 🤝 Share the tool | Send the GitHub link · or **scripts/export_tool.bat** for a zip without your settings and reports |
 | 👤 Switch player | App → *Settings* |
-| ⚡ Analyse faster / lighter | App → *Settings › Analysis*: demos analysed at once, squad analysis on/off, reports for squad mates on/off |
+| ⚡ Analyse faster / lighter | App → *Settings › Analysis*: demos analysed at once, squad analysis on/off, full reports for squad mates on/off (the comparison works without them) |
 
 Good to know:
 
@@ -326,10 +328,11 @@ The readable summary is `proDemo/pro_playbook.md` (plans, grenades per site, fla
 | `scripts/` | Command-line shortcuts (`check.bat`, `progress.bat`, `get_latest.bat`, …) |
 | `src/` | The tool's code · `src/tactics/` = the optional Tactics add-on (the tool works without it) |
 | `docs/` · `tests/` | Dev story, screenshots (`docs/screenshots/`) · automated tests |
-| `results/<date>_<map>/` | One folder per match: `report.html`, `stats.json`, `duels.csv`, `shots.csv`, `replay.json` (the page is rebuilt from these) · `players/<friend>/` for each squad mate |
+| `results/<date>_<map>/` | One folder per match: `report.html`, `stats.json`, `duels.csv`, `shots.csv`, `replay.json` (the page is rebuilt from these) · `players/<friend>/` for each squad mate when full squad reports are on |
 | `results/_progress/` | Progress reports |
 | `demos/` · `maps/` | Downloaded/unpacked demos · radar images |
 | `checker_settings.json` · `config.json` · `cache/` | 🔒 Your settings (player, squad, mouse DPI/sens) and Steam details (never shared) |
+| `.installed_commit` | Which version a downloaded (non-git) copy was updated to, so the app can tell if a newer one is out |
 
 <details>
 <summary><b>Command-line options</b></summary>
@@ -341,6 +344,7 @@ scripts\progress.bat [--days 14 | --from 2026-11-01 --to 2026-11-30 | --all]
 scripts\get_latest.bat [--all] [--setup]
 scripts\rerun_all.bat [--yes]
 scripts\rerender.bat [--force]
+scripts\update.bat
 scripts\export_reports.bat [zip]
 scripts\import_reports.bat zip
 scripts\rating3_calibrate.bat [--dry-run] [--no-swing-tune]
@@ -371,6 +375,7 @@ scripts\pro_playbook.bat [--only-present]
 - Everything runs locally. Nothing is uploaded.
 - Your Steam API key and logins live in `config.json` / `cache/`. They're git-ignored and never included in any export.
 - A **reports export** contains your match data, including players' names and Steam IDs from the scoreboard. Share it only with people you'd show your reports to.
+- The update check asks GitHub (api.github.com) which version is latest; nothing about you is sent. Turn it off in *Tools › Update*.
 - Steam profiles are fetched with your own API key. Radar images come from Valve's game files; weapon icons from a public GitHub mirror of the game's icons.
 
 ## 🙏 Credits
