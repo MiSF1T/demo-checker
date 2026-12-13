@@ -77,8 +77,45 @@ def value(p: dict, key: str):
     if key == "kd":
         if p.get("kills") is None:
             return None, "—"
-        return (p["kills"] - (p.get("deaths") or 0)), f'{p["kills"]}–{p.get("deaths", 0)}'
+        k, d = p["kills"], p.get("deaths") or 0
+        f = (lambda v: f"{v:.0f}") if float(k).is_integer() and float(d).is_integer() else (lambda v: f"{v:.1f}")
+        return k - d, f"{f(k)}–{f(d)}"
     if key == "open":
-        n = p.get("open_n") or 0
-        return ((p.get("open_w") or 0) / n if n else None), (f'{p.get("open_w", 0)}/{n}' if n else "—")
+        n, w = p.get("open_n") or 0, p.get("open_w") or 0
+        if not n:
+            return None, "—"
+        txt = f"{w:.0f}/{n:.0f}" if float(n).is_integer() and float(w).is_integer() else f"{w / n * 100:.0f}% · {n:.1f}/match"
+        return w / n, txt
     return p.get(key), None
+
+
+def period(stats_list: list[dict], folders: list) -> tuple[dict, dict, dict]:
+    """Average each squad mate's line over the matches you played together (and yours over the same matches).
+
+    -> (you, {sid: averaged line}, {sid: matches together})"""
+    from collections import defaultdict
+    lines, mine = defaultdict(list), []
+    for m, folder in zip(stats_list, folders):
+        others = for_report(m, folder)
+        if not others:
+            continue
+        me_name = next((x["name"] for x in m.get("scoreboard") or [] if x.get("me")), "You")
+        me = compact(m, m.get("player"), me_name, (m.get("rating3") or {}).get("players"))
+        mine.append(me)
+        for sid, line in others.items():
+            lines[sid].append(line)
+    if not lines:
+        return {}, {}, {}
+
+    def avg(ls):
+        out = {"name": ls[-1].get("name")}
+        for k in ls[0]:
+            if k == "name":
+                continue
+            vs = [x.get(k) for x in ls if isinstance(x.get(k), (int, float))]
+            out[k] = sum(vs) / len(vs) if vs else None
+        return out
+    avg_others = {sid: avg(ls) for sid, ls in lines.items()}
+    together = {sid: len(ls) for sid, ls in lines.items()}
+    me_all = avg(mine)
+    return me_all, avg_others, together

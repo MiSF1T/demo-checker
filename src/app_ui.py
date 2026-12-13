@@ -134,6 +134,7 @@ table.dem thead th{position:sticky;top:0;background:#0d1828;z-index:1}
 .plist button:hover{border-color:var(--accent)} .plist small{color:var(--text-secondary);margin-left:6px}
 .dirs{list-style:none;padding:0;margin:0 0 10px;display:grid;gap:6px}
 .chk{display:flex;align-items:center;gap:8px;cursor:pointer;color:#fff;font-weight:500} .chk input{width:16px;height:16px}
+.upd{margin:6px 0 10px;padding-left:18px;max-height:150px;overflow:auto}
 #s-workers{font:inherit;color:#fff;background:rgba(0,0,0,.35);border:1px solid var(--border);border-radius:6px;padding:8px 10px;width:100%}
 .sugg{width:100%;border-collapse:collapse;font-size:13px}.sugg th{text-align:left;color:var(--text-secondary);font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.04em;padding:6px 8px;border-bottom:1px solid var(--border)}.sugg td{padding:8px;border-bottom:1px solid rgba(255,255,255,.05);vertical-align:middle}
 .dirs li{display:flex;gap:8px;align-items:center;padding:7px 10px;border-radius:6px;background:var(--panel-2);font-size:13px;word-break:break-all}
@@ -232,6 +233,8 @@ function renderHome(p,demos,nNew,m){
    <div class="kpis"><span><b>${demos.length}</b>demos found</span><span><b>${demos.length-nNew}</b>analysed</span><span><b>${nNew}</b>new</span>
    <span><b>${f2(avgR)}</b>avg rating (last ${avg.length})</span></div></div>
   <div class="grid">
+   ${S.update&&S.update.available?card('A new version of Demo Checker is out',`<p class="help" style="margin-top:0">${S.update.behind} new change${S.update.behind==1?'':'s'} on GitHub. Updating keeps your settings, reports and demos.</p>
+     <button class="btn" onclick="show('tools')">See what's new and update…</button>`,12):''}
    ${S.outdated?card('Newer analysis available',`<p class="help" style="margin-top:0">${S.outdated} report${S.outdated==1?' was':'s were'} made before the analysis last changed and could show more if analysed again. Page and wording changes are applied automatically; only this needs the demos.</p>
      <button class="btn ghost" onclick="show('tools')">Re-analyse…</button>`,12):''}
    ${card('Quick actions',`<div class="row">
@@ -389,8 +392,22 @@ function renderTools(){
     <p class="help">Import adds the matches you don't have and updates any analysed with an older version. Your own reports are never removed.</p>
     <input type="file" id="imp-file" accept=".zip" hidden onchange="importReports(this)">
     <button class="btn ghost" onclick="$('#imp-file').click()">Import reports…</button>`,4)}
+  ${updateCard()}
   ${card('Files',`<p class="help" style="margin-top:0">Open the folder with all reports and data files.</p>
     <button class="btn ghost" onclick="save({action:'open_folder'},'Opened in Explorer')">Open results folder</button>`,4)}</div>`;}
+function updateCard(){const u=S.update||{};const ver=u.local?`<code>${esc(u.local.slice(0,7))}</code>`:'unknown';
+  const how=u.method==='git'?'git clone (updates with git pull)':'downloaded copy (updates by downloading the latest zip)';
+  const st=u.available?`<p><span class="pill warning">Update available</span> ${u.behind} new change${u.behind==1?'':'s'}${u.remote_date?' · latest '+esc(u.remote_date):''}</p>
+     <ul class="help upd">${(u.commits||[]).map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`
+    :u.available===false?'<p><span class="pill good">Up to date</span></p>'
+    :`<p class="help">Can't tell if this is the latest${u.error?' (couldn\'t reach GitHub)':' (installed from a zip before updates were tracked)'}. Update gets the latest version anyway.</p>`;
+  const done=S.task&&S.task.name==='update'&&S.task.rc===0;
+  return card('Update',`<p class="help" style="margin-top:0">This copy: ${ver} · ${how}. Updating keeps your settings, reports and demos; then one click restarts the app.</p>${st}
+    <div class="row"><button class="btn" onclick="run({action:'update'})">${u.available?'Update now':'Get the latest version'}</button>
+    <button class="btn ghost" onclick="checkUpd()">Check now</button>
+    ${done?`<button class="btn" onclick="save({action:'restart'},'Restarting…')">Restart to finish</button>`:''}</div>
+    <label class="chk" style="margin-top:10px"><input type="checkbox" ${u.check_updates!==false?'checked':''} onchange="save({action:'settings',check_updates:this.checked},'Saved')"> Check for updates when the app starts</label>`,4);}
+window.checkUpd=async()=>{toast('Checking GitHub…');try{const r=await api('/api/run',{action:'check_update'});toast(r.error||'Checked');await load();renderTools();}catch(e){toast(e.message,true);}};
 window.importReports=async inp=>{const f=inp.files[0];inp.value='';if(!f)return;
   toast(`Uploading ${f.name} (${(f.size/1e6).toFixed(1)} MB)…`);
   try{const r=await fetch('/api/import_reports',{method:'POST',headers:{'X-Token':TOKEN,'Content-Type':'application/zip'},body:f});

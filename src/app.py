@@ -31,6 +31,7 @@ RESULTS = ROOT / "results"
 SETTINGS = ROOT / "checker_settings.json"
 CONFIG = ROOT / "config.json"
 TOKEN = secrets.token_urlsafe(24)
+UPDATE: dict = {}                                   # latest update check (Tools › Update)
 PY = sys.executable
 
 
@@ -294,6 +295,7 @@ def state():
         profile={k: profile.get(k) for k in ("name", "avatar", "location", "level")},
         demos=demos, demo_error=err, matches=(ms := matches_list()), outdated=sum(1 for x in ms if x["outdated"]),
         progress=progress_pages(),
+        update=dict(UPDATE, check_updates=settings.get("check_updates", True)),
         task=TASK.info(10 ** 12),
     )
 
@@ -377,6 +379,21 @@ def act(body: dict):
                 f.unlink()
                 gone += 1
         return True, f"Deleted {gone} progress report(s)."
+    if a == "update":
+        return TASK.start(a, "Update to the latest version", [PY, "-u", str(SRC / "updater.py"), "--update"])
+    if a == "check_update":
+        _check_update(force=True)
+        if UPDATE.get("available"):
+            return True, f"Update available: {UPDATE.get('behind')} new change(s)."
+        if UPDATE.get("available") is False:
+            return True, "You have the latest version."
+        return True, "Couldn't tell which version this is" + (" (no internet?)" if UPDATE.get("error") else "") + \
+            ": Update gets the latest anyway."
+    if a == "restart":
+        if TASK.running:
+            return False, f"'{TASK.label}' is still running."
+        threading.Timer(0.8, _restart).start()
+        return True, "Restarting…"
     if a == "stop":
         TASK.stop()
         return True, ""
@@ -391,7 +408,7 @@ def act(body: dict):
         for k in ("squad", "not_squad"):
             if k in body:
                 s[k] = [str(v).strip() for v in body[k] if str(v).strip()]
-        for k in ("squad_analysis", "squad_reports"):
+        for k in ("squad_analysis", "squad_reports", "check_updates"):
             if k in body:
                 s[k] = bool(body[k])
         for k, lo, hi in (("mouse_dpi", 50, 40000), ("game_sens", 0.01, 20)):
@@ -558,6 +575,26 @@ def free_port(start):
     raise SystemExit("no free port")
 
 
+def _check_update(force=False):
+    try:
+        import updater
+        UPDATE.clear()
+        UPDATE.update(updater.check(force=force))
+        if UPDATE.get("available"):
+            print(f"A newer version of Demo Checker is out ({UPDATE.get('behind')} change(s)): app › Tools › Update.", flush=True)
+    except Exception as e:
+        UPDATE.update(error=str(e))
+
+
+def _restart():
+    """Start a fresh copy of the app (new window on Windows), then quit this one."""
+    if os.name == "nt":
+        subprocess.Popen(["cmd", "/c", "start", "", str(ROOT / "Demo Checker.bat")], cwd=ROOT)
+    else:
+        subprocess.Popen([PY, str(SRC / "app.py")], cwd=ROOT, start_new_session=True)
+    os._exit(0)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=8777)
@@ -571,6 +608,8 @@ def main():
     except Exception as e:
         print(f"(could not check match dates: {e})")
     threading.Thread(target=_rerender_stale, daemon=True).start()
+    if read_json(SETTINGS).get("check_updates", True):
+        threading.Thread(target=_check_update, daemon=True).start()
     port = free_port(args.port)
     srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     url = f"http://127.0.0.1:{port}/"

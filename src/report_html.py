@@ -1089,6 +1089,14 @@ def compare_card(m, viewer, folder) -> str:
     me_name = next((x["name"] for x in m.get("scoreboard") or [] if x.get("me")), "You")
     me = buddies.compact(m, m.get("player"), me_name, (m.get("rating3") or {}).get("players"))
     cols = [(str(viewer), me)] + [(sid, p) for sid, p in others.items() if sid != str(viewer)]
+    return compare_table(cols, "You vs your squad", "same match, side by side",
+                         'Same match, same numbers as each player\'s own report would show. Gold = best of the squad '
+                         'in that row. Squad mates are the friends in <b>Settings › Your squad</b>; full reports for them are '
+                         'optional (<b>Settings › Analysis</b>).')
+
+
+def compare_table(cols, title, sub, note, extra_head="") -> str:
+    import buddies
     head = "".join(f'<th class="num">{"You" if i == 0 else _e(p["name"])}</th>' for i, (_, p) in enumerate(cols))
     body = ""
     for group, rows in buddies.ROWS:
@@ -1104,11 +1112,8 @@ def compare_card(m, viewer, folder) -> str:
                 cls = "best" if best is not None and v == best else ""
                 cells += f'<td class="num {cls}">{txt}</td>'
             body += f'<tr><td>{_e(lab)}</td>{cells}</tr>'
-    return card("You vs your squad", f'<div class="tw"><table class="cmp"><thead><tr><th></th>{head}</tr></thead>'
-                f'<tbody>{body}</tbody></table></div>'
-                '<p class="desc">Same match, same numbers as each player\'s own report would show. Gold = best of the squad '
-                'in that row. Squad mates are the friends in <b>Settings › Your squad</b>; full reports for them are '
-                'optional (<b>Settings › Analysis</b>).</p>', 12, sub="same match, side by side")
+    return card(title, f'<div class="tw"><table class="cmp"><thead><tr><th></th>{head}</tr>{extra_head}</thead>'
+                f'<tbody>{body}</tbody></table></div><p class="desc">{note}</p>', 12, sub=sub)
 
 
 BAD_LABEL = {"freeze": ("critical", "never fired"), "slow_click": ("warning", "slow click"), "moving": ("warning", "shot moving"),
@@ -1736,11 +1741,14 @@ details{margin-top:10px} summary{cursor:pointer;color:var(--accent);font-size:13
 .foot{color:var(--text-secondary);font-size:12px;margin-top:18px}
 """
 
-CSS_OVERRIDES = r"""
+CMP_CSS = r"""
 .cmp{width:100%;border-collapse:collapse;font-size:13.5px} .cmp th,.cmp td{padding:6px 10px;border-bottom:1px solid var(--grid)}
-.cmp th{color:var(--text-secondary);font-weight:500;text-align:right} .cmp td:first-child{color:var(--text-secondary)}
+.cmp th{color:var(--text-secondary);font-weight:500;text-align:right} .cmp th.num,.cmp td.num{text-align:right} .cmp td:first-child{color:var(--text-secondary)}
 .cmp tr.grp td{color:var(--accent);text-transform:uppercase;letter-spacing:.06em;font-size:11.5px;padding-top:14px}
 .cmp td.best{color:var(--gold);font-weight:700}
+"""
+
+CSS_OVERRIDES = r"""
 .sec{grid-column:span 12;display:flex;align-items:baseline;gap:12px;margin:18px 2px -4px;border-bottom:1px solid var(--border);padding-bottom:6px}
 .sec h2{font-size:15px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);margin:0;font-weight:600}
 .sec span{font-size:12.5px;color:var(--text-secondary)}
@@ -1825,6 +1833,7 @@ tr.opp td{opacity:.72}
 color:var(--text-secondary);cursor:pointer} .seg-btns button.on{background:var(--series-1);border-color:var(--series-1);color:#06141a;font-weight:600}
 .uu{font-size:10.5px;color:#ff8a8a;font-weight:600;margin-top:2px} .uu-l{color:#ff8a8a} .tbl-wrap{overflow-x:auto}
 """
+CSS_OVERRIDES = CMP_CSS + CSS_OVERRIDES
 
 JS = r"""
 const tabs=[...document.querySelectorAll('.tabs [role=tab]')];
