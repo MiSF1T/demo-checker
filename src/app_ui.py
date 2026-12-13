@@ -134,6 +134,10 @@ table.dem thead th{position:sticky;top:0;background:#0d1828;z-index:1}
 .plist button:hover{border-color:var(--accent)} .plist small{color:var(--text-secondary);margin-left:6px}
 .dirs{list-style:none;padding:0;margin:0 0 10px;display:grid;gap:6px}
 .chk{display:flex;align-items:center;gap:8px;cursor:pointer;color:#fff;font-weight:500} .chk input{width:16px;height:16px}
+#m-body{max-height:65vh;overflow:auto}
+.rr{list-style:none;padding:0;margin:12px 0 4px;display:grid;gap:8px}
+.rr li{display:flex;gap:14px;align-items:baseline;background:rgba(255,255,255,.035);border-radius:10px;padding:10px 14px}
+.rr b{font-size:22px;min-width:44px;text-align:right;color:#fff} .rr span{display:flex;flex-direction:column} .rr small{color:var(--text-secondary);font-size:12.5px;margin-top:2px}
 .upd{margin:6px 0 10px;padding-left:18px;max-height:150px;overflow:auto}
 #s-workers{font:inherit;color:#fff;background:rgba(0,0,0,.35);border:1px solid var(--border);border-radius:6px;padding:8px 10px;width:100%}
 .sugg{width:100%;border-collapse:collapse;font-size:13px}.sugg th{text-align:left;color:var(--text-secondary);font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.04em;padding:6px 8px;border-bottom:1px solid var(--border)}.sugg td{padding:8px;border-bottom:1px solid rgba(255,255,255,.05);vertical-align:middle}
@@ -414,8 +418,11 @@ window.importReports=async inp=>{const f=inp.files[0];inp.value='';if(!f)return;
     const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.statusText);openConsole(true);poll();toast('Importing reports…');}
   catch(e){toast(e.message,true);}};
 window.rerun=async()=>{let pv;try{pv=await api('/api/rerun_preview');}catch(e){return toast(e.message,true);}
-  const ok=await confirmBox('Re-analyse everything?',`<p>${pv.demos} demo(s) will be analysed again with the current version; each one's old report is replaced.</p>
-   ${pv.lost.length?`<p class="help">${pv.lost.length} older report(s) have no demo on this PC. They are kept as they are and stay in your progress report:</p><ul class="dirs">${pv.lost.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<p class="help">Every report has its demo.</p>'}`,'Re-analyse');
+  const row=(n,lab,sub)=>`<li><b>${n}</b><span>${lab}${sub?`<small>${sub}</small>`:''}</span></li>`;
+  const ok=await confirmBox('Re-analyse everything?',`<p>${pv.demos} demo${pv.demos==1?'':'s'} on this PC will be analysed with the current version.</p>
+   <ul class="rr">${row(pv.replaced,'reports replaced',pv.outdated?`${pv.outdated} of them made with an older analysis: they gain the new parts`:'already on the current analysis')}
+   ${pv.new?row(pv.new,'new reports','demos not analysed yet'):''}
+   ${row(pv.kept,'reports kept as they are',pv.kept?`their demo isn't on this PC; they stay in your progress report${pv.kept_outdated?` (${pv.kept_outdated} on an older analysis)`:''}`:'every report has its demo')}</ul>`,'Re-analyse');
   if(ok)run({action:'rerun_all'});};
 
 addEventListener('keydown',e=>{if(e.key==='Escape')$('#modal').hidden=true;});
