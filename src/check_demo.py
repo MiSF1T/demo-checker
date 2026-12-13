@@ -326,7 +326,7 @@ def analyse_one(dem: Path, cfg: dict, s: Settings, args, out_dir: Path, load_dem
                               buys=events.get("buys"), blinds=events.get("player_blind"))
     html_path = folder / "report.html"
     save_replay(folder, replay)
-    html_path.write_text(render(meta, m, duels, replay, profile), encoding="utf-8")
+    html_path.write_text(render(dict(meta, folder=str(folder)), m, duels, replay, profile), encoding="utf-8")
     for sid, rel in (((m.get("squad") or {}).get("reports") or {}).items() if cfg.get("squad_reports", True) else []):
         try:
             member_report(sid, folder / Path(rel).parent, meta, m, ticks, fires, hurts, deaths, events, s, args)
@@ -417,7 +417,7 @@ def member_report(sid, folder, meta, m, ticks, fires, hurts, deaths, events, s, 
                               grenades=events.get("grenades"), paths=events.get("grenade_paths"),
                               buys=events.get("buys"), blinds=events.get("player_blind"))
     save_replay(folder, replay)
-    (folder / "report.html").write_text(render(meta, mm, duels, replay, profile), encoding="utf-8")
+    (folder / "report.html").write_text(render(dict(meta, folder=str(folder)), mm, duels, replay, profile), encoding="utf-8")
 
 
 def print_match(m: dict):
