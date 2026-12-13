@@ -607,6 +607,11 @@ def main():
             print(f"Corrected the match date of {n} report(s).")
     except Exception as e:
         print(f"(could not check match dates: {e})")
+    # load the heavy libraries once, here, before any thread does: pandas/numpy imported from two threads
+    # at the same time (page rebuild + the browser's first request) can leave them half-initialised
+    import app_ui  # noqa: F401
+    import rerender  # noqa: F401
+    import report_html  # noqa: F401
     threading.Thread(target=_rerender_stale, daemon=True).start()
     if read_json(SETTINGS).get("check_updates", True):
         threading.Thread(target=_check_update, daemon=True).start()
