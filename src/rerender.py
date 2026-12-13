@@ -69,7 +69,7 @@ def _meta(m: dict, folder: Path) -> dict:
     except (KeyError, TypeError, ValueError):
         pass
     mapname = mt.get("map") or (folder.name.split("_", 1)[1] if "_" in folder.name else "")
-    return dict(map=mapname, demo=mt.get("demo", ""), date=date)
+    return dict(map=mapname, demo=mt.get("demo", ""), date=date, folder=str(folder))
 
 
 def render_folder(folder: Path) -> None:

@@ -776,6 +776,25 @@ def _squad_tab(cur):
         return '<div class="grid">' + card("Squad", f'<p class="muted">Squad tab failed: {_e(e)}</p>', 12) + "</div>"
 
 
+def buddies_card(cur) -> str:
+    """Aim, shooting and utility: you vs each squad mate, averaged over the matches you played together."""
+    import buddies
+    from report_html import compare_table
+    rows = [(json.loads(x["path"].read_text(encoding="utf-8")), x["path"].parent) for x in cur
+            if x["path"].name == "stats.json" and x["path"].exists()]
+    me, others, together = buddies.period([r for r, _ in rows], [f for _, f in rows])
+    keep = {sid: p for sid, p in others.items() if together[sid] >= 2}
+    if not keep:
+        return ""
+    cols = [("me", me)] + sorted(keep.items(), key=lambda kv: -together[kv[0]])
+    n_row = ('<tr class="grp-n"><th></th>' + "".join(
+        f'<th class="num muted">{"" if sid == "me" else str(together[sid]) + " together"}</th>' for sid, _ in cols) + '</tr>')
+    return compare_table(cols, "You vs your squad: aim, shooting, utility", "averaged over the matches you played together",
+                         'Each squad mate\'s numbers are averaged over the matches you both played (count under the name); '
+                         'yours over every match with at least one of them. Gold = best in the row. Needs 2+ matches together; '
+                         'matches analysed before this version need a re-analyse (or full squad reports).', n_row)
+
+
 def lobby_sections(cur) -> str:
     """Leaderboard + you vs your squad (cards only; the Squad tab wraps them)."""
     from report_html import card
@@ -1049,7 +1068,7 @@ document.querySelectorAll('nav.tabs [role=tab]').forEach(t => t.addEventListener
 
 
 def render(title, period_txt, prev_txt, cur, prev, profile, player_name):
-    from report_html import BARS_CSS, CSS, JS, card, gauge, stat, SHARED_CSS
+    from report_html import BARS_CSS, CSS, JS, card, gauge, stat, SHARED_CSS, CMP_CSS
     rows = compare(cur, prev)
     by = {r["key"]: r for r in rows}
     better = [r for r in rows if r["status"] == "better"]
@@ -1197,7 +1216,7 @@ def render(title, period_txt, prev_txt, cur, prev, profile, player_name):
                         f'<i class="{"up" if ch > 0 else "down" if ch < 0 else ""}" style="font-style:normal">{ch:+,}</i></span>')
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0a1220">
-<title>{_e(display)} · progress · {_e(title)}</title><style>{CSS}{EXTRA_CSS}{SHARED_CSS}{BARS_CSS}</style></head>
+<title>{_e(display)} · progress · {_e(title)}</title><style>{CSS}{EXTRA_CSS}{SHARED_CSS}{BARS_CSS}{CMP_CSS}</style></head>
 <body><div class="viz-root"><div class="stars" aria-hidden="true"></div><div class="wrap">
 <header class="hero"><div class="av">{avatar}</div>
 <div class="who"><h1>{_e(display)} {level}</h1>{loc}

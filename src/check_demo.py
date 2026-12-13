@@ -289,7 +289,8 @@ def analyse_one(dem: Path, cfg: dict, s: Settings, args, out_dir: Path, load_dem
             m["squad"]["how"] = sq["how"]
             m["squad"]["source"] = sq["source"]
             m["squad"]["history"] = sqm.checked_matches(player, out_dir, skip_demo=dem.name)
-            m["squad"]["reports"] = {sid: f"players/{_slug(names.get(sid, sid))}/report.html" for sid in sq["members"][1:]}
+            m["squad"]["reports"] = ({sid: f"players/{_slug(names.get(sid, sid))}/report.html" for sid in sq["members"][1:]}
+                                     if cfg.get("squad_reports", True) else {})
             m["squad"]["owner"] = str(player)
         except Exception as e:                       # never let the squad analysis break a report
             print(f"  (squad analysis skipped: {e})")
@@ -304,6 +305,15 @@ def analyse_one(dem: Path, cfg: dict, s: Settings, args, out_dir: Path, load_dem
     except Exception as e:                           # never fatal
         print(f"  (tactics skipped: {e})")
         m["tactics"] = None
+    member_cache = {}
+    m["buddies"] = {}
+    for sid in ((m.get("squad") or {}).get("members") or [])[1:]:     # compare with squad mates, no full report needed
+        try:
+            import buddies
+            _, _, mm_b = _member(sid, ticks, fires, hurts, deaths, events, s, member_cache)
+            m["buddies"][str(sid)] = buddies.compact(mm_b, sid, names.get(sid, sid), (m.get("rating3") or {}).get("players"))
+        except Exception as e:
+            print(f"  (comparison with {names.get(sid, sid)} skipped: {e})")
     (folder / "source.txt").write_text(str(dem.resolve()), encoding="utf-8")
     pd.DataFrame([d.row() for d in duels]).to_csv(folder / "duels.csv", index=False)
     shots.to_csv(folder / "shots.csv", index=False)
@@ -326,10 +336,11 @@ def analyse_one(dem: Path, cfg: dict, s: Settings, args, out_dir: Path, load_dem
                               buys=events.get("buys"), blinds=events.get("player_blind"))
     html_path = folder / "report.html"
     save_replay(folder, replay)
-    html_path.write_text(render(meta, m, duels, replay, profile), encoding="utf-8")
+    html_path.write_text(render(dict(meta, folder=str(folder)), m, duels, replay, profile), encoding="utf-8")
     for sid, rel in (((m.get("squad") or {}).get("reports") or {}).items() if cfg.get("squad_reports", True) else []):
         try:
-            member_report(sid, folder / Path(rel).parent, meta, m, ticks, fires, hurts, deaths, events, s, args)
+            member_report(sid, folder / Path(rel).parent, meta, m, ticks, fires, hurts, deaths, events, s, args,
+                          cache=member_cache)
             print(f"  squad report for {names.get(sid, sid)}: {rel}")
         except Exception as e:
             print(f"  (report for {names.get(sid, sid)} skipped: {e})")
@@ -345,7 +356,7 @@ def analyse_one(dem: Path, cfg: dict, s: Settings, args, out_dir: Path, load_dem
 
 # Bump only when analysis reads something new from the demo that reports need (not for page changes:
 # those are RENDER_VERSION in report_html and re-render from saved data).
-ANALYSIS_VERSION = 5
+ANALYSIS_VERSION = 6
 
 
 def _peeks(duels, view, ticks, hurts, events, s):
@@ -389,13 +400,24 @@ def _slug(name: str) -> str:
     return s[:40] or "player"
 
 
-def member_report(sid, folder, meta, m, ticks, fires, hurts, deaths, events, s, args):
-    """Full match report for a squad mate, from the demo that is already parsed."""
-    folder.mkdir(parents=True, exist_ok=True)
+def _member(sid, ticks, fires, hurts, deaths, events, s, cache=None):
+    """view, duels and match stats for another player in the demo (cached: used for the comparison and the report)."""
+    if cache is not None and sid in cache:
+        return cache[sid]
     view = compute_view(ticks, sid, s)
     duels = find_duels(ticks, fires, hurts, deaths, sid, s, view=view)
     _peeks(duels, view, ticks, hurts, events, s)
     mm, _ = match_stats(view, duels, ticks, fires, hurts, deaths, events, s)
+    if cache is not None:
+        cache[sid] = (view, duels, mm)
+    return view, duels, mm
+
+
+def member_report(sid, folder, meta, m, ticks, fires, hurts, deaths, events, s, args, cache=None):
+    """Full match report for a squad mate, from the demo that is already parsed."""
+    folder.mkdir(parents=True, exist_ok=True)
+    view, duels, mm = _member(sid, ticks, fires, hurts, deaths, events, s, cache)
+    mm = dict(mm)
     r3 = m.get("rating3")
     mm["rating3"] = dict(r3, me=(r3.get("players") or {}).get(str(sid))) if r3 else None
     mm["match"] = m.get("match")
@@ -417,7 +439,7 @@ def member_report(sid, folder, meta, m, ticks, fires, hurts, deaths, events, s, 
                               grenades=events.get("grenades"), paths=events.get("grenade_paths"),
                               buys=events.get("buys"), blinds=events.get("player_blind"))
     save_replay(folder, replay)
-    (folder / "report.html").write_text(render(meta, mm, duels, replay, profile), encoding="utf-8")
+    (folder / "report.html").write_text(render(dict(meta, folder=str(folder)), mm, duels, replay, profile), encoding="utf-8")
 
 
 def print_match(m: dict):

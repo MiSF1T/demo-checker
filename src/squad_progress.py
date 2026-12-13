@@ -268,7 +268,11 @@ def squad_tab(cur, player, bench: str = DEFAULT_BENCH) -> str:
 def squad_tab_switchable(cur, player) -> str:
     """Leaderboard, then both benchmark versions of the analysis with a switch (FACEIT 10 first, choice remembered)."""
     import progress as P
-    board = '<div class="grid">' + P.lobby_sections(cur) + '<h2 class="sec">Playing together</h2></div>'
+    try:
+        cmp = P.buddies_card(cur)
+    except Exception:
+        cmp = ""
+    board = '<div class="grid">' + P.lobby_sections(cur) + cmp + '<h2 class="sec">Playing together</h2></div>'
     if not [x for x in cur if x.get("squad")]:
         return board + squad_tab(cur, player)
     order = [DEFAULT_BENCH] + [b for b in BENCHMARKS if b != DEFAULT_BENCH]

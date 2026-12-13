@@ -1,6 +1,7 @@
 # --- private: Steam details, your settings, logins (never commit these)
 config.json
 checker_settings.json
+.installed_commit
 cache/
 .env
 

@@ -5,6 +5,7 @@ import html
 import json
 import math
 import statistics
+from pathlib import Path
 
 from analysis import weapon_name
 from report_replay import REPLAY_CSS, replay_section
@@ -645,7 +646,7 @@ SPACE_LABELS = [("stacked", "Close", "under 8 m · <1.5 s run", "series"),
                 ("last alive", "Last alive", "no teammate left", "neutral")]
 
 
-def squad_section(m, replay):
+def squad_section(m, replay, folder=None):
     """The Squad tab: how you and the teammates you queued with play together."""
     q = m.get("squad")
     if not q:
@@ -691,6 +692,10 @@ def squad_section(m, replay):
                    'who queued together, so with an empty list it is guessed from teammates who were with you in other '
                    'checked matches.</p>'), 12)
 
+    try:
+        head += compare_card(m, viewer, folder)
+    except Exception:
+        pass
     tend = "".join(f'<li class="st {STATUS[s][1]}"><span class="ic" aria-hidden="true">{STATUS[s][2]}</span>'
                    f'<span class="tl">{STATUS[s][0]}</span><span class="tx">{_e(x)}</span></li>'
                    for s, x in sorted(q.get("tendencies") or [], key=lambda x: SEV_ORDER.get(x[0], 3))) \
@@ -716,7 +721,7 @@ def squad_section(m, replay):
                    + '<p class="desc">Distance from the player who died to the nearest living teammate, and how long a rifle takes to run it. '
                      '8–23 m (about half a site, 1.5–4 s) is close enough to trade without both being caught by one spray '
                      'or molotov. "Last alive" = '
-                     'the rest of the team was already dead, so spacing doesn\'t apply.</p>', 6)
+                     'the rest of the team was already dead, so spacing doesn\'t apply.</p>', 12)
     fights = card("Fights with and without flash support", metric_bars([
         ("After a teammate\'s flash", sup.get("rate"), f'{pct(sup.get("rate"))} · {sup.get("w", 0)}–{sup.get("l", 0)}',
          grade(sup.get("rate"), .55, .45), None, "A team flash went off within 2.5 s and 30 m before the kill/death"),
@@ -788,21 +793,19 @@ def squad_section(m, replay):
         where = card("Where each squad member died", table(["Player", "Most deaths at (callout)"], rows, "sb")
                      + '<p class="desc">Callouts come from the map\'s own place names. Repeated untraded deaths at one '
                        'spot are the first thing to fix together.</p>', 12)
-    try:
-        import tactics as _tac
-        holds = _tac.squad_card(m, names, links)
-    except ImportError:
-        holds = ""
+    holds = ""                                   # site holds live on the Tactics tab
     try:
         matrix = team_matrix_card(team_matrix(m))
     except Exception:
         matrix = ""
-    return '<div class="grid">' + head + good_bad + matrix + spacing + fights + members + holds + where + pairs + log + '</div>'
+    # flash support: headline in At a glance, detail on the Tactics tab
+    del fights
+    return '<div class="grid">' + head + good_bad + matrix + spacing + members + holds + where + pairs + log + '</div>'
 
 
 
 # Bump when the report page changes (layout, wording, thresholds, colours): reports re-render from saved data.
-RENDER_VERSION = 19
+RENDER_VERSION = 21
 ICON_DOWNLOAD = True        # buy-panel icons: may download into cache/icons (check_demo --offline turns this off)
 
 
@@ -989,6 +992,164 @@ def peek_card(duels, replay) -> str:
             + card("Peeks to fix", checks, 12, sub="when the peek didn't suit the situation · lost fights first · ▶ opens it in the 2D review"))
 
 
+def spam_note(ef: dict) -> str:
+    """Bullets with no enemy in sight: what they earned. Whether spam got you killed can't be told from the demo."""
+    base = (f'{ef["unspotted"]} bullets ({pct(ef["unspotted_share"])}) were fired with no enemy in sight '
+            f'(pre-fires, wallbangs, spam through smokes)')
+    if ef.get("unspotted_damage") is None:          # analysed before spam payoff was measured
+        return f'<p class="desc">{base}; {ef["unspotted_hits"]} of them still did damage.</p>'
+    dmg, k = ef["unspotted_damage"], ef["unspotted_kills"]
+    pill = '<span class="pill good">Paid off</span> ' if k or dmg >= 100 else ""
+    return (f'<p class="desc">{pill}{base}: <b>{ef["unspotted_hits"]}</b> hit for <b>{dmg:.0f}</b> damage and '
+            f'<b>{k}</b> kill{"s" if k != 1 else ""}.</p>')
+
+
+def sec(title, sub=""):
+    """A heading across the grid that groups the cards under it."""
+    return (f'<div class="sec s12"><h2>{_e(title)}</h2>' + (f'<span>{_e(sub)}</span>' if sub else "") + '</div>')
+
+
+def _jumps(ticks, replay, label="▶"):
+    if not replay or not ticks:
+        return ""
+    return '<span class="jumps">' + "".join(
+        f'<button type="button" class="rw" onclick="rpJump({t})" title="Watch in the 2D review">{label} {i + 1}</button>'
+        for i, t in enumerate(ticks)) + "</span>"
+
+
+def coach_card(m, duels, replay, base) -> str:
+    import match_coach
+    c = match_coach.coach(m, duels, replay, base)
+    fx = "".join(f'<li class="co-fix"><div class="co-t"><span class="co-n">{i + 1}</span><b>{_e(f["title"])}</b></div>'
+                 f'<div class="muted">{_e(f["evidence"])}</div><p>{_e(f["advice"])}</p>{_jumps(f.get("ticks"), replay)}</li>'
+                 for i, f in enumerate(c["fixes"])) or '<li class="muted">Nothing stood out as costly this match.</li>'
+    gd = "".join(f'<li><b>{_e(g["title"])}</b> <span class="muted">{_e(g["evidence"])}</span></li>' for g in c["good"])
+    more = ("<details><summary>More from this match ({})</summary><ul class=\"plain co-more\">{}</ul></details>".format(
+        len(c["more"]), "".join(f'<li><b>{_e(f["title"])}</b> <span class="muted">{_e(f["evidence"])}</span></li>' for f in c["more"]))
+        if c["more"] else "")
+    tend = "".join(
+        f'<li class="st {STATUS[s][1]}"><span class="ic" aria-hidden="true">{STATUS[s][2]}</span>'
+        f'<span class="tl">{STATUS[s][0]}</span><span class="tx">{_e(tx)}</span></li>'
+        for s, tx in sorted(m.get("tendencies") or [], key=lambda x: SEV_ORDER.get(x[0], 3)))
+    obs = (f'<details><summary>All observations ({len(m.get("tendencies") or [])})</summary><ul class="tend">{tend}</ul></details>'
+           if tend else "")
+    base_txt = (f'Compared with your previous {c["base_n"]} matches.' if c["base_n"] else
+                'Your usual appears once 3+ earlier matches are in your reports.')
+    return card("Coach: this match",
+                f'<div class="co-grid"><div><h3>Fix next</h3><ol class="plain co-fixes">{fx}</ol></div>'
+                f'<div><h3>Keep doing</h3><ul class="plain co-good">{gd or "<li class=muted>—</li>"}</ul>{more}{obs}</div></div>'
+                f'<p class="desc">{base_txt} Only points with enough events and a clear gap show up · ▶ opens the moment in the 2D review.</p>',
+                12, sub="the few things that decided your game")
+
+
+def died_card(m, duels, replay) -> str:
+    """How your deaths happened: in a fight, without one, first of your team, traded."""
+    import match_coach
+    rs = m.get("rounds") or {}
+    nf, nd, nf_ticks = match_coach.no_fight(m, duels)
+    if not nd:
+        return card("How you died", '<p class="muted">No deaths.</p>', 6)
+    fc = match_coach.facing(replay, nf_ticks) if replay else None
+    fd, rounds, _ = match_coach.first_deaths(replay)
+    rows = [("In a duel", (nd - nf) / nd, f'{nd - nf} of {nd}', "series", None, "You saw him and fought"),
+            ("Without a fight", nf / nd, f'{nf} of {nd}', "critical" if nf / nd >= .4 else "warning", None,
+             "Killed with no duel in the 5 s before: you never got a shot at him")]
+    if fc is not None and nf:
+        rows.append(("… looking his way", fc / nd, f'{fc} of {nd}', "warning", None,
+                     "Facing within 45° of the killer: caught in an exposed spot, not flanked"))
+    rows.append(("Traded by a teammate", rs.get("traded_death_rate"), pct(rs.get("traded_death_rate")),
+                 grade(rs.get("traded_death_rate"), .35, .22), None, "A teammate killed your killer within 5 s"))
+    if rounds:
+        rows.append(("First of your team to die", fd / rounds, f'{fd} of {rounds} rounds', "warning" if fd / rounds >= .3 else "series",
+                     .2, "An even share is 1 in 5 rounds"))
+    return card("How you died", metric_bars(rows, max_v=1) + _jumps(nf_ticks[:10], replay)
+                + '<p class="desc">▶ jumps to deaths without a fight.</p>' if replay else metric_bars(rows, max_v=1), 6)
+
+
+def flicks_card(duels) -> str:
+    fl = [d for d in duels if getattr(d, "flick", "") in ("clean", "over", "under")]
+    if not fl:
+        return card("Flicks", '<p class="muted">No flick of 5°+ onto a still enemy this match '
+                    '(or analysed before flicks were measured).</p>', 6, sub="overshoot vs undershoot")
+    n = len(fl)
+    c = {k: sum(d.flick == k for d in fl) for k in ("clean", "over", "under")}
+    return card("Flicks", stack_bar([("clean", c["clean"], "good"), ("overshot", c["over"], "warning"),
+                                     ("stopped short", c["under"], "series")], f'{n} flicks of 5°+')
+                + '<p class="desc">One match has only a few: the sensitivity check in the progress report (Coach tab) '
+                  'adds them up over 15+ flicks. Mostly overshoots = sensitivity probably high; mostly short = low.</p>',
+                6, sub="overshoot vs undershoot")
+
+
+def compare_card(m, viewer, folder) -> str:
+    """You vs your squad mates, same match: aim, shooting, utility. Best in each row in gold."""
+    import buddies
+    others = buddies.for_report(m, folder)
+    if not others:
+        return ""
+    me_name = next((x["name"] for x in m.get("scoreboard") or [] if x.get("me")), "You")
+    me = buddies.compact(m, m.get("player"), me_name, (m.get("rating3") or {}).get("players"))
+    cols = [(str(viewer), me)] + [(sid, p) for sid, p in others.items() if sid != str(viewer)]
+    return compare_table(cols, "You vs your squad", "same match, side by side",
+                         'Same match, same numbers as each player\'s own report would show. Gold = best of the squad '
+                         'in that row. Squad mates are the friends in <b>Settings › Your squad</b>; full reports for them are '
+                         'optional (<b>Settings › Analysis</b>).')
+
+
+def compare_table(cols, title, sub, note, extra_head="") -> str:
+    import buddies
+    head = "".join(f'<th class="num">{"You" if i == 0 else _e(p["name"])}</th>' for i, (_, p) in enumerate(cols))
+    body = ""
+    for group, rows in buddies.ROWS:
+        body += f'<tr class="grp"><td colspan="{len(cols) + 1}">{_e(group)}</td></tr>'
+        for lab, key, fmt, hi in rows:
+            vals = [buddies.value(p, key) for _, p in cols]
+            nums = [v for v, _ in vals if v is not None]
+            best = (max(nums) if hi else min(nums)) if len(nums) > 1 else None
+            cells = ""
+            for v, txt in vals:
+                if txt is None:
+                    txt = "—" if v is None else (pct(v) if fmt == "%" else fmt.format(v))
+                cls = "best" if best is not None and v == best else ""
+                cells += f'<td class="num {cls}">{txt}</td>'
+            body += f'<tr><td>{_e(lab)}</td>{cells}</tr>'
+    return card(title, f'<div class="tw"><table class="cmp"><thead><tr><th></th>{head}</tr>{extra_head}</thead>'
+                f'<tbody>{body}</tbody></table></div><p class="desc">{note}</p>', 12, sub=sub)
+
+
+BAD_LABEL = {"freeze": ("critical", "never fired"), "slow_click": ("warning", "slow click"), "moving": ("warning", "shot moving"),
+             "far": ("warning", "crosshair far off"), "slow_aim": ("warning", "slow to target"), "hit_first": ("neutral", "he hit first"),
+             "two": ("neutral", "2+ enemies"), "wide into 2+": ("warning", "wide into 2+"),
+             "short into AWP": ("warning", "short into AWP"), "jump shooting": ("warning", "shot in the air"),
+             "dry solo": ("neutral", "dry peek")}
+
+
+def bad_duels(duels, n=15):
+    """Duels worth rewatching: lost, or won badly. Each with what went wrong."""
+    out = []
+    for d in duels:
+        why = []
+        if "FREEZE" in d.flags or (d.outcome == "died" and d.on_target_tick is not None and d.first_shot_tick is None):
+            why.append(("freeze", ""))
+        elif d.on_to_shot_ms is not None and d.on_to_shot_ms >= 150:
+            why.append(("slow_click", f" {d.on_to_shot_ms:.0f} ms"))
+        if "shot moving" in (d.peek_flags or []):
+            why.append(("moving", ""))
+        if (d.cp_error_deg or 0) >= 10:
+            why.append(("far", f" {d.cp_error_deg:.0f}°"))
+        elif d.seen_to_on_ms is not None and d.seen_to_on_ms >= 300:
+            why.append(("slow_aim", f" {d.seen_to_on_ms:.0f} ms"))
+        if d.first_to_damage is False:
+            why.append(("hit_first", ""))
+        if (d.other_enemies_visible or 0) > 0:
+            why.append(("two", ""))
+        for f in d.peek_flags or []:
+            if f in BAD_LABEL and f != "shot moving":
+                why.append((f, ""))
+        if d.outcome == "died" or (why and d.outcome != "kill"):
+            out.append((d, why, (d.outcome == "died") * 2 + len(why)))
+    return sorted(out, key=lambda x: (-x[2], x[0].seen_tick))[:n]
+
+
 def team_matrix(m: dict) -> dict | None:
     """Edmondson's 2x2, read from behaviour: standards = how often the squad trades its deaths;
     safety = whether that holds in the round after a lost round (trades drop / more deaths alone = it cracks)."""
@@ -1114,7 +1275,7 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
     trig_lab = {"gold": "Outstanding", "good": "Decisive", "warning": "Hesitant", "critical": "Severe hesitation"}.get(trig_cls, "")
     trig_kpi = (kpi(ms(rx.get("on_to_shot_ms")), "crosshair on enemy → first shot (median)", trig_cls, trig_lab,
                     f'hesitations {pct(rx.get("hesitation_rate"))} of aimed duels · freezes {rx.get("freezes", 0)}')
-                + '<p class="desc center-t">Under 120 ms is decisive. Details on the Reaction tab.</p>')
+                + '<p class="desc center-t">Under 120 ms is decisive. Details on the Aim tab.</p>')
     kd = rs.get("kd")
     core = "".join([
         stat("K / D / A", f'{rs.get("kills", "—")} / {rs.get("deaths", "—")} / {rs.get("assists", "—")}', f'K/D {num(kd)}'),
@@ -1141,17 +1302,20 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
             f'<span><b>{pct(bw["hs_kills"])}</b>HS kills</span><span><b>{bw["damage"]:.0f}</b>damage</span></div></div>'
             if bw else '<p class="muted">—</p>')
 
+    try:
+        import match_coach
+        coach_html = coach_card(m, duels, replay, match_coach.baseline(meta.get("folder") and Path(meta["folder"]), m))
+    except Exception as e:                       # never let coaching break the report
+        coach_html = card("Coach: this match", f'<p class="muted">Not available: {_e(e)}</p>', 12)
     overview = (
         '<div class="grid">'
         + card("Rating", rating_g, 4, cls="center")
-        + card("Trigger discipline", trig_kpi, 3, cls="center")
-        + card("Match", f'<div class="stats four">{core}</div><div class="rings">{rings_over}</div>{GUIDE_NOTE}', 5)
+        + card("Match", f'<div class="stats four">{core}</div><div class="rings">{rings_over}</div>{GUIDE_NOTE}', 8)
+        + coach_html
         + highlights(m)
-        + card("Key takeaways", f'<ul class="tend">{tend}</ul>', 8)
-        + card("Best weapon", best, 4, cls="solo")
-        + rating3_cards(m)
-        + utility_overview(m, 5 if rating3_cards(m) else 12)
         + card("Rounds", round_strip(rs.get("per_round", [])), 12, sub="hover a round for details")
+        + rating3_cards(m)
+        + card("Best weapon", best, 5 if rating3_cards(m) else 12, cls="solo")
         + '</div>')
 
     # ---------- aim
@@ -1224,19 +1388,17 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
             + stack_bar([("hit the head", ef["head_hits"], "good"), ("hit the body", ef["body_hits"], "series"),
                          ("missed, enemy in sight", ef["missed_spotted"], "critical"),
                          ("missed, no enemy in sight", ef["missed_unspotted"], "neutral")], f'{ef["bullets"]} bullets')
-            + f'<p class="desc">{ef["unspotted"]} bullets ({pct(ef["unspotted_share"])}) were fired with no enemy in sight '
-              f'(pre-fires, wallbangs, spam); {ef["unspotted_hits"]} of them still did damage.</p>')
+            + spam_note(ef))
     else:
         eff_body = '<p class="muted">No shots.</p>'
-    aim = (
+    shooting = (
         '<div class="grid">'
-        + card("Hit rate", acc_body, 7, sub="% of shots that damaged an enemy")
         + card("Counter-strafing", move_body, 5)
-        + card("Bullet efficiency", eff_body, 12, sub="what your bullets were worth")
+        + card("Hit rate", acc_body, 7, sub="% of shots that damaged an enemy")
         + card("Spray control · hit % per bullet", columns(bb, note="bullet number in the burst/spray → hit % "
                                                                  "(rifles, SMGs, LMGs; enemy in sight). Gold = first bullet.") +
-               f'<details><summary>Table</summary>{table(["Bullet", "Shots", "Hit %"], [[b["bullet"], b["shots"], pct(b["acc"])] for b in a.get("by_bullet", [])], num_cols=(1, 2))}</details>', 6)
-        + card("Crosshair placement", cp_body, 6, sub="where your crosshair was when each enemy appeared")
+               f'<details><summary>Table</summary>{table(["Bullet", "Shots", "Hit %"], [[b["bullet"], b["shots"], pct(b["acc"])] for b in a.get("by_bullet", [])], num_cols=(1, 2))}</details>', 5)
+        + card("Bullet efficiency", eff_body, 7, sub="what your bullets were worth")
         + card("Weapons", table(["Weapon", "Kills", "Shots", "Hit %", "Hits on head", "HS kills %", "Damage"], wrows,
                                 num_cols=(2, 3, 4, 5, 6)) if wrows else '<p class="muted">No weapon data.</p>', 12)
         + '</div>')
@@ -1253,22 +1415,23 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
                    '<span class="pill critical">never fired</span>' if d.on_to_shot_ms is None else
                    f'<span class="pill {"critical" if d.on_to_shot_ms > 250 else "warning"}">{d.on_to_shot_ms:.0f} ms</span>',
                    OUTCOME.get(d.outcome, _e(d.outcome))] for d in worst]
-    reaction = (
+    aim = (
         '<div class="grid">'
-        + card("Duel timeline", reaction_pipeline(duels) + f'<div class="stats four" style="margin-top:14px">{react_stats}</div>', 8,
+        + sec("Before the fight", "where your crosshair was and how it got to him")
+        + card("Crosshair placement", cp_body, 6, sub="where your crosshair was when each enemy appeared")
+        + flicks_card(duels)
+        + sec("In the fight", "how fast you got on him and clicked")
+        + card("Duel timeline", reaction_pipeline(duels) + f'<div class="stats four" style="margin-top:14px">{react_stats}</div>', 12,
                sub=f"a typical duel you won: median of {len(won_duels(duels))} clean duels with every step "
                    "(one enemy, gun in hand, not already firing)")
-        + card("Trigger discipline", trig_g, 4, cls="center")
+        + card("Trigger discipline", trig_g, 6, cls="center")
         + card("Consistency", '<div class="rings">'
                + ring(rx.get("hesitation_rate"), "Hesitations", f"> {hes_ms:.0f} ms, of aimed duels",
                       cls="gold" if star(rx.get("hesitation_rate"), .05, False) else grade(rx.get("hesitation_rate"), .2, .35, higher=False))
                + ring(rx.get("first_to_damage_rate"), "Hit first", "duels you damaged first",
                       cls="gold" if star(rx.get("first_to_damage_rate"), .7) else grade(rx.get("first_to_damage_rate"), .55, .45))
                + f'</div><div class="big-n"><b class="{"critical" if rx.get("freezes", 0) else "good"}">{rx.get("freezes", 0)}</b>'
-                 f'<span>freezes: aimed, never fired, died</span></div>', 4, cls="center")
-        + card("Duels to rewatch", (table(["", "Jump in CS2", "Enemy", "Weapon", "Distance", "On target → shot", "Outcome"], worst_rows)
-                                    if worst_rows else '<p class="muted">No hesitations or freezes.</p>'), 8,
-               sub="▶ 2D opens the moment in the 2D review")
+                 f'<span>freezes: aimed, never fired, died</span></div>', 6, cls="center")
         + '</div>')
 
     # ---------- duels & rounds
@@ -1289,15 +1452,37 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
         pk = peek_card(duels, replay)
     except Exception:
         pk = ""
+    try:
+        died = died_card(m, duels, replay)
+    except Exception:
+        died = ""
+    bad = bad_duels(duels)
+    bad_rows = [[(f'<button type="button" class="rw" onclick="rpJump({d.seen_tick})">▶ 2D</button>' if replay else ""),
+                 f'<code>demo_gototick {d.seen_tick}</code>', _e(d.enemy_name), _e(d.weapon), metres(d.distance),
+                 " ".join(f'<span class="pill {BAD_LABEL[k][0]}">{_e(BAD_LABEL[k][1] + extra)}</span>' for k, extra in why)
+                 or '<span class="muted">nothing obvious: watch it</span>',
+                 OUTCOME.get(d.outcome, _e(d.outcome))] for d, why, _ in bad]
+    bad_card = card("Duels to rewatch", (table(["", "Jump in CS2", "Enemy", "Your weapon", "Distance", "What went wrong", "Outcome"], bad_rows)
+                                         + '<p class="desc">Lost duels and duels that went badly (no kill), most mistakes first. '
+                                           'Slow click = 150 ms+ from on target to the shot · crosshair far off = 10°+ '
+                                           'when he appeared · he hit first = he damaged you before you damaged him.</p>')
+                    if bad_rows else '<p class="muted">No lost or bad duels.</p>', 12, sub="▶ 2D opens the moment in the 2D review")
     duels_tab = (
-        '<div class="grid">' + tilt + pk
+        '<div class="grid">'
+        + sec("Duels", "who won the gunfights, and where")
         + card("Duel win %", f'<div class="big-n"><b class="{grade(dw["rate"], .55, .45)}">{pct(dw["rate"])}</b>'
                              f'<span>{dw["wins"]} of {dw["n"]} decided duels won</span></div>'
                + hbars([wr_row("Peeking (you moving)", du["peek"]), wr_row("Holding (you still)", du["hold"])]), 4)
         + card("Duel win % by distance", hbars(dist_rows), 4, sub="1 unit ≈ 2.5 cm")
         + card("Duel win % by weapon type", hbars([wr_row(WCLASS.get(k, k.capitalize()), v) for k, v in du["by_class"].items()]), 4)
+        + bad_card
+        + tilt
+        + (sec("Peeks", "how you moved into fights, and when it didn't suit the situation") + pk if pk else "")
+        + sec("Deaths", "how and when you died")
+        + died
         + card("When you die", columns([(k, v, f"{v} deaths at {k}", "alt") for k, v in dtb.items()],
-                                       height=140, axis_fmt=lambda g: f"{g:.0f}", note="seconds into the round → deaths"), 4)
+                                       height=140, axis_fmt=lambda g: f"{g:.0f}", note="seconds into the round → deaths"), 6)
+        + sec("Rounds", "damage and trades round by round")
         + card("Damage dealt vs taken", (
             '<div class="stats">'
             + stat("Dealt per round", num(ef.get("dealt_per_round"), "{:.0f}"), f'{num(ef.get("damage_dealt"), "{:.0f}")} total, incl. utility')
@@ -1305,13 +1490,13 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
             + '</div>'
             + f'<div class="big-n"><b class="{grade(ef.get("damage_ratio"), 1.2, .9)}">{num(ef.get("damage_ratio"))}</b>'
               f'<span>damage ratio (dealt ÷ taken)</span></div>') if ef.get("damage_dealt") is not None else
-            '<p class="muted">No damage data.</p>', 4)
+            '<p class="muted">No damage data.</p>', 6)
         + card("Trades & clutches", '<div class="stats">'
                + stat("Trade kills", rs.get("trade_kills", 0), "you avenged a teammate within 5 s")
                + stat("Deaths traded", pct(rs.get("traded_death_rate")), "a teammate got your killer")
                + stat("Clutches", f'{sum(c["won"] for c in cl)}/{len(cl)}' if cl else "0",
                       ", ".join(f'1v{c["vs"]} {"won" if c["won"] else "lost"}' for c in cl))
-               + '</div>', 4)
+               + '</div>', 6)
         + card("Damage per round", columns([(str(x["round"]), x["damage"], f'Round {x["round"]}: {x["damage"]:.0f} damage', "" if x["won"] else "alt")
                                             for x in rs.get("per_round", [])], height=150, axis_fmt=lambda g: f"{g:.0f}",
                                            note="round → damage dealt · teal = round won, orange = round lost"), 12)
@@ -1320,7 +1505,7 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
     # ---------- utility
     utility_tab = utility_section(m, replay)
 
-    squad_tab = squad_section(m, replay)
+    squad_tab = squad_section(m, replay, meta.get("folder"))
     try:                                             # optional add-on (src/tactics)
         import tactics as _tac
         tactics_tab = _tac.match_tab(m, replay)
@@ -1335,8 +1520,8 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
                   + card("Where you kill and die", replay_section(replay, part="kd"), 12) + '</div></div>') if replay else \
         '<div class="grid">' + card("2D review", '<p class="muted">Not included in this report.</p>', 12) + '</div>'
 
-    tabs = [("overview", "Overview", overview), ("aim", "Aim", aim), ("reaction", "Reaction", reaction),
-            ("duels", "Duels & rounds", duels_tab), ("utility", "Utility", utility_tab),
+    tabs = [("overview", "Overview", overview), ("aim", "Aim", aim), ("shooting", "Shooting", shooting),
+            ("duels", "Fights", duels_tab), ("utility", "Utility", utility_tab),
             ("squad", "Squad", squad_tab)] + ([("tactics", "Tactics", tactics_tab)] if tactics_tab else []) + [
             ("review", "2D review", review_tab),
             ("scoreboard", "Scoreboard", score_tab)]
@@ -1556,7 +1741,28 @@ details{margin-top:10px} summary{cursor:pointer;color:var(--accent);font-size:13
 .foot{color:var(--text-secondary);font-size:12px;margin-top:18px}
 """
 
+CMP_CSS = r"""
+.cmp{width:100%;border-collapse:collapse;font-size:13.5px} .cmp th,.cmp td{padding:6px 10px;border-bottom:1px solid var(--grid)}
+.cmp th{color:var(--text-secondary);font-weight:500;text-align:right} .cmp th.num,.cmp td.num{text-align:right} .cmp td:first-child{color:var(--text-secondary)}
+.cmp tr.grp td{color:var(--accent);text-transform:uppercase;letter-spacing:.06em;font-size:11.5px;padding-top:14px}
+.cmp td.best{color:var(--gold);font-weight:700}
+"""
+
 CSS_OVERRIDES = r"""
+.sec{grid-column:span 12;display:flex;align-items:baseline;gap:12px;margin:18px 2px -4px;border-bottom:1px solid var(--border);padding-bottom:6px}
+.sec h2{font-size:15px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);margin:0;font-weight:600}
+.sec span{font-size:12.5px;color:var(--text-secondary)}
+.grid>.sec:first-child{margin-top:0}
+.co-grid{display:grid;grid-template-columns:3fr 2fr;gap:26px}
+@media(max-width:900px){.co-grid{grid-template-columns:1fr}}
+.co-fixes{list-style:none;padding:0;margin:0} .co-fixes li{margin:0 0 16px;padding-left:0} .co-fixes p{margin:5px 0 6px}
+.co-t{display:flex;align-items:center;gap:10px;font-size:15px}
+.co-n{display:inline-flex;width:22px;height:22px;border-radius:50%;background:rgba(229,83,75,.18);color:#ff8f87;
+ align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:none}
+.co-fixes .muted{margin-left:32px} .co-fixes p,.co-fixes .jumps{margin-left:32px}
+.co-good li{margin:0 0 10px;padding-left:14px;border-left:3px solid var(--c-good,#46c08b)}
+.co-more li{margin:6px 0}
+
 .pro-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px 24px} .pro-cols h4{margin:0 0 6px;font-size:13px;color:var(--text-secondary);font-weight:500}
 details.deeper{grid-column:1/-1;margin-top:4px} details.deeper>summary{cursor:pointer;color:var(--text-secondary);font-size:14px;padding:8px 0}
 details.deeper>.grid{margin-top:8px}
@@ -1627,6 +1833,7 @@ tr.opp td{opacity:.72}
 color:var(--text-secondary);cursor:pointer} .seg-btns button.on{background:var(--series-1);border-color:var(--series-1);color:#06141a;font-weight:600}
 .uu{font-size:10.5px;color:#ff8a8a;font-weight:600;margin-top:2px} .uu-l{color:#ff8a8a} .tbl-wrap{overflow-x:auto}
 """
+CSS_OVERRIDES = CMP_CSS + CSS_OVERRIDES
 
 JS = r"""
 const tabs=[...document.querySelectorAll('.tabs [role=tab]')];

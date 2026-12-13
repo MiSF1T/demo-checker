@@ -455,6 +455,18 @@ def efficiency_stats(view: View, shots: pd.DataFrame, hurts, deaths, duels, n_ro
             single += 1
             single_head += bool(k.headshot)
     out.update(single_hit_kills=single, single_hit_head=single_head, single_hit_share=_rate(single, n_k))
+    # spam / wallbangs / pre-fires (bullets with no enemy in sight): what they earned
+    if not shots.empty:
+        blind = shots[~shots["spotted"]]
+        hit_t = blind.loc[blind["hit"], "tick"].to_numpy()
+        # a kill counts as a spam kill when your last hit on him before it was a bullet with no enemy in sight
+        spam_k = 0
+        for k in gk.itertuples():
+            last = mine[(mine["victim"] == k.victim) & (mine["tick"] <= k.tick) & (mine["tick"] >= k.tick - 8 * tps)]
+            if len(last) and (np.abs(hit_t - int(last["tick"].max())) <= 1).any():
+                spam_k += 1
+        # (no "deaths caused by spam": the demo can't show whether the spam is what gave you away)
+        out.update(unspotted_damage=float(blind["dmg"].sum()), unspotted_kills=spam_k)
     # bullets fired in a duel before your first hit landed
     if not shots.empty:
         st = shots["tick"].to_numpy()
