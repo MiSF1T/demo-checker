@@ -326,7 +326,7 @@ function renderSettings(){const s=S.settings,c=S.config, latest=S.demos[0];
       <span class="help">More is faster but needs ~2 GB of memory each. Automatic uses half your CPU cores, limited by memory.</span></div>
     <div class="field s4"><label class="chk"><input type="checkbox" id="s-sqa" ${s.squad_analysis!==false?'checked':''} onchange="$('#s-sqr').disabled=!this.checked"> Squad analysis</label>
       <span class="help">Trading, spacing and flash support with the friends you queued with (the Squad tab).</span></div>
-    <div class="field s4"><label class="chk"><input type="checkbox" id="s-sqr" ${s.squad_reports!==false?'checked':''} ${s.squad_analysis===false?'disabled':''}> Full reports for squad mates</label>
+    <div class="field s4"><label class="chk"><input type="checkbox" id="s-sqr" ${s.squad_reports!==false?'checked':''} ${s.squad_analysis===false?'disabled':''}> Full reports for squad mates <span class="muted">(the side-by-side comparison works without them)</span></label>
       <span class="help">A complete match report for each friend. Adds a few seconds and a few MB per match.</span></div></div>
     <button class="btn" onclick="save({action:'settings',workers:+$('#s-workers').value,squad_analysis:$('#s-sqa').checked,squad_reports:$('#s-sqr').checked},'Analysis settings saved')">Save</button>
     <p class="note">Applies to demos analysed from now on.</p>`,12)}
