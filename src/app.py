@@ -521,7 +521,21 @@ class Handler(BaseHTTPRequestHandler):
                 import rerun_all
                 demos = rerun_all.all_demos(read_json(SETTINGS))
                 stems = {d.name.split(".dem")[0] for d in demos}
-                return self._send(200, {"demos": len(demos), "lost": sorted(k for k in rerun_all.report_index() if k not in stems)})
+                idx = rerun_all.report_index()
+                from check_demo import ANALYSIS_VERSION as av
+
+                def old(paths):
+                    for f in paths:
+                        try:
+                            return json.loads((Path(f) / "stats.json").read_text(encoding="utf-8")).get("analysis_version", 1) < av
+                        except Exception:
+                            continue
+                    return False
+                have = [s for s in stems if s in idx]
+                lost = [k for k in idx if k not in stems]
+                return self._send(200, dict(demos=len(demos), replaced=len(have), new=len(stems) - len(have),
+                                            outdated=sum(old(idx[s]) for s in have), kept=len(lost),
+                                            kept_outdated=sum(old(idx[k]) for k in lost)))
         except SystemExit as e:
             return self._send(500, {"error": str(e)})
         except Exception as e:
