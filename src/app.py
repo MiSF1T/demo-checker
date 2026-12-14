@@ -477,7 +477,10 @@ class Handler(BaseHTTPRequestHandler):
         for k, v in (headers or {}).items():
             self.send_header(k, v)
         self.end_headers()
-        self.wfile.write(data)
+        try:
+            self.wfile.write(data)
+        except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+            pass          # the browser closed or reloaded the tab mid-download: nothing to do
 
     def _authed(self):
         return secrets.compare_digest(self.headers.get("X-Token", ""), TOKEN)
@@ -609,6 +612,14 @@ def _restart():
     os._exit(0)
 
 
+class QuietServer(ThreadingHTTPServer):
+    """Don't print a traceback when the browser drops a connection (tab closed or reloaded mid-page)."""
+    def handle_error(self, request, client_address):
+        if isinstance(sys.exc_info()[1], (ConnectionAbortedError, ConnectionResetError, BrokenPipeError)):
+            return
+        super().handle_error(request, client_address)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=8777)
@@ -630,7 +641,7 @@ def main():
     if read_json(SETTINGS).get("check_updates", True):
         threading.Thread(target=_check_update, daemon=True).start()
     port = free_port(args.port)
-    srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    srv = QuietServer(("127.0.0.1", port), Handler)
     url = f"http://127.0.0.1:{port}/"
     print(f"Demo Checker is running at {url}\nKeep this window open while you use it; close it to quit.")
     if not args.no_browser:
