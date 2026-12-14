@@ -148,9 +148,9 @@ def coach(m: dict, duels, replay=None, base: dict | None = None) -> dict:
     nf, nd, nf_ticks = no_fight(m, duels)
     if nd >= 5 and cur["nofight"] is not None and cur["nofight"] >= .4:
         fc = facing(replay, nf_ticks)
-        seen = f"; in {fc} of them you were looking his way" if replay and fc else ""
+        seen = f"; in {fc} of them you were looking toward the opponent" if replay and fc else ""
         fixes.append(dict(score=cur["nofight"] + .1, title="Dying without a fight",
-                          evidence=f"{nf} of {nd} deaths came with no duel: you never got a shot at him{seen}{usual('nofight')}.",
+                          evidence=f"{nf} of {nd} deaths came with no duel: you never got a shot at the opponent{seen}{usual('nofight')}.",
                           advice="That's position, not aim. Hold spots only one angle can see, stand where a teammate "
                                  "can trade, and change spot after you've been seen or got a kill.",
                           ticks=nf_ticks[:8]))
@@ -184,10 +184,10 @@ def coach(m: dict, duels, replay=None, base: dict | None = None) -> dict:
         fixes.append(dict(score=.35, title="Slow to click",
                           evidence=f"{cur['on2shot']:.0f} ms from on target to the shot"
                                    f"{usual('on2shot', lambda v: f'{v:.0f} ms')}.",
-                          advice="When the crosshair is on him, click: the aim is already there.", ticks=hs[:8]))
+                          advice="When the crosshair is on the opponent, click: the aim is already there.", ticks=hs[:8]))
     if cur["cp"] is not None and b.get("cp") is not None and cur["cp"] >= max(4.0, b["cp"] + 1.0):
         fixes.append(dict(score=.3, title="Crosshair off the head",
-                          evidence=f"Median {cur['cp']:.1f}° from his head when he appeared · your usual {b['cp']:.1f}°.",
+                          evidence=f"Median {cur['cp']:.1f}° from the opponent's head when they appeared · your usual {b['cp']:.1f}°.",
                           advice="Walk with the crosshair at head height on the next corner you'll clear.", ticks=[]))
     if rs.get("opening_attempts", 0) >= 3 and rs.get("opening_wins", 0) == 0:
         fixes.append(dict(score=.3, title="Lost every opening duel",
@@ -209,7 +209,7 @@ def coach(m: dict, duels, replay=None, base: dict | None = None) -> dict:
     # strengths
     du = m.get("duels") or {}
     if cur["cp"] is not None and cur["cp"] <= min(2.8, (b.get("cp") or 99) - .4):
-        good.append(dict(title="Crosshair placement", evidence=f"{cur['cp']:.1f}° from the head when he appeared"
+        good.append(dict(title="Crosshair placement", evidence=f"{cur['cp']:.1f}° from the head when the opponent appeared"
                                                                + (f" · your usual {b['cp']:.1f}°." if b.get('cp') is not None else ".")))
     if rs.get("opening_attempts", 0) >= 3 and rs.get("opening_wins", 0) / rs["opening_attempts"] >= .67:
         good.append(dict(title="Opening duels", evidence=f"{rs['opening_wins']} of {rs['opening_attempts']} first kills won."))

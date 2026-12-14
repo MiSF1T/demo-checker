@@ -71,27 +71,27 @@ def findings(p: dict) -> list[dict]:
                                                                     guide=guide, drill=drill))
     if p["n_duels"] >= 40 and ((p["cp_med"] or 0) > 5 or (p["within5"] or 1) < .5):
         add("placement", "Crosshair placement: build the walls first",
-            f"Your crosshair starts a median {p['cp_med']:.1f}° off his head; {_pct(p['within5'])} of duels start within 5°.",
+            f"Your crosshair starts a median {p['cp_med']:.1f}° off the opponent's head; {_pct(p['within5'])} of duels start within 5°.",
             "Raw aim is the roof; placement, positioning and movement are the walls. With good placement most duels "
             "happen near the centre of the screen and need only a small correction.",
             "In deathmatch, walk with the crosshair at head height on the next corner; prefire maps for common spots.")
     if p["swung_moving_n"] >= 10 and p["swung_still_n"] >= 10 and \
             (p["swung_moving_win"] or 0) <= (p["swung_still_win"] or 0) - .15:
         add("setup", "Fight setup: caught mid-strafe",
-            f"When he swings you while you're moving you win {_pct(p['swung_moving_win'])} ({p['swung_moving_n']} duels), "
+            f"When an opponent swings you while you're moving you win {_pct(p['swung_moving_win'])} ({p['swung_moving_n']} duels), "
             f"standing still {_pct(p['swung_still_win'])}.",
             "How you set up the fight decides it before your aim does. Know when to hold and when to peek: "
-            "don't be half-way through a strafe on the angle he's about to swing.",
-            "Before a timing (smoke fading, rotate time), stop and hold; peek on your own timing, not his.")
+            "don't be half-way through a strafe on the angle the opponent is about to swing.",
+            "Before a timing (smoke fading, rotate time), stop and hold; peek on your own timing, not the opponent's.")
     if p["micro_n"] >= 30 and (p["micro_on_ms"] or 0) > 220:
         add("micro", "Micro-corrections are slow",
-            f"From 2-10° off, it takes a median {p['micro_on_ms']:.0f} ms (incl. reaction) to get on him.",
+            f"From 2-10° off, it takes a median {p['micro_on_ms']:.0f} ms (incl. reaction) to get on the opponent.",
             "Most duels are a few degrees from the centre: winning them is small, precise wrist and finger corrections.",
             "Aim trainer micro-adjustment scenarios (wrist and fingertips), 10-20% of your play time.")
     if p["click_n"] >= 20 and (p["click_ms"] or 0) > 100:
         add("click", "Click timing when holding",
-            f"Holding with good placement, you fire a median {p['click_ms']:.0f} ms after he's on your crosshair.",
-            "With good placement you rarely need to micro when he wide-swings you: click as he crosses the crosshair.",
+            f"Holding with good placement, you fire a median {p['click_ms']:.0f} ms after the opponent is on your crosshair.",
+            "With good placement you rarely need to micro when an opponent wide-swings you: click as they cross the crosshair.",
             "Hold an angle in deathmatch or a bot map and only click, no mouse movement; click-timing scenarios.")
     if p["big_n"] >= 25 and p["small_n"] >= 25 and (p["big_win"] or 0) <= (p["small_win"] or 0) - .12:
         add("flick", "Big flicks lose",
@@ -115,7 +115,7 @@ def findings(p: dict) -> list[dict]:
 def strengths(p: dict) -> list[str]:
     s = []
     if p["cp_med"] is not None and p["cp_med"] <= 3.5 and p["n_duels"] >= 40:
-        s.append(f"Crosshair placement: median {p['cp_med']:.1f}° off the head when he appears.")
+        s.append(f"Crosshair placement: median {p['cp_med']:.1f}° off the head when an opponent appears.")
     if p["click_ms"] is not None and p["click_ms"] <= 70 and p["click_n"] >= 20:
         s.append(f"Click timing: {p['click_ms']:.0f} ms from on target to the shot when holding.")
     if p["long_win"] is not None and p["long_win"] >= .58 and p["long_n"] >= 25:
@@ -123,7 +123,7 @@ def strengths(p: dict) -> list[str]:
     if p["small_win"] is not None and p["small_win"] >= .56 and p["small_n"] >= 40:
         s.append(f"Fights that start near your crosshair: {_pct(p['small_win'])} won.")
     if p["big_win"] is not None and p["big_win"] >= .52 and p["big_n"] >= 25:
-        s.append(f"Big flicks: {_pct(p['big_win'])} won when he appears 10°+ away.")
+        s.append(f"Big flicks: {_pct(p['big_win'])} won when the opponent appears 10°+ away.")
     if p["peek_win"] is not None and p["peek_win"] >= .55 and p["peek_n"] >= 40:
         s.append(f"Peeking: {_pct(p['peek_win'])} won.")
     return s
@@ -131,7 +131,7 @@ def strengths(p: dict) -> list[str]:
 
 STYLES = {
     "smooth": ("Smooth placement style",
-               "Let your crosshair do the work: hold or pre-aim the spot he'll appear, small calm corrections, "
+               "Let your crosshair do the work: hold or pre-aim the spot the opponent will appear, small calm corrections, "
                "one tap or a short burst. Take mid-long fights and anchor angles; peek with short strafes that keep the "
                "angle pre-aimed instead of wide swings that need a flick."),
     "snappy": ("Snappy, aggressive style",
