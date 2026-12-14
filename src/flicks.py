@@ -1,11 +1,11 @@
 """Flick shape at the start of each duel: clean, overshoot or undershoot.
 
-The crosshair's error to his head is a 2D vector (yaw, pitch). Project it on the starting error:
-  over   it went past him by more than max(1.5°, 15% of the flick) before the shot
+The crosshair's error to the opponent's head is a 2D vector (yaw, pitch). Project it on the starting error:
+  over   it went past the opponent by more than max(1.5°, 15% of the flick) before the shot
   under  it stopped short (still > max(1.5°, 20% of the flick) away, after covering 30%+ of it)
          and needed a second movement to get there
-  clean  reached him in one movement
-Only flicks of 5°+ count, and only when he didn't move much on your screen meanwhile (his own drift
+  clean  reached the opponent in one movement
+Only flicks of 5°+ count, and only when the opponent didn't move much on your screen meanwhile (their own drift
 under 30% of the flick), so a strafing enemy doesn't read as your overshoot.
 Many overshoots and few undershoots suggests the sensitivity is high for you; the reverse, low.
 """

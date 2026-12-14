@@ -11,7 +11,7 @@ from analysis import weapon_name
 from report_replay import REPLAY_CSS, replay_section
 from units import far, metres
 
-OUTCOME = {"kill": "you killed him", "died": "you died", "traded_damage": "both took damage", "none": "no damage"}
+OUTCOME = {"kill": "you got the kill", "died": "you died", "traded_damage": "both took damage", "none": "no damage"}
 WCLASS = {"rifle": "Rifles", "smg": "SMGs", "pistol": "Pistols", "sniper": "Snipers", "shotgun": "Shotguns",
           "heavy": "Machine guns", "lmg": "Machine guns", "other": "Other"}
 STATUS = {"bad": ("Problem", "critical", "!"), "warn": ("Watch", "warning", "▲"), "good": ("Strength", "good", "✓"),
@@ -466,6 +466,26 @@ def utility_overview(m, span=5):
     return card("Utility", body, span, sub="what your grenades did")
 
 
+def clutch_standout(cl) -> bool:
+    """3+ clutches won, or any 1v3 or harder won."""
+    won = [c for c in cl or [] if c.get("won")]
+    return len(won) >= 3 or any(c["vs"] >= 3 for c in won)
+
+
+def clutch_list(cl) -> str:
+    """Every clutch as a pill (round, 1vN, won/lost); 1v3+ wins in gold."""
+    if not cl:
+        return '<p class="muted cl-none">No clutches (last alive against 1+).</p>'
+    won = sum(c["won"] for c in cl)
+    head = (f'<div class="cl-h"><b class="{"gold" if clutch_standout(cl) else "good" if won else ""}">{won}/{len(cl)}</b>'
+            f'<span>clutches won{" ★" if clutch_standout(cl) else ""}</span></div>')
+    pills = "".join(
+        f'<span class="pill {"gold" if c["won"] and c["vs"] >= 3 else "good" if c["won"] else "neutral"}" '
+        f'title="Round {c["round"]}: last alive against {c["vs"]}">R{c["round"]} · 1v{c["vs"]} {"won" if c["won"] else "lost"}</span>'
+        for c in sorted(cl, key=lambda c: (not c["won"], -c["vs"], c["round"])))
+    return head + f'<div class="cl-pills">{pills}</div>'
+
+
 def highlights(m):
     """One row of headline numbers on the Overview."""
     rx, ut, ef = m["reaction"], m.get("utility") or {}, m.get("efficiency") or {}
@@ -487,7 +507,13 @@ def highlights(m):
             "gold" if star(ef.get("bullet_hit_rate"), .33) else grade(ef.get("bullet_hit_rate"), .25, .17), "",
             f'{ef.get("bullets_hit", "—")} of {ef.get("bullets", "—")}'),
     ]
-    return card("Highlights", '<div class="kpis six">' + "".join(items) + '</div>', 12)
+    cl = (m.get("rounds") or {}).get("clutches") or []
+    star_cl = ""
+    if clutch_standout(cl):
+        won = sorted((c for c in cl if c["won"]), key=lambda c: -c["vs"])
+        star_cl = (f'<div class="cl-star">★ {len(won)} clutch' + ("es" if len(won) > 1 else "") + " won: "
+                   + ", ".join(f'1v{c["vs"]} in round {c["round"]}' for c in won) + "</div>")
+    return card("Highlights", star_cl + '<div class="kpis six">' + "".join(items) + '</div>', 12)
 
 
 def utility_section(m, replay):
@@ -805,7 +831,7 @@ def squad_section(m, replay, folder=None):
 
 
 # Bump when the report page changes (layout, wording, thresholds, colours): reports re-render from saved data.
-RENDER_VERSION = 21
+RENDER_VERSION = 22
 ICON_DOWNLOAD = True        # buy-panel icons: may download into cache/icons (check_demo --offline turns this off)
 
 
@@ -935,8 +961,8 @@ PEEK_INFO = {
     "donk slide": "spraying while crouch-moving: close range, SMG/rifle spray",
     "crab walk": "crouch-walking into the angle: slow but quiet and low",
     "jiggle": "info peek: shoulder out and straight back, no shot",
-    "jump peek": "in the air when he appears: info or a bait for the AWP",
-    "hold": "you weren't moving: he came to you",
+    "jump peek": "in the air when the opponent appears: info or a bait for the AWP",
+    "hold": "you weren't moving: the opponent came to you",
 }
 PEEK_CHECKS = {
     "shot moving": ("Shot before stopping", "First bullet above 34% of the gun's top speed and not crouched. "
@@ -944,11 +970,11 @@ PEEK_CHECKS = {
     "wide into 2+": ("Wide swing into 2+ enemies", "Swinging wide shows you to everyone at once. "
                      "Slice the angles one by one with short strafes."),
     "short into AWP": ("Short peek into an AWP", "An AWPer holding a tight angle wins short peeks. "
-                       "Swing wide past him, jiggle for the shot, or flash it."),
+                       "Swing wide past the AWP, jiggle for the shot, or flash it."),
     "jump shooting": ("Shooting in the air", "Jump peeks are for info: no rifle is accurate in the air. "
                       "Jump to look, then take the fight on the ground."),
     "dry solo": ("Dry peek, no trade", "Teammates alive but none close enough to trade, no flash or HE, "
-                 "and he was watching your angle. Peek with someone right behind, or pop utility first."),
+                 "and the opponent was watching your angle. Peek with someone right behind, or pop utility first."),
 }
 
 
@@ -972,7 +998,7 @@ def peek_card(duels, replay) -> str:
                "last alive": "Last alive (1vX)"}
     sup_rows = [(sup_lab[k], v["won"], f'{p0(v["won"])} of {v["n"]}', grade(v["won"], .55, .45)) for k, v in sup.items()]
     og = sm.get("off_guard") or {}
-    og_txt = (f'<p class="desc">Caught off guard (his crosshair over 40° away from you): <b>{og["n"]}</b> peeks, '
+    og_txt = (f'<p class="desc">Caught off guard (the opponent\'s crosshair over 40° away from you): <b>{og["n"]}</b> peeks, '
               f'won {p0(og["won"])}. Dry peeks on a timing like these aren\'t flagged.</p>' if og.get("n") else "")
     by = {d.seen_tick: d for d in duels}
     checks = ""
@@ -1051,11 +1077,11 @@ def died_card(m, duels, replay) -> str:
         return card("How you died", '<p class="muted">No deaths.</p>', 6)
     fc = match_coach.facing(replay, nf_ticks) if replay else None
     fd, rounds, _ = match_coach.first_deaths(replay)
-    rows = [("In a duel", (nd - nf) / nd, f'{nd - nf} of {nd}', "series", None, "You saw him and fought"),
+    rows = [("In a duel", (nd - nf) / nd, f'{nd - nf} of {nd}', "series", None, "You saw the opponent and fought"),
             ("Without a fight", nf / nd, f'{nf} of {nd}', "critical" if nf / nd >= .4 else "warning", None,
-             "Killed with no duel in the 5 s before: you never got a shot at him")]
+             "Killed with no duel in the 5 s before: you never got a shot at the opponent")]
     if fc is not None and nf:
-        rows.append(("… looking his way", fc / nd, f'{fc} of {nd}', "warning", None,
+        rows.append(("… looking toward the opponent", fc / nd, f'{fc} of {nd}', "warning", None,
                      "Facing within 45° of the killer: caught in an exposed spot, not flanked"))
     rows.append(("Traded by a teammate", rs.get("traded_death_rate"), pct(rs.get("traded_death_rate")),
                  grade(rs.get("traded_death_rate"), .35, .22), None, "A teammate killed your killer within 5 s"))
@@ -1117,7 +1143,7 @@ def compare_table(cols, title, sub, note, extra_head="") -> str:
 
 
 BAD_LABEL = {"freeze": ("critical", "never fired"), "slow_click": ("warning", "slow click"), "moving": ("warning", "shot moving"),
-             "far": ("warning", "crosshair far off"), "slow_aim": ("warning", "slow to target"), "hit_first": ("neutral", "he hit first"),
+             "far": ("warning", "crosshair far off"), "slow_aim": ("warning", "slow to target"), "hit_first": ("neutral", "opponent hit first"),
              "two": ("neutral", "2+ enemies"), "wide into 2+": ("warning", "wide into 2+"),
              "short into AWP": ("warning", "short into AWP"), "jump shooting": ("warning", "shot in the air"),
              "dry solo": ("neutral", "dry peek")}
@@ -1404,7 +1430,7 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
         + '</div>')
 
     # ---------- reaction
-    tiles = [("Seen → on target", "seen_to_on_ms", "crosshair reaches him"), ("Seen → first shot", "seen_to_shot_ms", "reaction"),
+    tiles = [("Seen → on target", "seen_to_on_ms", "crosshair reaches the opponent"), ("Seen → first shot", "seen_to_shot_ms", "reaction"),
              ("Time to damage", "seen_to_damage_ms", "hit, won or not"), ("Time to kill", "seen_to_kill_ms", "duels you won")]
     top = max([rx[k].get("p75") or 0 for _, k, _ in tiles if rx.get(k)] or [0]) * 1.15 or 1   # one scale for all four
     react_stats = "".join(spread_stat(lab, rx.get(k), sub, top) for lab, k, sub in tiles)
@@ -1417,10 +1443,10 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
                    OUTCOME.get(d.outcome, _e(d.outcome))] for d in worst]
     aim = (
         '<div class="grid">'
-        + sec("Before the fight", "where your crosshair was and how it got to him")
+        + sec("Before the fight", "where your crosshair was and how it got to the opponent")
         + card("Crosshair placement", cp_body, 6, sub="where your crosshair was when each enemy appeared")
         + flicks_card(duels)
-        + sec("In the fight", "how fast you got on him and clicked")
+        + sec("In the fight", "how fast you got on the opponent and clicked")
         + card("Duel timeline", reaction_pipeline(duels) + f'<div class="stats four" style="margin-top:14px">{react_stats}</div>', 12,
                sub=f"a typical duel you won: median of {len(won_duels(duels))} clean duels with every step "
                    "(one enemy, gun in hand, not already firing)")
@@ -1465,7 +1491,7 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
     bad_card = card("Duels to rewatch", (table(["", "Jump in CS2", "Enemy", "Your weapon", "Distance", "What went wrong", "Outcome"], bad_rows)
                                          + '<p class="desc">Lost duels and duels that went badly (no kill), most mistakes first. '
                                            'Slow click = 150 ms+ from on target to the shot · crosshair far off = 10°+ '
-                                           'when he appeared · he hit first = he damaged you before you damaged him.</p>')
+                                           'when the opponent appeared · opponent hit first = they damaged you before you damaged them.</p>')
                     if bad_rows else '<p class="muted">No lost or bad duels.</p>', 12, sub="▶ 2D opens the moment in the 2D review")
     duels_tab = (
         '<div class="grid">'
@@ -1494,9 +1520,7 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
         + card("Trades & clutches", '<div class="stats">'
                + stat("Trade kills", rs.get("trade_kills", 0), "you avenged a teammate within 5 s")
                + stat("Deaths traded", pct(rs.get("traded_death_rate")), "a teammate got your killer")
-               + stat("Clutches", f'{sum(c["won"] for c in cl)}/{len(cl)}' if cl else "0",
-                      ", ".join(f'1v{c["vs"]} {"won" if c["won"] else "lost"}' for c in cl))
-               + '</div>', 6)
+               + '</div>' + clutch_list(cl), 6)
         + card("Damage per round", columns([(str(x["round"]), x["damage"], f'Round {x["round"]}: {x["damage"]:.0f} damage', "" if x["won"] else "alt")
                                             for x in rs.get("per_round", [])], height=150, axis_fmt=lambda g: f"{g:.0f}",
                                            note="round → damage dealt · teal = round won, orange = round lost"), 12)
@@ -1742,6 +1766,11 @@ details{margin-top:10px} summary{cursor:pointer;color:var(--accent);font-size:13
 """
 
 CMP_CSS = r"""
+.cl-h{display:flex;align-items:baseline;gap:10px;margin:12px 0 8px} .cl-h b{font-size:24px;color:#fff} .cl-h b.gold{color:var(--gold)}
+.cl-h span{color:var(--text-secondary);font-size:13px} .cl-pills{display:flex;flex-wrap:wrap;gap:6px}
+.pill.gold{background:rgba(242,194,48,.16);color:var(--gold);font-weight:700}
+.cl-star{background:linear-gradient(90deg,rgba(242,194,48,.18),rgba(242,194,48,0));border-left:3px solid var(--gold);color:var(--gold);
+ font-weight:700;padding:8px 12px;border-radius:8px;margin-bottom:12px}
 .cmp{width:100%;border-collapse:collapse;font-size:13.5px} .cmp th,.cmp td{padding:6px 10px;border-bottom:1px solid var(--grid)}
 .cmp th{color:var(--text-secondary);font-weight:500;text-align:right} .cmp th.num,.cmp td.num{text-align:right} .cmp td:first-child{color:var(--text-secondary)}
 .cmp tr.grp td{color:var(--accent);text-transform:uppercase;letter-spacing:.06em;font-size:11.5px;padding-top:14px}

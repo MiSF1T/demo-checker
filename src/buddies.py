@@ -18,11 +18,13 @@ def compact(mm: dict, sid: str, name: str, r3_players: dict | None = None) -> di
     fl, ec = ut.get("flash") or {}, ut.get("economy") or {}
     r3 = (r3_players or {}).get(str(sid)) or {}
     med = lambda k: (rx.get(k) or {}).get("median")
+    cl = rs.get("clutches") or []
+    won = [c["vs"] for c in cl if c.get("won")]
     return dict(
         name=name, rating2=(mm.get("rating") or {}).get("rating2"), rating3=r3.get("rating3"),
         kills=rs.get("kills"), deaths=rs.get("deaths"), adr=rs.get("adr"), kast=rs.get("kast"),
         open_w=rs.get("opening_wins"), open_n=rs.get("opening_attempts"), traded=rs.get("traded_death_rate"),
-        trade_kills=rs.get("trade_kills"),
+        trade_kills=rs.get("trade_kills"), clutch_w=len(won), clutch_n=len(cl), clutch_best=max(won) if won else None,
         cp=cp.get("median_deg"), within5=cp.get("within_5"), s2on=med("seen_to_on_ms"), on2shot=med("on_to_shot_ms"),
         hes=rx.get("hesitation_rate"), duel_win=(du.get("overall") or {}).get("rate"),
         fb_acc=a.get("first_bullet_acc"), mov1=a.get("moving_first_bullet_rate"), spray=a.get("spray_acc"),
@@ -59,7 +61,8 @@ ROWS = [
     ("Overall", [("Rating 3.0≈", "rating3", "{:.2f}", True), ("Rating 2.0≈", "rating2", "{:.2f}", True),
                  ("Kills – deaths", "kd", None, True), ("ADR", "adr", "{:.0f}", True), ("KAST", "kast", "%", True),
                  ("Opening duels", "open", None, True), ("Deaths traded", "traded", "%", True),
-                 ("Trade kills", "trade_kills", "{:.0f}", True)]),
+                 ("Trade kills", "trade_kills", "{:.0f}", True), ("Clutches won", "clutch", None, True),
+                 ("Hardest clutch won", "clutch_best", "1v{:.0f}", True)]),
     ("Aim", [("Crosshair placement", "cp", "{:.1f}°", False), ("Within 5° of the head", "within5", "%", True),
              ("Seen → on target", "s2on", "{:.0f} ms", False), ("On target → shot", "on2shot", "{:.0f} ms", False),
              ("Hesitations", "hes", "%", False), ("Duels won", "duel_win", "%", True)]),
@@ -80,6 +83,9 @@ def value(p: dict, key: str):
         k, d = p["kills"], p.get("deaths") or 0
         f = (lambda v: f"{v:.0f}") if float(k).is_integer() and float(d).is_integer() else (lambda v: f"{v:.1f}")
         return k - d, f"{f(k)}–{f(d)}"
+    if key == "clutch":
+        n, w = p.get("clutch_n") or 0, p.get("clutch_w") or 0
+        return (w if n else None), (f"{w:.0f}/{n:.0f}" if n else "—")
     if key == "open":
         n, w = p.get("open_n") or 0, p.get("open_w") or 0
         if not n:
@@ -113,7 +119,12 @@ def period(stats_list: list[dict], folders: list) -> tuple[dict, dict, dict]:
             if k == "name":
                 continue
             vs = [x.get(k) for x in ls if isinstance(x.get(k), (int, float))]
-            out[k] = sum(vs) / len(vs) if vs else None
+            if k in ("clutch_w", "clutch_n"):          # totals over the period, not an average
+                out[k] = sum(vs)
+            elif k == "clutch_best":
+                out[k] = max(vs) if vs else None
+            else:
+                out[k] = sum(vs) / len(vs) if vs else None
         return out
     avg_others = {sid: avg(ls) for sid, ls in lines.items()}
     together = {sid: len(ls) for sid, ls in lines.items()}

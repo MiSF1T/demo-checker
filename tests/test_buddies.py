@@ -26,3 +26,14 @@ def test_bad_duels():
     out = bad_duels(ds)
     assert [x[0].seen_tick for x in out] == [2, 4, 3]
     assert [k for k, _ in out[0][1]] == ["far", "hit_first"]
+
+
+def test_clutches():
+    from report_html import clutch_standout
+    mm = dict(rounds=dict(clutches=[dict(round=3, vs=3, won=True), dict(round=9, vs=1, won=False)]))
+    c = buddies.compact(mm, "1", "A")
+    assert (c["clutch_w"], c["clutch_n"], c["clutch_best"]) == (1, 2, 3)
+    assert buddies.value(c, "clutch") == (1, "1/2")
+    assert clutch_standout(mm["rounds"]["clutches"])
+    assert clutch_standout([dict(round=i, vs=1, won=True) for i in range(3)])
+    assert not clutch_standout([dict(round=1, vs=2, won=True), dict(round=2, vs=1, won=True)])

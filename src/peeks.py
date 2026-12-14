@@ -2,11 +2,11 @@
 
 Peek types (after Styko's peeking guide):
   kill peeks   short strafe · wide swing · crouch peek · Donk slide · crab walk
-  info peeks   jiggle (show a shoulder, back to cover, no shot) · jump peek (in the air when he appears)
-  hold         you weren't moving: he came to you
-Support: duo peek (a teammate within trade distance) · utility peek (he was flashed / hit by an HE
+  info peeks   jiggle (show a shoulder, back to cover, no shot) · jump peek (in the air when the opponent appears)
+  hold         you weren't moving: the opponent came to you
+Support: duo peek (a teammate within trade distance) · utility peek (the opponent was flashed / hit by an HE
 just before) · last alive (1vX: nobody left to trade) · dry solo (teammates alive, none close).
-Off guard: his crosshair over 40° away from you when you appeared (a timing peek).
+Off guard: the opponent's crosshair over 40° away from you when you appeared (a timing peek).
 Execution: counter-strafed = first shot under 34% of the gun's top speed, or crouched on the ground.
 
 Situation checks (the guide's "when to use"):
@@ -14,7 +14,7 @@ Situation checks (the guide's "when to use"):
   short strafe into an AWP             AWPers hold tight angles: swing wide past them
   jump peek with a rifle out           can't shoot accurately in the air: jump with knife/nade, or an SMG
   shot while still moving              counter-strafe (or crouch) before the click
-  dry solo peek                        teammates alive but none close, no utility, and he was watching
+  dry solo peek                        teammates alive but none close, no utility, and the opponent was watching
                                        your angle: duo peek or flash it (1vX and timings aren't flagged)
 """
 from __future__ import annotations
