@@ -142,7 +142,7 @@ table.dem thead th{position:sticky;top:0;background:#0d1828;z-index:1}
 #s-workers{font:inherit;color:#fff;background:rgba(0,0,0,.35);border:1px solid var(--border);border-radius:6px;padding:8px 10px;width:100%}
 .sugg{width:100%;border-collapse:collapse;font-size:13px}.sugg th{text-align:left;color:var(--text-secondary);font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.04em;padding:6px 8px;border-bottom:1px solid var(--border)}.sugg td{padding:8px;border-bottom:1px solid rgba(255,255,255,.05);vertical-align:middle}
 .dirs li{display:flex;gap:8px;align-items:center;padding:7px 10px;border-radius:6px;background:var(--panel-2);font-size:13px;word-break:break-all}
-.period{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px} @media(max-width:1200px){.period{grid-template-columns:repeat(3,1fr)}}
+.period{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px} @media(max-width:1000px){.period{grid-template-columns:repeat(2,1fr)}}
 .period button{all:unset;cursor:pointer;padding:16px;border-radius:8px;background:var(--panel);border:1px solid var(--border);text-align:center}
 .period button:hover{border-color:var(--accent)} .period b{display:block;font-size:20px;color:#fff;font-weight:500} .period span{font-size:12px;color:var(--text-secondary)}
 .empty{padding:30px;text-align:center;color:var(--text-secondary)}
@@ -244,7 +244,7 @@ function renderHome(p,demos,nNew,m){
    ${card('Quick actions',`<div class="row">
      <button class="btn" ${nNew&&S.settings.player?'':'disabled'} onclick="run({action:'analyse_new'})">${nNew?`▶ Analyse ${nNew} new demo${nNew==1?'':'s'}`:'✓ No new demos'}</button>
      <button class="btn ghost" onclick="show('download')">⇣ Download latest match</button>
-     <button class="btn ghost" ${m.length?'':'disabled'} onclick="run({action:'progress',days:7})">↗ Progress: last 7 days</button>
+     <button class="btn ghost" ${m.length?'':'disabled'} onclick="run({action:'progress',days:7})">↗ Progress: last week</button>
      ${last?`<a class="btn ghost" href="${esc(last.url)}" target="_blank" rel="noopener">◫ Open latest report</a>`:''}</div>`,todo?8:12)}
    ${todo?card('Getting started',`<ul class="checklist">${steps.map(s=>`<li class="${s[0]?'ok':''}"><span class="ic ${s[0]?'good':''}" style="${s[0]?'background:var(--good)':''}">${s[0]?'✓':''}</span>
      <span class="grow">${esc(s[1])}</span>${s[0]?'':`<button class="btn sm ghost" onclick="show('${s[2]}')">Go</button>`}</li>`).join('')}</ul>`,4):''}
@@ -285,11 +285,11 @@ function renderReports(){const m=[...S.matches].sort((a,b)=>(b.time||'').localeC
   ${m.length?days.map(g=>head(g)+`<div class="mgrid">${g.items.map(x=>matchCard(x,true)).join('')}</div>`).join(''):'<div class="empty">No reports yet: analyse some demos first.</div>'}`;}
 
 function renderProgress(){const pp=S.progress, n=S.matches.length;
-  const opts=[[7,'7 days'],[14,'2 weeks'],[30,'1 month'],[90,'3 months'],['all','All time']];
+  const opts=[[3,'Last 3 days','vs the 3 days before'],[7,'1 week','vs the week before'],[30,'1 month','vs the month before'],['all','All time','every match']];
   $('#v-progress').innerHTML=`<h1 class="vt">Progress</h1><p class="vsub">What improved and what didn't over a period, compared with the same length of time before it.</p>
   ${progReady?`<div class="ready"><span class="ic" style="background:var(--good)">✓</span><div class="grow"><b>Your progress report is ready</b><small>${esc(progReady.name)}</small></div>
    <a class="btn" href="${esc(progReady.url)}" target="_blank" rel="noopener" onclick="progReady=null;setTimeout(renderProgress,50)">Open report ↗</a></div>`:''}
-  <div class="grid">${card('New progress report',`<div class="period">${opts.map(o=>`<button ${n?'':'disabled'} onclick="run(${o[0]==='all'?"{action:'progress',all:true}":`{action:'progress',days:${o[0]}}`})"><b>${o[1]}</b><span>${o[0]==='all'?'every match':'vs the '+o[1]+' before'}</span></button>`).join('')}</div>
+  <div class="grid">${card('New progress report',`<div class="period">${opts.map(o=>`<button ${n?'':'disabled'} onclick="run(${o[0]==='all'?"{action:'progress',all:true}":`{action:'progress',days:${o[0]}}`})"><b>${o[1]}</b><span>${o[2]}</span></button>`).join('')}</div>
    <div class="row" style="margin-top:14px"><div class="field" style="margin:0"><label>From</label><input type="date" id="p-from"></div>
    <div class="field" style="margin:0"><label>To</label><input type="date" id="p-to"></div><button class="btn ghost" style="align-self:end" onclick="customProg()">Custom period</button></div>`,7)}
   ${card('Saved progress reports',pp.length?`<ul class="dirs">${pp.map((x,i)=>`<li><span class="grow">${i==0?'<span class="pill good">latest</span> ':''}${esc(x.name)}</span><a href="${esc(x.url)}" target="_blank" rel="noopener">open →</a><button class="trash" title="Delete this report" aria-label="Delete this report" onclick="delProg([${i}])"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button></li>`).join('')}</ul>
