@@ -831,7 +831,7 @@ def squad_section(m, replay, folder=None):
 
 
 # Bump when the report page changes (layout, wording, thresholds, colours): reports re-render from saved data.
-RENDER_VERSION = 23
+RENDER_VERSION = 24
 ICON_DOWNLOAD = True        # buy-panel icons: may download into cache/icons (check_demo --offline turns this off)
 
 
@@ -1212,6 +1212,37 @@ def pressure_card(c, sub, per_match=False) -> str:
                   'Sprays at no visible opponent (spam) are left out.</p>', 12, sub=sub)
 
 
+def opening_card(m, replay) -> str:
+    """Opening duels in one box: how often you take them, win them, get traded, and what the round did after."""
+    import openings
+    o = openings.openings(m, replay)
+    if not o:
+        return ""
+    f = lambda ab: f"{ab[0]}/{ab[1]}" if ab[1] else "—"
+    pr = lambda ab: pct(ab[0] / ab[1]) if ab[1] else "—"
+    tw, tn = o["team"]
+    stats_ = (stat("Taken by you", f'{o["n"]} of {o["rounds"]}', f'{pct(o["share"])} of your team\'s opening duels (even share 20%)')
+              + stat("Won", f'{o["w"]}/{o["n"]}' if o["n"] else "—", " · ".join(
+                  [pct(o["win"])] + [f'{s} {f(v)}' for s, v in o["by_side"].items() if v[1]]))
+              + stat("Round won after your opening kill", pr(o["after_win"]), f(o["after_win"]))
+              + stat("Round won after your opening death", pr(o["after_loss"]), f(o["after_loss"]))
+              + stat("Your opening deaths traded", f(o["traded"]), pr(o["traded"]) + " · a teammate got your killer within 5 s")
+              + stat("Team opening duels won", f'{tw}/{tn}', pct(tw / tn) if tn else "—"))
+    pills = "".join(
+        f'<button type="button" class="pill {"good" if x["won"] else "neutral" if x["traded"] else "bad"}" '
+        + (f'onclick="rpJump({x["tick"]})" ' if replay else "")
+        + f'title="Round {x["round"]} ({x["side"]}): opening '
+        + ("kill" if x["won"] else "death" + (", traded" if x["traded"] else ", not traded"))
+        + (", round won" if x["round_won"] else ", round lost") + '">'
+        + f'R{x["round"]} · {x["side"]} · {"won" if x["won"] else "lost" + (" · traded" if x["traded"] else "")}</button>'
+        for x in o["list"])
+    head = '' if o["n"] else '<p class="muted">You weren\'t in any opening duel.</p>'
+    return card("Opening duels", f'<div class="stats six">{stats_}</div>{head}<div class="cl-pills op-pills">{pills}</div>'
+                '<p class="desc">The first kill of a round. Green = you got it · grey = you died but were traded · '
+                'red = you died untraded. Click a round to watch it in the 2D review.</p>', 12,
+                sub="the first kill of each round")
+
+
 def team_matrix(m: dict) -> dict | None:
     """Edmondson's 2x2, read from behaviour: standards = how often the squad trades its deaths;
     safety = whether that holds in the round after a lost round (trades drop / more deaths alone = it cracks)."""
@@ -1345,12 +1376,20 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
         stat("Impact", num(rt.get("impact")), "Rating 2.0 impact"),
         stat("Multi-kills", ", ".join(f"{k}: {v}" for k, v in rs.get("multikills", {}).items()) or "—", "rounds with 2+ kills"),
     ])
+    try:
+        import openings as _op
+        _o = _op.openings(m, replay)
+    except Exception:
+        _o = None
+    if _o:
+        op_w, op_n, op_rate = _o["w"], _o["n"], _o["win"]
+    else:
+        op_w, op_n, op_rate = rs.get("opening_wins", 0), rs.get("opening_attempts", 0), rs.get("opening_win_rate")
     rings_over = "".join([
         ring(rs.get("kast"), "KAST", "kill/assist/survive/trade", cls="gold" if star(rs.get("kast"), .85) else grade(rs.get("kast"), .72, .64)),
         ring(m.get("hs_pct"), "HS kills", "share of kills", cls="gold" if star(m.get("hs_pct"), .65) else grade(m.get("hs_pct"), .5, .38)),
-        ring(rs.get("opening_win_rate"), "Opening duels", f'{rs.get("opening_wins", 0)}/{rs.get("opening_attempts", 0)} won',
-             cls="gold" if star(rs.get("opening_win_rate"), .7) and rs.get("opening_attempts", 0) >= 5
-             else grade(rs.get("opening_win_rate"), .55, .45)),
+        ring(op_rate, "Opening duels", f'{op_w}/{op_n} won',
+             cls="gold" if star(op_rate, .7) and op_n >= 5 else grade(op_rate, .55, .45)),
         ring(rs.get("traded_death_rate"), "Deaths traded", "within 5 s", cls=grade(rs.get("traded_death_rate"), .35, .22)),
     ])
     tend = "".join(
@@ -1526,6 +1565,10 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
                                 "sprays and duels when it mattered most, vs normal", per_match=True)
     except Exception:
         pr_card = ""
+    try:
+        opening_html = opening_card(m, replay)
+    except Exception:
+        opening_html = ""
     bad = bad_duels(duels)
     bad_rows = [[(f'<button type="button" class="rw" onclick="rpJump({d.seen_tick})">▶ 2D</button>' if replay else ""),
                  f'<code>demo_gototick {d.seen_tick}</code>', _e(d.enemy_name), _e(d.weapon), metres(d.distance),
@@ -1546,6 +1589,7 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
         + card("Duel win % by distance", hbars(dist_rows), 4, sub="1 unit ≈ 2.5 cm")
         + card("Duel win % by weapon type", hbars([wr_row(WCLASS.get(k, k.capitalize()), v) for k, v in du["by_class"].items()]), 4)
         + bad_card
+        + opening_html
         + tilt
         + pr_card
         + (sec("Peeks", "how you moved into fights, and when it didn't suit the situation") + pk if pk else "")
@@ -1811,6 +1855,10 @@ details{margin-top:10px} summary{cursor:pointer;color:var(--accent);font-size:13
 """
 
 CMP_CSS = r"""
+div.stats.six{grid-template-columns:repeat(6,minmax(0,1fr))} @media(max-width:1100px){div.stats.six{grid-template-columns:repeat(3,1fr)}}
+.op-pills{margin-top:14px}
+button.pill{border:0;cursor:pointer;font:inherit;font-size:12px} button.pill:hover{filter:brightness(1.25)}
+.pill.bad{background:rgba(229,83,75,.16);color:#ff8f87}
 .cmp.pr small{color:var(--text-secondary);font-size:11px;font-weight:400} .cmp.pr tr.base td{color:#fff}
 .cmp.pr tr.any td{border-top:1px solid var(--border);font-weight:600} .cmp td.good{color:var(--c-good,#46c08b)} .cmp td.bad{color:#ff8f87}
 .pr-notes li{margin:10px 0 0;padding-left:12px;border-left:3px solid var(--warning,#f0a030)}

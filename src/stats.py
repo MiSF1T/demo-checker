@@ -208,8 +208,11 @@ def round_stats(view: View, rounds, hurts, deaths, s: Settings) -> dict:
             dmg = dmg[np.array([view.team_of(v, t) not in (None, my_team) for v, t in zip(dmg["victim"], dmg["tick"])], dtype=bool)]
         adr_dmg = float(dmg.groupby("victim")["dmg"].sum().clip(upper=100).sum()) if len(dmg) else 0.0
 
-        if len(rd):
-            first = rd.iloc[0]
+        # opening duel = first kill between the teams (falls, bomb, team kills and suicides don't count)
+        ok = [i for i, (a_, v_, t_) in enumerate(zip(rd["attacker"], rd["victim"], rd["tick"]))
+              if a_ is not None and a_ == a_ and a_ != v_ and view.team_of(a_, t_) not in (None, view.team_of(v_, t_))]
+        if ok:
+            first = rd.iloc[ok[0]]
             if first["attacker"] == p or first["victim"] == p:
                 won = first["attacker"] == p
                 openings.append(dict(round=n, won=bool(won), tick=int(first["tick"]),
