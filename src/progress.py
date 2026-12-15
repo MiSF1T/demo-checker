@@ -721,7 +721,24 @@ def _coach_tab(cur):
         else:
             fix = '<p class="muted">Nothing stands out clearly over this period.</p>'
         st_ = "".join(f"<li>{_e(x)}</li>" for x in coach.strengths(p)) or "<li class='muted'>None clear yet.</li>"
-        return ('<div class="grid">' + style_c + sens_c
+        try:
+            import pressure
+            import pandas as _pd
+            from report_html import pressure_card
+            cs = []
+            for x in cur:
+                d = x["path"].parent
+                if x["path"].name != "stats.json" or not (d / "replay.json").exists():
+                    continue
+                mm = json.loads(x["path"].read_text(encoding="utf-8"))
+                if (mm.get("analysis_version") or 0) < 5:
+                    continue
+                cs.append(pressure.counts(mm, load_duels(d / "duels.csv"), _pd.read_csv(d / "shots.csv"),
+                                          json.loads((d / "replay.json").read_text(encoding="utf-8"))))
+            pr_c = pressure_card(pressure.merge(cs), f"{len(cs)} matches: sprays and duels when it mattered most, vs normal")
+        except Exception:
+            pr_c = ""
+        return ('<div class="grid">' + style_c + sens_c + pr_c
                 + card("What's holding you back", fix, 8, sub="only shown when the gap is clear over many duels")
                 + card("Strengths", f'<ul class="plain co-ev">{st_}</ul>', 4) + "</div>")
     except Exception as e:
@@ -1325,7 +1342,8 @@ def choose_period(args, matches):
         if d is None:
             return matches[0]["time"], now + dt.timedelta(minutes=1), "all time"
         days = d
-    return now - dt.timedelta(days=days), now + dt.timedelta(minutes=1), f"last {days} days"
+    name = {1: "last day", 7: "last week", 30: "last month"}.get(days, f"last {days} days")
+    return now - dt.timedelta(days=days), now + dt.timedelta(minutes=1), name
 
 
 def main():

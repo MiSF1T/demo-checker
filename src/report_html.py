@@ -831,7 +831,7 @@ def squad_section(m, replay, folder=None):
 
 
 # Bump when the report page changes (layout, wording, thresholds, colours): reports re-render from saved data.
-RENDER_VERSION = 22
+RENDER_VERSION = 23
 ICON_DOWNLOAD = True        # buy-panel icons: may download into cache/icons (check_demo --offline turns this off)
 
 
@@ -1176,6 +1176,42 @@ def bad_duels(duels, n=15):
     return sorted(out, key=lambda x: (-x[2], x[0].seen_tick))[:n]
 
 
+def pressure_card(c, sub, per_match=False) -> str:
+    """Normal vs outnumbered / clutch / late & close: duels, peeks, spray length, accuracy."""
+    import pressure
+    if not c:
+        return ""
+    rows_ = pressure.rows(c)
+    norm = rows_[0]
+    cols = [("Duels won", "won", "duels", True), ("Peeks won", "peek_won", "peeks", True),
+            ("Sprays 8+ bullets", "long", "sprays", False), ("Bullets hit", "hit", "sprays", True),
+            ("First bullet hit", "fb", "sprays", True), ("First bullet moving", "mov", "sprays", False)]
+    head = "".join(f'<th class="num">{_e(h)}</th>' for h, *_ in cols)
+    body = ""
+    for r in rows_:
+        if not r["duels"] and not r["sprays"]:
+            continue
+        cells = ""
+        for _, k, nk, hi in cols:
+            v, base = r[k], norm[k]
+            cls = ""
+            if r["key"] != "normal" and v is not None and base is not None and r[nk] >= 5:
+                gap = (v - base) if hi else (base - v)
+                cls = "good" if gap >= .08 else "bad" if gap <= -.08 else ""
+            n_ = r[nk]
+            cells += (f'<td class="num {cls}">{pct(v)}<small> {n_:.0f}</small></td>' if v is not None
+                      else '<td class="num muted">—</td>')
+        body += f'<tr class="{"base" if r["key"] == "normal" else "any" if r["key"] == "any" else ""}"><td>{_e(r["label"])}</td>{cells}</tr>'
+    nts = pressure.notes(c, min_n=5 if per_match else 8)
+    nt = ('<ul class="plain pr-notes">' + "".join(f"<li>{_e(x)}</li>" for x in nts) + "</ul>") if nts else \
+         '<p class="muted">No clear difference between pressure and normal situations' + (" this match." if per_match else ".") + '</p>'
+    return card("Under pressure", f'<div class="tw"><table class="cmp pr"><thead><tr><th></th>{head}</tr></thead><tbody>{body}</tbody></table></div>'
+                + nt + '<p class="desc">Situation when the spray or duel started: <b>outnumbered</b> = your team had fewer alive · '
+                  '<b>clutch</b> = you were last alive · <b>late &amp; close</b> = round 18+ within 2 rounds, or match point. '
+                  'Small numbers = how many sprays or duels. Green/red = 8+ points better/worse than normal. '
+                  'Sprays at no visible opponent (spam) are left out.</p>', 12, sub=sub)
+
+
 def team_matrix(m: dict) -> dict | None:
     """Edmondson's 2x2, read from behaviour: standards = how often the squad trades its deaths;
     safety = whether that holds in the round after a lost round (trades drop / more deaths alone = it cracks)."""
@@ -1482,6 +1518,14 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
         died = died_card(m, duels, replay)
     except Exception:
         died = ""
+    try:
+        import pressure
+        import pandas as _pd
+        _sh = Path(meta["folder"]) / "shots.csv" if meta.get("folder") else None
+        pr_card = pressure_card(pressure.counts(m, duels, _pd.read_csv(_sh) if _sh and _sh.exists() else None, replay),
+                                "sprays and duels when it mattered most, vs normal", per_match=True)
+    except Exception:
+        pr_card = ""
     bad = bad_duels(duels)
     bad_rows = [[(f'<button type="button" class="rw" onclick="rpJump({d.seen_tick})">▶ 2D</button>' if replay else ""),
                  f'<code>demo_gototick {d.seen_tick}</code>', _e(d.enemy_name), _e(d.weapon), metres(d.distance),
@@ -1503,6 +1547,7 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
         + card("Duel win % by weapon type", hbars([wr_row(WCLASS.get(k, k.capitalize()), v) for k, v in du["by_class"].items()]), 4)
         + bad_card
         + tilt
+        + pr_card
         + (sec("Peeks", "how you moved into fights, and when it didn't suit the situation") + pk if pk else "")
         + sec("Deaths", "how and when you died")
         + died
@@ -1766,6 +1811,9 @@ details{margin-top:10px} summary{cursor:pointer;color:var(--accent);font-size:13
 """
 
 CMP_CSS = r"""
+.cmp.pr small{color:var(--text-secondary);font-size:11px;font-weight:400} .cmp.pr tr.base td{color:#fff}
+.cmp.pr tr.any td{border-top:1px solid var(--border);font-weight:600} .cmp td.good{color:var(--c-good,#46c08b)} .cmp td.bad{color:#ff8f87}
+.pr-notes li{margin:10px 0 0;padding-left:12px;border-left:3px solid var(--warning,#f0a030)}
 .cl-h{display:flex;align-items:baseline;gap:10px;margin:12px 0 8px} .cl-h b{font-size:24px;color:#fff} .cl-h b.gold{color:var(--gold)}
 .cl-h span{color:var(--text-secondary);font-size:13px} .cl-pills{display:flex;flex-wrap:wrap;gap:6px}
 .pill.gold{background:rgba(242,194,48,.16);color:var(--gold);font-weight:700}
