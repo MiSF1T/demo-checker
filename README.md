@@ -145,7 +145,7 @@ Page changes (layout, wording, thresholds, takeaways) bump `RENDER_VERSION` in `
 
 ## 📈 The progress report
 
-App → **Progress** → pick last day · last 3 days · 1 week · 1 month · custom (any dates, e.g. all time).
+App → **Progress** → pick last 3 days · 1 week · 1 month · all time · custom dates.
 
 | Tab | What it shows |
 |---|---|

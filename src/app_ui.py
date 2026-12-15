@@ -285,11 +285,11 @@ function renderReports(){const m=[...S.matches].sort((a,b)=>(b.time||'').localeC
   ${m.length?days.map(g=>head(g)+`<div class="mgrid">${g.items.map(x=>matchCard(x,true)).join('')}</div>`).join(''):'<div class="empty">No reports yet: analyse some demos first.</div>'}`;}
 
 function renderProgress(){const pp=S.progress, n=S.matches.length;
-  const opts=[[1,'Last day','vs the day before'],[3,'Last 3 days','vs the 3 days before'],[7,'1 week','vs the week before'],[30,'1 month','vs the month before']];
+  const opts=[[3,'Last 3 days','vs the 3 days before'],[7,'1 week','vs the week before'],[30,'1 month','vs the month before'],['all','All time','every match']];
   $('#v-progress').innerHTML=`<h1 class="vt">Progress</h1><p class="vsub">What improved and what didn't over a period, compared with the same length of time before it.</p>
   ${progReady?`<div class="ready"><span class="ic" style="background:var(--good)">✓</span><div class="grow"><b>Your progress report is ready</b><small>${esc(progReady.name)}</small></div>
    <a class="btn" href="${esc(progReady.url)}" target="_blank" rel="noopener" onclick="progReady=null;setTimeout(renderProgress,50)">Open report ↗</a></div>`:''}
-  <div class="grid">${card('New progress report',`<div class="period">${opts.map(o=>`<button ${n?'':'disabled'} onclick="run({action:'progress',days:${o[0]}})"><b>${o[1]}</b><span>${o[2]}</span></button>`).join('')}</div>
+  <div class="grid">${card('New progress report',`<div class="period">${opts.map(o=>`<button ${n?'':'disabled'} onclick="run(${o[0]==='all'?"{action:'progress',all:true}":`{action:'progress',days:${o[0]}}`})"><b>${o[1]}</b><span>${o[2]}</span></button>`).join('')}</div>
    <div class="row" style="margin-top:14px"><div class="field" style="margin:0"><label>From</label><input type="date" id="p-from"></div>
    <div class="field" style="margin:0"><label>To</label><input type="date" id="p-to"></div><button class="btn ghost" style="align-self:end" onclick="customProg()">Custom period</button></div>`,7)}
   ${card('Saved progress reports',pp.length?`<ul class="dirs">${pp.map((x,i)=>`<li><span class="grow">${i==0?'<span class="pill good">latest</span> ':''}${esc(x.name)}</span><a href="${esc(x.url)}" target="_blank" rel="noopener">open →</a><button class="trash" title="Delete this report" aria-label="Delete this report" onclick="delProg([${i}])"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button></li>`).join('')}</ul>
