@@ -124,7 +124,7 @@ Page changes (layout, wording, thresholds, takeaways) bump `RENDER_VERSION` in `
 
 🟢 good · 🟡 average · 🔴 needs work (rough matchmaking guide values)
 
-★ **Gold** = standout: MVP, Rating 3.0≈ 1.30+, trigger ≤ 60 ms, 3K+ rounds, 3+ clutches won or a 1v3+ clutch, exceptional highlights. Dials and rings turn gold too.
+★ **Gold** = standout: MVP, Rating 3.0≈ 1.30+, trigger ≤ 60 ms, 3K+ rounds, 3+ clutches won or a 1v3+ clutch, 3 of 4+ opening duels won, exceptional highlights. Dials and rings turn gold too.
 
 <details>
 <summary><b>Every stat, tab by tab</b></summary>

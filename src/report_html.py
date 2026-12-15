@@ -50,9 +50,9 @@ def card(title, body, span=4, sub="", cls=""):
             f'<div class="cb">{body}</div></section>')
 
 
-def stat(label, value, sub="", hint=""):
+def stat(label, value, sub="", hint="", cls=""):
     t = f' title="{_e(hint)}"' if hint else ""
-    return (f'<div class="stat"{t}><div class="sl">{_e(label)}</div><div class="sv">{_e(value)}</div>'
+    return (f'<div class="stat {cls}"{t}><div class="sl">{_e(label)}</div><div class="sv">{_e(value)}</div>'
             f'<div class="ss">{_e(sub)}</div></div>')
 
 
@@ -486,7 +486,7 @@ def clutch_list(cl) -> str:
     return head + f'<div class="cl-pills">{pills}</div>'
 
 
-def highlights(m):
+def highlights(m, replay=None):
     """One row of headline numbers on the Overview."""
     rx, ut, ef = m["reaction"], m.get("utility") or {}, m.get("efficiency") or {}
     ttk, ttd = (rx.get("seen_to_kill_ms") or {}).get("median"), (rx.get("seen_to_damage_ms") or {}).get("median")
@@ -513,6 +513,14 @@ def highlights(m):
         won = sorted((c for c in cl if c["won"]), key=lambda c: -c["vs"])
         star_cl = (f'<div class="cl-star">★ {len(won)} clutch' + ("es" if len(won) > 1 else "") + " won: "
                    + ", ".join(f'1v{c["vs"]} in round {c["round"]}' for c in won) + "</div>")
+    try:
+        import openings as _op
+        _o = _op.openings(m, replay)
+    except Exception:
+        _o = None
+    if _o and _o["n"] >= 4 and (_o["win"] or 0) >= .75:
+        star_cl += (f'<div class="cl-star">★ Opening duels: {_o["w"]} of {_o["n"]} won'
+                    + (f' ({_o["share"] * 100:.0f}% of your team\'s)' if _o["share"] else "") + "</div>")
     return card("Highlights", star_cl + '<div class="kpis six">' + "".join(items) + '</div>', 12)
 
 
@@ -831,7 +839,7 @@ def squad_section(m, replay, folder=None):
 
 
 # Bump when the report page changes (layout, wording, thresholds, colours): reports re-render from saved data.
-RENDER_VERSION = 24
+RENDER_VERSION = 25
 ICON_DOWNLOAD = True        # buy-panel icons: may download into cache/icons (check_demo --offline turns this off)
 
 
@@ -1221,13 +1229,26 @@ def opening_card(m, replay) -> str:
     f = lambda ab: f"{ab[0]}/{ab[1]}" if ab[1] else "—"
     pr = lambda ab: pct(ab[0] / ab[1]) if ab[1] else "—"
     tw, tn = o["team"]
-    stats_ = (stat("Taken by you", f'{o["n"]} of {o["rounds"]}', f'{pct(o["share"])} of your team\'s opening duels (even share 20%)')
+    def g(ab, good, bad, gold=None, min_n=3):
+        """gold / good / critical for a (count, total) pair, only with enough events."""
+        if ab[1] < min_n:
+            return ""
+        r = ab[0] / ab[1]
+        return "gold" if gold is not None and r >= gold else "good" if r >= good else "critical" if r <= bad else ""
+    won_cls = g((o["w"], o["n"]), .55, .4, gold=.75, min_n=4)
+    share_cls = ("gold" if (o["share"] or 0) >= .3 and (o["win"] or 0) >= .55 and o["n"] >= 5
+                 else "good" if (o["share"] or 0) >= .25 and (o["win"] or 0) >= .5 else "")
+    stats_ = (stat("Taken by you", f'{o["n"]} of {o["rounds"]}', f'{pct(o["share"])} of your team\'s opening duels (even share 20%)',
+                   cls=share_cls)
               + stat("Won", f'{o["w"]}/{o["n"]}' if o["n"] else "—", " · ".join(
-                  [pct(o["win"])] + [f'{s} {f(v)}' for s, v in o["by_side"].items() if v[1]]))
-              + stat("Round won after your opening kill", pr(o["after_win"]), f(o["after_win"]))
-              + stat("Round won after your opening death", pr(o["after_loss"]), f(o["after_loss"]))
-              + stat("Your opening deaths traded", f(o["traded"]), pr(o["traded"]) + " · a teammate got your killer within 5 s")
-              + stat("Team opening duels won", f'{tw}/{tn}', pct(tw / tn) if tn else "—"))
+                  [pct(o["win"])] + [f'{s} {f(v)}' for s, v in o["by_side"].items() if v[1]]), cls=won_cls)
+              + stat("Round won after your opening kill", pr(o["after_win"]), f(o["after_win"]),
+                     cls=g(o["after_win"], .7, .4, gold=.9))
+              + stat("Round won after your opening death", pr(o["after_loss"]), f(o["after_loss"]),
+                     cls=g(o["after_loss"], .4, .15, gold=.6))
+              + stat("Your opening deaths traded", f(o["traded"]), pr(o["traded"]) + " · a teammate got your killer within 5 s",
+                     cls=g(o["traded"], .5, .15, min_n=2))
+              + stat("Team opening duels won", f'{tw}/{tn}', pct(tw / tn) if tn else "—", cls=g((tw, tn), .55, .4, gold=.7, min_n=8)))
     pills = "".join(
         f'<button type="button" class="pill {"good" if x["won"] else "neutral" if x["traded"] else "bad"}" '
         + (f'onclick="rpJump({x["tick"]})" ' if replay else "")
@@ -1413,7 +1434,7 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
         + card("Rating", rating_g, 4, cls="center")
         + card("Match", f'<div class="stats four">{core}</div><div class="rings">{rings_over}</div>{GUIDE_NOTE}', 8)
         + coach_html
-        + highlights(m)
+        + highlights(m, replay)
         + card("Rounds", round_strip(rs.get("per_round", [])), 12, sub="hover a round for details")
         + rating3_cards(m)
         + card("Best weapon", best, 5 if rating3_cards(m) else 12, cls="solo")
@@ -1857,6 +1878,8 @@ details{margin-top:10px} summary{cursor:pointer;color:var(--accent);font-size:13
 CMP_CSS = r"""
 div.stats.six{grid-template-columns:repeat(6,minmax(0,1fr))} @media(max-width:1100px){div.stats.six{grid-template-columns:repeat(3,1fr)}}
 .op-pills{margin-top:14px}
+.stat.gold{border-left-color:var(--gold)} .stat.gold .sv{color:var(--gold);font-weight:700}
+.stat.good .sv{color:#5fe07a} .stat.critical .sv{color:#ff8a8a}
 button.pill{border:0;cursor:pointer;font:inherit;font-size:12px} button.pill:hover{filter:brightness(1.25)}
 .pill.bad{background:rgba(229,83,75,.16);color:#ff8f87}
 .cmp.pr small{color:var(--text-secondary);font-size:11px;font-weight:400} .cmp.pr tr.base td{color:#fff}
