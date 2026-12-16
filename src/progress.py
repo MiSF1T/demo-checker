@@ -1086,6 +1086,7 @@ document.querySelectorAll('nav.tabs [role=tab]').forEach(t => t.addEventListener
 
 def render(title, period_txt, prev_txt, cur, prev, profile, player_name):
     from report_html import BARS_CSS, CSS, JS, card, gauge, stat, SHARED_CSS, CMP_CSS
+    from premier import CSS as PREMIER_CSS
     rows = compare(cur, prev)
     by = {r["key"]: r for r in rows}
     better = [r for r in rows if r["status"] == "better"]
@@ -1146,7 +1147,9 @@ def render(title, period_txt, prev_txt, cur, prev, profile, player_name):
         f'<div class="hb-v">{h} of {n}</div></div>' for lab, h, n in rec) + "</div>") \
         if rec else '<p class="muted">No recurring problems flagged.</p>'
 
+    from premier import card as premier_card
     overview = ('<div class="grid">'
+                + (premier_card(cur) or "")
                 + card("Rating", g_rating + delta_line(rkey), 4, cls="center")
                 + card("Trigger discipline", g_hes + delta_line("on_shot"), 4, cls="center")
                 + card("Counter-strafing", g_mv + delta_line("moving"), 4, cls="center")
@@ -1233,7 +1236,7 @@ def render(title, period_txt, prev_txt, cur, prev, profile, player_name):
                         f'<i class="{"up" if ch > 0 else "down" if ch < 0 else ""}" style="font-style:normal">{ch:+,}</i></span>')
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0a1220">
-<title>{_e(display)} · progress · {_e(title)}</title><style>{CSS}{EXTRA_CSS}{SHARED_CSS}{BARS_CSS}{CMP_CSS}</style></head>
+<title>{_e(display)} · progress · {_e(title)}</title><style>{CSS}{EXTRA_CSS}{SHARED_CSS}{BARS_CSS}{CMP_CSS}{PREMIER_CSS}</style></head>
 <body><div class="viz-root"><div class="stars" aria-hidden="true"></div><div class="wrap">
 <header class="hero"><div class="av">{avatar}</div>
 <div class="who"><h1>{_e(display)} {level}</h1>{loc}
