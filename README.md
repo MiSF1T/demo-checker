@@ -150,16 +150,16 @@ App → **Progress** → pick last 3 days · 1 week · 1 month · all time · cu
 | Tab | What it shows |
 |---|---|
 | 🏠 **Overview** | **Premier rating chart**: rating after every match in its tier colour, wins and losses, peak and low, change per match (hover for map, score and change) · **rounds won by side**: T vs CT win %, overall and per map · rating · focus next · improved vs worse |
-| 📉 **Trends** | One bar per match against a reference line · 3-match average |
+| 📉 **Trends** | Grouped: ratings & results · aim · reaction · duels (close / mid / long) · utility · squad. One bar per match against a reference line · 3-match average |
 | 📋 **All metrics** | Every stat: before → now · *Improved / Worse / Steady* |
 | 🗺️ **Maps** | Win % and rating per map · heatmaps of kills, deaths and grenades |
 | ♟️ **Tactics** | One sub-tab per map: plans, Fix next / Worked, fights, grenades to learn next |
 | 🤝 **Squad** | Leaderboard · **you vs your squad: aim, shooting, utility** averaged over matches together · who leads each stat · benchmark team · per map · positions |
 | 🧑‍🏫 **Coach** | The aim style your numbers fit · sensitivity check · **under pressure** · what's clearly holding you back, with a drill · strengths |
-| 🧑‍🚀 **Pro** | You vs one pro player you pick (below): every stat side by side, on the same map and overall · where the pro is clearly ahead · where you're level |
+| 🧑‍🚀 **Pro** | You vs one pro player you pick (below): every stat side by side, on the same map and overall · where the pro is clearly ahead · where you're level · **their CT and T spots vs yours** on the radar, per site: survival, first fights (distance, timing), utility before contact, moving after a kill, trades, with what to change and which of their rounds to rewatch |
 | 🗂️ **Matches** | Every match with a link to its report |
 
-**Compare with a pro.** Download a pro match demo (e.g. from HLTV), unzip it and put the `.dem` in the `proDemo` folder. App → **Progress** → *Compare with a pro* → pick the demo, then one of its 10 players. The tool analyses that player the same way as your matches (about as long as one of your demos) and new progress reports get the **Pro** tab. Saved pros stay in the list to switch between. The pro's numbers come from one match, so small differences are noise. Command line: `python src/pro_compare.py --list` · `--demo NAME.dem --player NAME`.
+**Compare with a pro.** Download a pro match demo (e.g. from HLTV), unzip it and put the `.dem` in the `proDemo` folder. App → **Progress** → *Compare with a pro* → pick the demo, then one of its 10 players. The tool analyses that player the same way as your matches, including where they stand each round, (about as long as one of your demos) and new progress reports get the **Pro** tab. Saved pros stay in the list to switch between. The pro's numbers come from one match, so small differences are noise. Command line: `python src/pro_compare.py --list` · `--demo NAME.dem --player NAME`.
 
 <details>
 <summary><b>More on Tactics, Squad and Coach</b></summary>

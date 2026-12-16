@@ -1876,6 +1876,9 @@ details{margin-top:10px} summary{cursor:pointer;color:var(--accent);font-size:13
 """
 
 CMP_CSS = r"""
+.sec{grid-column:span 12;display:flex;align-items:baseline;gap:12px;margin:18px 2px -4px;border-bottom:1px solid var(--border);padding-bottom:6px}
+.sec h2{font-size:15px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);margin:0;font-weight:600}
+.sec span{font-size:12.5px;color:var(--text-secondary)}
 div.stats.six{grid-template-columns:repeat(6,minmax(0,1fr))} @media(max-width:1100px){div.stats.six{grid-template-columns:repeat(3,1fr)}}
 .op-pills{margin-top:14px}
 .stat.gold{border-left-color:var(--gold)} .stat.gold .sv{color:var(--gold);font-weight:700}
@@ -1897,9 +1900,6 @@ button.pill{border:0;cursor:pointer;font:inherit;font-size:12px} button.pill:hov
 """
 
 CSS_OVERRIDES = r"""
-.sec{grid-column:span 12;display:flex;align-items:baseline;gap:12px;margin:18px 2px -4px;border-bottom:1px solid var(--border);padding-bottom:6px}
-.sec h2{font-size:15px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);margin:0;font-weight:600}
-.sec span{font-size:12.5px;color:var(--text-secondary)}
 .grid>.sec:first-child{margin-top:0}
 .co-grid{display:grid;grid-template-columns:3fr 2fr;gap:26px}
 @media(max-width:900px){.co-grid{grid-template-columns:1fr}}

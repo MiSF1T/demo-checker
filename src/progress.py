@@ -50,6 +50,8 @@ METRICS = [
     ("dmg_first", "Duels where you hit first", "Reaction", True, "pct", "duels", 0.04),
     ("duel_wr", "Duels won", "Duels", True, "pct", "decided", 0.04),
     ("close_wr", "Close duels won (under 13 m)", "Duels", True, "pct", "close_n", 0.08),
+    ("mid_wr", "Mid-range duels won (13–38 m)", "Duels", True, "pct", "mid_n", 0.06),
+    ("far_wr", "Long-range duels won (over 38 m)", "Duels", True, "pct", "far_n", 0.1),
     ("dmg_ratio", "Damage ratio (dealt ÷ taken)", "Duels", True, "num", "rounds", 0.08),
     ("bullet_eff", "Bullets that did damage", "Aim", True, "pct", "shots", 0.02),
     ("dmg_bullet", "Damage per bullet", "Aim", True, "num", "shots", 0.4),
@@ -68,8 +70,15 @@ METRICS = [
     ("sq_dry_wr", "Dry fights won (no flash)", "Squad", True, "pct", "sq_dry", 0.05),
     ("me_alone", "Your deaths, no mate within 23 m", "Squad", False, "pct", "deaths", 0.05),
 ]
-TRENDS = ["cs_rating", "rating3", "rating2", "flash_eff", "ud_pr", "unused_pr", "kd", "adr", "spotted_acc", "first_acc", "moving", "cp_deg",
-          "on_shot", "ttd", "duel_wr", "opening", "sq_traded", "sq_alone", "sq_supported"]
+TREND_GROUPS = [
+    ("Ratings & results", "how the matches went", ["cs_rating", "rating3", "rating2", "kd", "adr", "kast"]),
+    ("Aim", "where the crosshair is and what hits", ["cp_deg", "spotted_acc", "first_acc", "head_acc", "moving"]),
+    ("Reaction", "how fast you shoot once the opponent is there", ["on_shot", "seen_shot", "ttd"]),
+    ("Duels", "who wins the fight", ["duel_wr", "close_wr", "mid_wr", "far_wr", "opening", "traded"]),
+    ("Utility", "grenades", ["flash_eff", "util_pr", "ud_pr", "unused_pr"]),
+    ("Squad", "playing with your friends", ["sq_traded", "sq_alone", "sq_supported"]),
+]
+TRENDS = [k for _, _, ks in TREND_GROUPS for k in ks]
 
 # recurring problems, detected from the "Key takeaways" each match produced
 PATTERNS = [
@@ -133,6 +142,8 @@ def flatten(s: dict) -> dict:
         won = sum(1 for x in rs["per_round"] if x.get("won") is True)
         lost = sum(1 for x in rs["per_round"] if x.get("won") is False)
     close = (du.get("by_distance") or {}).get("close (<500u)", {})
+    mid = (du.get("by_distance") or {}).get("mid (500-1500u)", {})
+    far = (du.get("by_distance") or {}).get("long (1500u+)", {})
     deaths = rs.get("deaths") or 0
     rt = s.get("rating") or {}
     if not rt and rs.get("per_round"):
@@ -157,7 +168,7 @@ def flatten(s: dict) -> dict:
         seen_shot=med(r.get("seen_to_shot_ms")), on_shot=med(r.get("on_to_shot_ms")),
         ttd=med(r.get("seen_to_damage_ms")), ttk=med(r.get("seen_to_kill_ms")),
         hes_rate=rx.get("hesitation_rate"), freezes=rx.get("freezes"), dmg_first=rx.get("first_to_damage_rate"),
-        duel_wr=(du.get("overall") or {}).get("rate"), close_wr=close.get("rate"),
+        duel_wr=(du.get("overall") or {}).get("rate"), close_wr=close.get("rate"), mid_wr=mid.get("rate"), far_wr=far.get("rate"),
         dmg_ratio=ef.get("damage_ratio"), bullet_eff=ef.get("bullet_hit_rate"), dmg_bullet=ef.get("damage_per_bullet"),
         util_pr=ut.get("per_round_avg"), ud_pr=ut.get("ud_per_round"),
         flash_eff=(ut.get("flash") or {}).get("effective_rate"), team_flash=(ut.get("flash") or {}).get("mates_blinded"),
@@ -170,7 +181,7 @@ def flatten(s: dict) -> dict:
         w_rounds=rs.get("rounds") or 0, w_kills=rs.get("kills") or 0, w_openings=rs.get("opening_attempts") or 0,
         w_deaths=deaths, w_spotted_shots=a.get("spotted_shots") or 0, w_first_bullets=a.get("first_bullets") or 0,
         w_spray_shots=a.get("spray_shots") or 0, w_cp_n=(cp or {}).get("n") or 0, w_duels=r.get("duels_clean") or 0,
-        w_decided=(du.get("overall") or {}).get("n") or 0, w_close_n=close.get("n") or 0,
+        w_decided=(du.get("overall") or {}).get("n") or 0, w_close_n=close.get("n") or 0, w_mid_n=mid.get("n") or 0, w_far_n=far.get("n") or 0,
         tendencies=s.get("tendencies", []),
     )
 
@@ -958,6 +969,7 @@ def maps_tab(cur):
     use3 = all(x["m"].get("rating3") is not None for x in cur)
     rk = "rating3" if use3 else "rating2"
     stats, rows = {}, []
+    draws = any(x["m"]["win"] is None and x["m"].get("rounds_won") is not None for x in cur)
     for mp, xs in sorted(by.items(), key=lambda kv: (-len(kv[1]), kv[0])):
         w = sum(1 for x in xs if x["m"]["win"] == 1)
         l = sum(1 for x in xs if x["m"]["win"] == 0)
@@ -972,13 +984,13 @@ def maps_tab(cur):
         stats[mp] = st
         wc = "good" if (st["win"] or 0) >= .55 else "critical" if st["win"] is not None and st["win"] < .45 else "warning"
         rows.append(f'<tr><td>{_e(_map_label(mp))}</td><td class="n">{st["n"]}</td>'
-                    f'<td class="n">{w}–{l}{"–" + str(t) if t else ""}</td>'
+                    f'<td class="n">{f"{w}–{t}–{l}" if draws else f"{w}–{l}"}</td>'
                     f'<td class="rt"><div class="rbar"><div class="rbar-f {wc}" style="width:{(st["win"] or 0) * 100:.0f}%"></div>'
                     f'<b>{f(st["win"], "pct")}</b></div></td><td class="n">{f(st["rwin"], "pct")}</td>'
                     f'<td class="n b">{f(st["rating"])}</td><td class="n">{f(st["kd"])}</td><td class="n">{f(st["adr"], "num0")}</td>'
                     f'<td class="n">{f(st["util"], "num1")}</td><td class="n">{f(st["ud"], "num1")}</td>'
                     f'<td class="n">{f(st["flash_eff"], "pct")}</td></tr>')
-    table_html = ('<div class="tbl-wrap"><table class="sb"><thead><tr><th>Map</th><th class="n">Matches</th><th class="n">W–L</th>'
+    table_html = ('<div class="tbl-wrap"><table class="sb"><thead><tr><th>Map</th><th class="n">Matches</th><th class="n">' + ("W–D–L" if draws else "W–L") + '</th>'
                   '<th>Win %</th><th class="n">Rounds won</th><th class="n">Rating ' + ("3.0≈" if use3 else "2.0≈") + '</th>'
                   '<th class="n">K/D</th><th class="n">ADR</th><th class="n">Grenades / round</th><th class="n">Utility dmg / round</th>'
                   '<th class="n">Flashes that worked</th></tr></thead><tbody>' + "".join(rows) + '</tbody></table></div>')
@@ -1100,6 +1112,7 @@ def render(title, period_txt, prev_txt, cur, prev, profile, player_name):
     from premier import CSS as PREMIER_CSS
     from sides import CSS as SIDES_CSS
     from pro_compare import CSS as PRO_CSS, tab as pro_tab
+    from pro_positions import CSS as PP_CSS
     rows = compare(cur, prev)
     by = {r["key"]: r for r in rows}
     better = [r for r in rows if r["status"] == "better"]
@@ -1177,13 +1190,20 @@ def render(title, period_txt, prev_txt, cur, prev, profile, player_name):
 
     # ---------- trends
     trend_cards = ""
-    for k in TRENDS:
-        lab, kind, hib = meta[k]
-        r = by[k]
-        trend_cards += (f'<section class="card s4 tcard"><header><h2>{_e(lab)}</h2></header><div class="cb">'
-                        f'<div class="tnow"><b>{fmt(r["cur"], kind)}</b>{chip(r["status"])}'
-                        f'<span class="muted small">{("before " + fmt(r["prev"], kind)) if r["prev"] is not None else ""}</span></div>'
-                        f'{sparkline(cur, k, kind, hib)}</div></section>')
+    from report_html import sec
+    for gname, gsub, keys in TREND_GROUPS:
+        cards_ = ""
+        for k in keys:
+            if k not in by or not any(x["m"].get(k) is not None for x in cur):
+                continue
+            lab, kind, hib = meta[k]
+            r = by[k]
+            cards_ += (f'<section class="card s4 tcard"><header><h2>{_e(lab)}</h2></header><div class="cb">'
+                       f'<div class="tnow"><b>{fmt(r["cur"], kind)}</b>{chip(r["status"])}'
+                       f'<span class="muted small">{("before " + fmt(r["prev"], kind)) if r["prev"] is not None else ""}</span></div>'
+                       f'{sparkline(cur, k, kind, hib)}</div></section>')
+        if cards_:
+            trend_cards += sec(gname, gsub) + cards_
     trends = (f'<div class="grid">{trend_cards}</div><p class="foot">One bar per match, drawn from the dotted reference line: '
               f'green = on the good side of it, red = on the bad side, brighter = further away. The gold line is the '
               f'average of the last 3 matches. Hover a bar for the date, map and value.</p>')
@@ -1239,6 +1259,7 @@ def render(title, period_txt, prev_txt, cur, prev, profile, player_name):
     loc = f'<span class="loc">{_e(prof["location"])}</span>' if prof.get("location") else ""
     w = sum(1 for x in cur if x["m"]["win"] == 1)
     l = sum(1 for x in cur if x["m"]["win"] == 0)
+    d_ = sum(1 for x in cur if x["m"]["win"] is None and x["m"].get("rounds_won") is not None)
 
     prem = [x for x in cur if x["m"].get("cs_rating")]
     premier_hero = ""
@@ -1251,13 +1272,13 @@ def render(title, period_txt, prev_txt, cur, prev, profile, player_name):
                         f'<i class="{"up" if ch > 0 else "down" if ch < 0 else ""}" style="font-style:normal">{ch:+,}</i></span>')
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0a1220">
-<title>{_e(display)} · progress · {_e(title)}</title><style>{CSS}{EXTRA_CSS}{SHARED_CSS}{BARS_CSS}{CMP_CSS}{PREMIER_CSS}{SIDES_CSS}{PRO_CSS}</style></head>
+<title>{_e(display)} · progress · {_e(title)}</title><style>{CSS}{EXTRA_CSS}{SHARED_CSS}{BARS_CSS}{CMP_CSS}{PREMIER_CSS}{SIDES_CSS}{PRO_CSS}{PP_CSS}</style></head>
 <body><div class="viz-root"><div class="stars" aria-hidden="true"></div><div class="wrap">
 <header class="hero"><div class="av">{avatar}</div>
 <div class="who"><h1>{_e(display)} {level}</h1>{loc}
 <div class="meta">Progress report · {_e(period_txt)}<br>compared with {_e(prev_txt)} ({len(prev)} matches)</div></div>
 <div class="hero-r"><div class="hero-k">
-{premier_hero}<span><b>{len(cur)}</b>matches</span><span><b>{w}–{l}</b>won–lost</span>
+{premier_hero}<span><b>{len(cur)}</b>matches</span><span><b>{f"{w}–{d_}–{l}" if d_ else f"{w}–{l}"}</b>{"won–drawn–lost" if d_ else "won–lost"}</span>
 <span><b class="up">{len(better)}</b>improved</span><span><b class="down">{len(worse)}</b>worse</span></div></div>
 </header>
 <nav class="tabs" role="tablist">{nav}</nav>

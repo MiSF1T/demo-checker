@@ -102,7 +102,7 @@ def analyse(dem: Path, who: str) -> dict:
     names = ticks.drop_duplicates("steamid").set_index("steamid")["name"].to_dict() if "name" in ticks.columns else {}
     name = str(next((v for k, v in names.items() if str(k) == sid), sid))
     print(f"analysing {name} ...", flush=True)
-    _, _, mm = _member(sid, ticks, fires, hurts, deaths, events, s)
+    view, duels, mm = _member(sid, ticks, fires, hurts, deaths, events, s)
     try:
         import rating3
         r3 = rating3.for_match(dem, sid).get("players")
@@ -115,7 +115,24 @@ def analyse(dem: Path, who: str) -> dict:
         if x.get("side") in side:
             side[x["side"]] += 1
     rs = mm.get("rounds") or {}
-    d = dict(name=name, steamid=sid, demo=dem.name, map=header.get("map_name") or "",
+    pos = None
+    try:                                             # where they stand and how they play it (Pro tab › positions)
+        import positions
+        from radar import get_radar
+        from replay import build_replay
+        radar = get_radar(header.get("map_name") or "")
+        if radar:
+            rp = build_replay(ticks, view, mm["rounds_list"], deaths, fires, duels, radar, s,
+                              grenades=events.get("grenades"), paths=None, buys=None, blinds=None)
+            grid = positions.grid_from_ticks(ticks, events.get("place_track"), radar)
+            pos = dict(grid=grid, radar={k: radar.get(k) for k in ("pos_x", "pos_y", "scale", "width")},
+                       rounds=positions.rounds(rp, grid))
+            print(f"  positions: {len(pos['rounds'])} rounds, {len(grid['g'])} map cells named", flush=True)
+        else:
+            print("  (no radar for this map: position comparison skipped)")
+    except Exception as e:
+        print(f"  (position comparison skipped: {e})")
+    d = dict(name=name, steamid=sid, demo=dem.name, map=header.get("map_name") or "", pos=pos,
              rounds=rs.get("rounds"), score=[rs.get("rounds_won"), rs.get("rounds_lost")],
              analysed=dt.datetime.now().isoformat(timespec="minutes"), line=line)
     f = CACHE / f"{dem.stem}__{sid}.json"
@@ -248,8 +265,19 @@ def tab(cur, card_fn) -> str | None:
             'Green = level with or better than the pro, amber = a bit behind, red = clearly behind (15%+). '
             'Totals (trade kills, enemies flashed, clutches) aren\'t coloured: one match vs an average. '
             'Change the pro in the app: Progress › Compare with a pro.')
+    try:
+        import pro_positions
+        ct_side = pro_positions.section(pro, cur, card_fn, "CT")
+        t_side = pro_positions.section(pro, cur, card_fn, "T", with_defs=not ct_side)
+        spots = ct_side + (
+            f'<details class="pp-more"><summary>T side spots</summary>{t_side}</details>' if t_side else "")
+    except Exception as e:                       # never break the report over the positions part
+        spots = f'<p class="muted">Positions comparison unavailable: {_e(str(e))}</p>'
+    if not spots and not (pro.get("pos") or {}).get("rounds"):
+        spots = ('<p class="foot">Analyse this pro again (Progress › Compare with a pro) to add the comparison of '
+                 'positions: where they stand on CT and T, and what they do there that you don\'t.</p>')
     return (summary + '<div class="grid">' + card_fn(f'You vs {pl.get("name") or "pro"}', table + f'<p class="desc">{note}</p>', 12, sub=sub)
-            + '</div>')
+            + '</div>' + spots)
 
 
 CSS = """
