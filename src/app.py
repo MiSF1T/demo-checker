@@ -295,9 +295,19 @@ def state():
         profile={k: profile.get(k) for k in ("name", "avatar", "location", "level")},
         demos=demos, demo_error=err, matches=(ms := matches_list()), outdated=sum(1 for x in ms if x["outdated"]),
         progress=progress_pages(),
+        pro=_pro_state(),
         update=dict(UPDATE, check_updates=settings.get("check_updates", True)),
         task=TASK.info(10 ** 12),
     )
+
+
+def _pro_state() -> dict:
+    try:
+        import pro_compare as pc
+        act_ = (read_json(SETTINGS).get("pro_compare") or {}).get("file")
+        return dict(demos=pc.list_demos(), saved=pc.saved(), active=act_ if act_ and (pc.CACHE / act_).exists() else None)
+    except Exception as e:
+        return dict(demos=[], saved=[], active=None, error=str(e))
 
 
 def _auto_workers() -> int:
@@ -363,6 +373,29 @@ def act(body: dict):
         cmd = [PY, "-u", str(SRC / "get_latest.py"), "--no-setup", "--no-open"] + (["--all"] if body.get("all") else [])
         return TASK.start(a, "Download latest match" + ("es" if body.get("all") else ""), cmd,
                           {"STEAM_BOT_PASS": pw} if pw else None)
+    if a == "pro_analyse":
+        import pro_compare as pc
+        dem = pc.demo_path(str(body.get("demo") or ""))
+        sid = str(body.get("player") or "").strip()
+        if not dem or not re.fullmatch(r"\d{15,20}", sid):
+            return False, "Pick a demo in proDemo and one of its players."
+        return TASK.start(a, f"Analyse pro: {str(body.get('name') or sid)[:32]}",
+                          [PY, "-u", str(SRC / "pro_compare.py"), "--demo", dem.name, "--player", sid])
+    if a == "pro_use":
+        import pro_compare as pc
+        f = str(body.get("file") or "")
+        if f and not (pc.CACHE / Path(f).name).exists():
+            return False, "That saved pro is gone."
+        pc.set_active(f or None)
+        return True, ""
+    if a == "pro_delete":
+        import pro_compare as pc
+        f = (pc.CACHE / Path(str(body.get("file") or "")).name).resolve()
+        if f.parent == pc.CACHE.resolve() and f.suffix == ".json" and "__" in f.name and f.exists():
+            f.unlink()
+            if (read_json(SETTINGS).get("pro_compare") or {}).get("file") == f.name:
+                pc.set_active(None)
+        return True, ""
     if a == "rerun_all":
         return TASK.start(a, "Re-analyse everything", [PY, "-u", str(SRC / "rerun_all.py"), "--yes"])
     if a == "export":
@@ -449,6 +482,9 @@ def act(body: dict):
         return True, ""
     if a == "open_folder":
         target = RESULTS if RESULTS.exists() else ROOT
+        if body.get("which") == "pro":
+            target = ROOT / "proDemo"
+            target.mkdir(exist_ok=True)
         try:
             if os.name == "nt":
                 os.startfile(str(target))  # noqa
@@ -511,6 +547,12 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/log":
                 return self._send(200, TASK.info(int(q.get("since", ["0"])[0])))
             if u.path == "/api/players":
+                if q.get("pro"):
+                    import pro_compare as pc
+                    dem = pc.demo_path(q["demo"][0])
+                    if not dem:
+                        return self._send(404, {"error": "not in proDemo"})
+                    return self._send(200, {"players": players_in(str(dem))})
                 return self._send(200, {"players": players_in(q["demo"][0])})
             if u.path == "/api/squad_suggest":
                 import squad
