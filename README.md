@@ -149,7 +149,7 @@ App → **Progress** → pick last 3 days · 1 week · 1 month · all time · cu
 
 | Tab | What it shows |
 |---|---|
-| 🏠 **Overview** | Premier CS Rating · rating · focus next · improved vs worse |
+| 🏠 **Overview** | **Premier rating chart**: rating after every match in its tier colour, wins and losses, peak and low, change per match (hover for map, score and change) · rating · focus next · improved vs worse |
 | 📉 **Trends** | One bar per match against a reference line · 3-match average |
 | 📋 **All metrics** | Every stat: before → now · *Improved / Worse / Steady* |
 | 🗺️ **Maps** | Win % and rating per map · heatmaps of kills, deaths and grenades |
