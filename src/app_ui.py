@@ -127,8 +127,8 @@ table.dem thead th{position:sticky;top:0;background:#0d1828;z-index:1}
 .seg{display:inline-flex;border:1px solid var(--border);border-radius:6px;overflow:hidden}
 .seg button{all:unset;cursor:pointer;padding:6px 12px;font-size:13px;color:#b9c9d4} .seg button.on{background:rgba(53,173,189,.25);color:#fff}
 .field{display:grid;gap:6px;margin-bottom:14px} .field label{font-size:12.5px;color:#c9d6df}
-.field input{font:inherit;font-size:14px;color:#fff;background:rgba(0,0,0,.35);border:1px solid var(--border);border-radius:6px;padding:9px 11px;outline:none}
-.field input:focus{border-color:var(--accent)} .help{font-size:12px;color:var(--text-secondary)} .help a{color:var(--accent)}
+.field input,.field select{font:inherit;font-size:14px;color:#fff;background:rgba(0,0,0,.35);border:1px solid var(--border);border-radius:6px;padding:9px 11px;outline:none}
+.field input:focus,.field select:focus{border-color:var(--accent)} .field select option{background:#0f1a2a} .help{font-size:12px;color:var(--text-secondary)} .help a{color:var(--accent)}
 .plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:10px}
 .plist button{all:unset;cursor:pointer;padding:9px 12px;border-radius:6px;background:var(--panel-2);border:1px solid var(--border)}
 .plist button:hover{border-color:var(--accent)} .plist small{color:var(--text-secondary);margin-left:6px}
@@ -142,6 +142,11 @@ table.dem thead th{position:sticky;top:0;background:#0d1828;z-index:1}
 #s-workers{font:inherit;color:#fff;background:rgba(0,0,0,.35);border:1px solid var(--border);border-radius:6px;padding:8px 10px;width:100%}
 .sugg{width:100%;border-collapse:collapse;font-size:13px}.sugg th{text-align:left;color:var(--text-secondary);font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.04em;padding:6px 8px;border-bottom:1px solid var(--border)}.sugg td{padding:8px;border-bottom:1px solid rgba(255,255,255,.05);vertical-align:middle}
 .dirs li{display:flex;gap:8px;align-items:center;padding:7px 10px;border-radius:6px;background:var(--panel-2);font-size:13px;word-break:break-all}
+.pro-teams{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px}
+.pro-th{font-size:11px;text-transform:uppercase;letter-spacing:.08em;font-weight:600;margin-bottom:6px} .pro-th small{text-transform:none;letter-spacing:0;color:var(--text-secondary);font-weight:400}
+.pro-th.t{color:#e3a14a} .pro-th.ct{color:#6fa3ef}
+.pro-p{all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box;padding:8px 12px;margin-bottom:6px;border-radius:6px;background:var(--panel-2);border:1px solid var(--border);color:#fff;font-size:13px}
+.pro-p:hover,.pro-p:focus-visible{border-color:var(--accent);background:rgba(87,203,222,.08)} .sub3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-secondary);font-weight:600;margin:16px 0 8px}
 .period{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px} @media(max-width:1000px){.period{grid-template-columns:repeat(2,1fr)}}
 .period button{all:unset;cursor:pointer;padding:16px;border-radius:8px;background:var(--panel);border:1px solid var(--border);text-align:center}
 .period button:hover{border-color:var(--accent)} .period b{display:block;font-size:20px;color:#fff;font-weight:500} .period span{font-size:12px;color:var(--text-secondary)}
@@ -203,6 +208,7 @@ async function poll(){clearTimeout(polling);try{const t=await api('/api/log?sinc
 function finished(name,rc){if(rc!==0){toast('Stopped before finishing: see the console',true);return;}
   if(name==='progress'&&S.progress[0]){progReady=S.progress[0];renderProgress();toast('Progress report ready');show('progress');}
   else if(['analyse','analyse_new','download','rerun_all'].includes(name)){toast('Done: new reports are under Match reports');}
+  else if(name==='pro_analyse'){renderProgress();toast('Pro saved: make a progress report to see the Pro tab');}
   else toast('Done');}
 $('#c-stop').onclick=()=>api('/api/run',{action:'stop'}).then(()=>toast('Stopping…'));
 $('#c-hide').onclick=()=>$('#console').hidden=true; $('#c-size').onclick=()=>$('#console').classList.toggle('big');
@@ -294,7 +300,31 @@ function renderProgress(){const pp=S.progress, n=S.matches.length;
    <div class="field" style="margin:0"><label>To</label><input type="date" id="p-to"></div><button class="btn ghost" style="align-self:end" onclick="customProg()">Custom period</button></div>`,7)}
   ${card('Saved progress reports',pp.length?`<ul class="dirs">${pp.map((x,i)=>`<li><span class="grow">${i==0?'<span class="pill good">latest</span> ':''}${esc(x.name)}</span><a href="${esc(x.url)}" target="_blank" rel="noopener">open →</a><button class="trash" title="Delete this report" aria-label="Delete this report" onclick="delProg([${i}])"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button></li>`).join('')}</ul>
    ${pp.length>1?`<div class="row" style="margin-top:10px"><button class="btn sm ghost" onclick="delProg(S.progress.map((_,i)=>i).slice(1))">Delete all but the latest</button></div>`:''}
-   <p class="note">Only the saved pages are deleted: your match reports stay, and you can make a new progress report any time.</p>`:'<div class="empty">None yet.</div>',5)}</div>`;}
+   <p class="note">Only the saved pages are deleted: your match reports stay, and you can make a new progress report any time.</p>`:'<div class="empty">None yet.</div>',5)}
+  ${proCard()}</div>`;}
+function proCard(){const P=S.pro||{demos:[],saved:[]};const mp=m=>(m||'').replace('de_','').replace(/^./,c=>c.toUpperCase());
+  const saved=P.saved.length?`<ul class="dirs pro-saved">${P.saved.map(x=>`<li><span class="grow">${P.active===x.file?'<span class="pill good">comparing</span> ':''}<b>${esc(x.name||'?')}</b> <span class="muted">· ${esc(mp(x.map))} · ${esc(x.demo||'')}</span></span>
+     ${P.active===x.file?`<button class="btn sm ghost" onclick="proUse('')">Stop comparing</button>`:`<button class="btn sm ghost" data-file="${esc(x.file)}" onclick="proUse(this.dataset.file)">Compare with</button>`}
+     <button class="trash" title="Remove" aria-label="Remove ${esc(x.name||'')}" data-file="${esc(x.file)}" onclick="proDel(this.dataset.file)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button></li>`).join('')}</ul>`:'';
+  const pick=P.demos.length?`<div class="row"><div class="field grow" style="margin:0"><label>Pro demo</label><select id="pro-demo" onchange="proPlayers()">
+     <option value="">Choose a demo…</option>${P.demos.map(d=>`<option value="${esc(d.name)}">${esc(d.name)}${d.map?' · '+esc(mp(d.map)):''}</option>`).join('')}</select></div></div>
+     <div id="pro-players"></div>`
+    :`<div class="empty">No demos in <code>proDemo</code> yet.</div>`;
+  return card('Compare with a pro',`<p class="help" style="margin-top:0">Put a pro match demo (.dem, e.g. from HLTV, unzipped) in the <code>proDemo</code> folder, pick one of its 10 players, and new progress reports get a <b>Pro</b> tab: your aim, shooting, utility and impact this period next to theirs, on the same map when you've played it.</p>
+    ${pick}${saved?`<h3 class="sub3">Saved pros</h3>${saved}`:''}
+    <div class="row" style="margin-top:10px"><button class="btn sm ghost" onclick="save({action:'open_folder',which:'pro'},'Opened proDemo')">Open proDemo folder</button>
+    <button class="btn sm ghost" onclick="load().then(renderProgress)">Refresh list</button></div>`,12,'one pro player, any period');}
+window.proPlayers=async()=>{const d=$('#pro-demo').value,box=$('#pro-players');if(!d){box.innerHTML='';return;}
+  box.innerHTML='<p class="help">Reading players…</p>';
+  try{const r=await api('/api/players?pro=1&demo='+encodeURIComponent(d));
+    const by={T:[],CT:[]};r.players.forEach(p=>(by[p.team]||[]).push(p));
+    box.innerHTML=`<div class="pro-teams">${['CT','T'].map(t=>`<div><div class="pro-th ${t.toLowerCase()}">${t==='T'?'Terrorists':'Counter-Terrorists'} <small>at the start</small></div>
+      ${by[t].map(p=>`<button class="pro-p" data-demo="${esc(d)}" data-sid="${esc(p.steamid)}" data-name="${esc(p.name)}" onclick="proGo(this.dataset)">${esc(p.name)}</button>`).join('')}</div>`).join('')}</div>
+      <p class="note">Analysing one player takes about as long as one of your demos.</p>`;}
+  catch(e){box.innerHTML='';toast(e.message,true);}};
+window.proGo=d=>run({action:'pro_analyse',demo:d.demo,player:d.sid,name:d.name},`Analysing ${d.name}…`);
+window.proUse=async f=>{await save({action:'pro_use',file:f},f?'New progress reports compare with this pro':'Pro comparison off');renderProgress();};
+window.proDel=async f=>{if(!confirm('Remove this saved pro? You can analyse them again any time.'))return;await save({action:'pro_delete',file:f},'Removed');renderProgress();};
 window.delProg=async idx=>{const files=idx.map(i=>S.progress[i]?.file).filter(Boolean);if(!files.length)return;
   if(!confirm(files.length==1?`Delete the progress report "${S.progress[idx[0]].name}"?`:`Delete ${files.length} older progress reports?`))return;
   try{const r=await api('/api/run',{action:'delete_progress',names:files});toast(r.error||'Deleted');await load();renderProgress();}catch(e){toast(e.message,true);}};

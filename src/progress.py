@@ -112,6 +112,17 @@ def _share(items, pred):
     return sum(1 for x in items if pred(x)) / len(items) if items else None
 
 
+def _sides(per_round) -> dict:
+    """Rounds won on each side: t_w, t_n, ct_w, ct_n."""
+    out = dict(t_w=0, t_n=0, ct_w=0, ct_n=0)
+    for x in per_round:
+        k = {"T": "t", "CT": "ct"}.get(x.get("side"))
+        if k and x.get("won") is not None:
+            out[k + "_n"] += 1
+            out[k + "_w"] += bool(x["won"])
+    return out
+
+
 def flatten(s: dict) -> dict:
     """One match's stats.json -> flat metrics + sample sizes."""
     r, a, rs, cp, du, rx = (s.get("reaction", {}), s.get("accuracy", {}), s.get("rounds", {}),
@@ -153,7 +164,7 @@ def flatten(s: dict) -> dict:
         flash_great=_share([x for x in ut.get("review") or [] if x["kind"] == "flash"], lambda x: x["q"] == "great"),
         nade_fail=_share(ut.get("review") or [], lambda x: x["q"] in ("none", "bad")),
         unused_pr=(ut.get("economy") or {}).get("unused_per_round"),
-        rounds_won=won, rounds_lost=lost, **_squad_flat(s.get("squad") or {}, s.get("player")),
+        rounds_won=won, rounds_lost=lost, **_sides(rs.get("per_round") or []), **_squad_flat(s.get("squad") or {}, s.get("player")),
         # weights
         w_shots=ef.get("bullets") or 0, w_nades=len(ut.get("review") or []), w_flashes=(ut.get("flash") or {}).get("thrown") or 0,
         w_rounds=rs.get("rounds") or 0, w_kills=rs.get("kills") or 0, w_openings=rs.get("opening_attempts") or 0,
@@ -1087,6 +1098,8 @@ document.querySelectorAll('nav.tabs [role=tab]').forEach(t => t.addEventListener
 def render(title, period_txt, prev_txt, cur, prev, profile, player_name):
     from report_html import BARS_CSS, CSS, JS, card, gauge, stat, SHARED_CSS, CMP_CSS
     from premier import CSS as PREMIER_CSS
+    from sides import CSS as SIDES_CSS
+    from pro_compare import CSS as PRO_CSS, tab as pro_tab
     rows = compare(cur, prev)
     by = {r["key"]: r for r in rows}
     better = [r for r in rows if r["status"] == "better"]
@@ -1148,8 +1161,10 @@ def render(title, period_txt, prev_txt, cur, prev, profile, player_name):
         if rec else '<p class="muted">No recurring problems flagged.</p>'
 
     from premier import card as premier_card
+    from sides import card as sides_card
     overview = ('<div class="grid">'
                 + (premier_card(cur) or "")
+                + (sides_card(cur, prev, card) or "")
                 + card("Rating", g_rating + delta_line(rkey), 4, cls="center")
                 + card("Trigger discipline", g_hes + delta_line("on_shot"), 4, cls="center")
                 + card("Counter-strafing", g_mv + delta_line("moving"), 4, cls="center")
@@ -1208,7 +1223,7 @@ def render(title, period_txt, prev_txt, cur, prev, profile, player_name):
                    + '</div>')
 
     tabs = [("overview", "Overview", overview), ("trends", "Trends", trends), ("metrics", "All metrics", metrics),
-            ("maps", "Maps", maps_tab(cur)), ("squad", "Squad", _squad_tab(cur)), ("tactics", "Tactics", _tactics_tab(cur)), ("coach", "Coach", _coach_tab(cur)),
+            ("maps", "Maps", maps_tab(cur)), ("squad", "Squad", _squad_tab(cur)), ("tactics", "Tactics", _tactics_tab(cur)), ("coach", "Coach", _coach_tab(cur)), ("pro", "Pro", pro_tab(cur, card)),
             ("matches", "Matches", matches_tab)]
     tabs = [x for x in tabs if x[2] is not None]
     nav = "".join(f'<button role="tab" type="button" data-tab="{k}" aria-selected="{"true" if i == 0 else "false"}">{lab}</button>'
@@ -1236,7 +1251,7 @@ def render(title, period_txt, prev_txt, cur, prev, profile, player_name):
                         f'<i class="{"up" if ch > 0 else "down" if ch < 0 else ""}" style="font-style:normal">{ch:+,}</i></span>')
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0a1220">
-<title>{_e(display)} · progress · {_e(title)}</title><style>{CSS}{EXTRA_CSS}{SHARED_CSS}{BARS_CSS}{CMP_CSS}{PREMIER_CSS}</style></head>
+<title>{_e(display)} · progress · {_e(title)}</title><style>{CSS}{EXTRA_CSS}{SHARED_CSS}{BARS_CSS}{CMP_CSS}{PREMIER_CSS}{SIDES_CSS}{PRO_CSS}</style></head>
 <body><div class="viz-root"><div class="stars" aria-hidden="true"></div><div class="wrap">
 <header class="hero"><div class="av">{avatar}</div>
 <div class="who"><h1>{_e(display)} {level}</h1>{loc}
