@@ -10,6 +10,7 @@ every action needs a per-session token that only the page it served knows.
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
 import mimetypes
 import os
@@ -285,7 +286,8 @@ def state():
         settings=dict(player=player, demo_dirs=settings.get("demo_dirs", []), squad=settings.get("squad", []),
                       not_squad=settings.get("not_squad", []), squad_analysis=settings.get("squad_analysis", True),
                       squad_reports=settings.get("squad_reports", True), workers=int(settings.get("workers") or 0),
-                      auto_workers=_auto_workers(), mouse_dpi=settings.get("mouse_dpi"), game_sens=settings.get("game_sens")),
+                      auto_workers=_auto_workers(), mouse_dpi=settings.get("mouse_dpi"), game_sens=settings.get("game_sens"),
+                      mouse_history=_mouse_hist(settings)),
         searched_dirs=dirs,
         config=dict(has_api_key=bool(cfg.get("steam_api_key")) and not str(cfg.get("steam_api_key")).startswith("YOUR"),
                     steamid64=cfg.get("steamid64", ""), auth_code=cfg.get("auth_code", ""),
@@ -314,6 +316,14 @@ def _rerender_maps(maps):
         except Exception:
             pass
     threading.Thread(target=go, daemon=True).start()
+
+
+def _mouse_hist(settings) -> list:
+    try:
+        import mouse
+        return mouse.history(settings)
+    except Exception:
+        return []
 
 
 def _pro_state() -> dict:
@@ -464,16 +474,24 @@ def act(body: dict):
         for k in ("squad_analysis", "squad_reports", "check_updates"):
             if k in body:
                 s[k] = bool(body[k])
-        for k, lo, hi in (("mouse_dpi", 50, 40000), ("game_sens", 0.01, 20)):
-            if k in body:
+        if "game_sens" in body or "mouse_dpi" in body:
+            import mouse
+
+            def num(k, lo, hi, cast):
                 try:
-                    v = float(body[k])
-                    if lo <= v <= hi:
-                        s[k] = int(v) if k == "mouse_dpi" else round(v, 4)
-                    elif not v:
-                        s.pop(k, None)
+                    v = float(body.get(k) or 0)
+                    return cast(v) if lo <= v <= hi else None
                 except (TypeError, ValueError):
-                    s.pop(k, None)
+                    return None
+            when = None
+            try:
+                when = dt.datetime.fromisoformat(str(body.get("mouse_from") or "")[:16]) if body.get("mouse_from") else None
+            except ValueError:
+                pass
+            mouse.record(s, num("game_sens", 0.01, 20, lambda v: round(v, 4)), num("mouse_dpi", 50, 40000, int), when)
+        if "mouse_history" in body and isinstance(body["mouse_history"], list):
+            import mouse
+            mouse.set_history(s, body["mouse_history"])
         if "workers" in body:
             try:
                 s["workers"] = max(0, min(16, int(body["workers"])))   # 0 = automatic

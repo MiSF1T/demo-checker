@@ -155,7 +155,7 @@ App → **Progress** → pick last 3 days · 1 week · 1 month · all time · cu
 | 🗺️ **Maps** | Win % and rating per map · heatmaps of kills, deaths and grenades |
 | ♟️ **Tactics** | One sub-tab per map: plans, Fix next / Worked, fights, grenades to learn next |
 | 🤝 **Squad** | Leaderboard · **you vs your squad: aim, shooting, utility** averaged over matches together · who leads each stat · benchmark team · per map · positions |
-| 🧑‍🏫 **Coach** | The aim style your numbers fit · sensitivity check · **under pressure** · what's clearly holding you back, with a drill · strengths |
+| 🧑‍🏫 **Coach** | The aim style your numbers fit · sensitivity check · **every sensitivity you've used compared** · **under pressure** · what's clearly holding you back, with a drill · strengths |
 | 🧑‍🚀 **Pro** | You vs one pro player you pick (below): every stat side by side, on the same map and overall · where the pro is clearly ahead · where you're level · **their CT and T spots vs yours** on the radar, per site: survival, first fights (distance, timing), utility before contact, moving after a kill, trades, with what to change and which of their rounds to rewatch |
 | 🗂️ **Matches** | Every match with a link to its report |
 
@@ -168,7 +168,8 @@ App → **Progress** → pick last 3 days · 1 week · 1 month · all time · cu
 - **Squad:** friends in your squad list only (randoms never appear) · you vs your squad · Rating 3.0≈ sub-ratings · **who leads each stat**, with Steam avatars · squad vs a benchmark team: **FACEIT Level 10** (default) or **Premier 20k–25k** · what to work on together · problems that keep coming back · per map: what goes right and wrong · **where each player wins and loses fights** (strong spot / dies alone here / losing this spot) · win rate solo / duo / stack · per friend: trades each way, flash help
 - **Coach:** needs 30+ decided duels in the period; each point shows only when the gap is clear over many duels.
   - **Aim style that fits you**, picked from your own numbers, not the best style in general. *Smooth placement*: pre-aim, small corrections, taps and bursts, mid-long fights. *Snappy*: fast flicks, first contact. *Movement-heavy*: peeks and strafes, close fights. Shown with the numbers behind it.
-  - **Sensitivity check**: from 15+ flicks of 5°+. Mostly overshoots = probably too high, mostly undershoots = probably too low. With your DPI and sens in *Settings › Mouse* it gives a value to try (5–10% step) with eDPI and cm/360.
+  - **Sensitivity check**: from 15+ flicks of 5°+. Mostly overshoots = probably too high, mostly undershoots = probably too low. With your DPI and sens in *Settings › Mouse* it gives a value to try (5–10% step) with eDPI and cm/360. Only matches played at your current setting count.
+  - **Sensitivity settings compared**: when you change sens or DPI in *Settings › Mouse*, the date is kept (set *Changed on*, or add earlier changes under *Setting history*). All your matches are grouped by the setting they were played with: W–D–L, Premier change, rating, ADR, crosshair placement, time to target / damage / kill, accuracy, flicks over / short.
   - **What's holding you back**: crosshair placement · caught mid-strafe when an opponent swings · slow micro-corrections · slow click timing · big flicks losing · first bullet while moving · fights against two. Each comes with a guide and a drill, then a routine: deathmatch as the core (500 clean kills a day), aim trainer at most 10–20% of play time.
   - **Strengths**: what your numbers show you do well.
 

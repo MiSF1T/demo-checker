@@ -672,18 +672,77 @@ def squad_together(cur, player, bench: str | None = None) -> str:
             + right + wrong + spacing + sup + members + sparks)
 
 
-def _coach_tab(cur):
+def sens_card(everything, h) -> str:
+    """Every sensitivity / DPI you've used (Settings › Mouse › history), side by side over all your matches."""
+    import mouse
+    from report_html import card
+    rows = mouse.compare(sorted(everything, key=lambda x: x["time"]), h)
+    if len(rows) < 2:
+        return ""
+    cur_k = mouse.key(h[-1]) if h else None
+    pc = lambda v: "—" if v is None else f"{v * 100:.0f}%"
+    ms = lambda v: "—" if v is None else f"{v:.0f} ms"
+    spec = [("Matches", lambda r: f'{r["n"]}', None, None),
+            ("W–D–L", lambda r: f'{r["w"]}–{r["d"]}–{r["l"]}' if r["d"] else f'{r["w"]}–{r["l"]}', None, None),
+            ("Premier change", lambda r: "—" if r["premier"] is None else f'{r["premier"]:+,}', "premier", True),
+            ("Rating 2.0≈", lambda r: "—" if r["rating"] is None else f'{r["rating"]:.2f}', "rating", True),
+            ("ADR", lambda r: "—" if r["adr"] is None else f'{r["adr"]:.0f}', "adr", True),
+            ("Crosshair placement", lambda r: "—" if r["cp"] is None else f'{r["cp"]:.2f}°', "cp", False),
+            ("Seen → on target", lambda r: ms(r["s2on"]), "s2on", False),
+            ("Time to damage", lambda r: ms(r["ttd"]), "ttd", False),
+            ("Time to kill", lambda r: ms(r["ttk"]), "ttk", False),
+            ("First-bullet accuracy", lambda r: pc(r["first_acc"]), "first_acc", True),
+            ("Head accuracy", lambda r: pc(r["head"]), "head", True),
+            ("First bullets while moving", lambda r: pc(r["moving"]), "moving", False),
+            ("Flicks overshot", lambda r: pc(r["over"]) + (f' <small>of {r["flicks"]}</small>' if r["flicks"] else ""), None, None),
+            ("Flicks stopped short", lambda r: pc(r["under"]), None, None)]
+    ok = [r["n"] >= 3 for r in rows]
+    head = "".join(f'<th class="num">{mouse.label(r["setting"])}{" <span class=pill>now</span>" if mouse.key(r["setting"]) == cur_k else ""}'
+                   f'<small>{r["first"]:%d %b} – {r["last"]:%d %b}</small></th>' for r in rows)
+    body = ""
+    for lab, f, k, hib in spec:
+        best = None
+        if k:
+            vals = [(r[k], i) for i, r in enumerate(rows) if ok[i] and r[k] is not None]
+            if len(vals) >= 2:
+                top = (max if hib else min)(v for v, _ in vals)
+                tied = [i for v, i in vals if abs(v - top) < 1e-9]
+                best = tied[0] if len(tied) == 1 else None          # no gold for a tie
+        body += f'<tr><td>{_e(lab)}</td>' + "".join(
+            f'<td class="num{" best" if i == best else ""}">{f(r)}</td>' for i, r in enumerate(rows)) + "</tr>"
+    note = ('All your analysed matches, grouped by the setting in use when each was played (Settings › Mouse › Setting history). '
+            'Gold = best in the row among settings with 3+ matches. Few matches per setting means noise, and other things change '
+            'over time too (form, tiredness, teammates): treat a difference as real only when it\'s large and lasts. '
+            'Flicks: mostly overshot = probably too high, mostly short = too low; only demos analysed recently have them.')
+    table = (f'<div class="tw"><table class="cmp sens-t"><thead><tr><th></th>{head}</tr></thead><tbody>{body}</tbody></table></div>'
+             f'<p class="desc">{note}</p>')
+    return card("Sensitivity settings compared", table, 12, sub="every setting you've used, all matches")
+
+
+def _coach_tab(cur, everything=None):
     """Coach: aim style that fits, sensitivity hint, what is clearly holding you back (needs many duels)."""
     from report_html import card
     try:
         import coach
         import flicks
+        import mouse as mh
         from analysis import load_duels
-        duels, stats = [], []
+        try:
+            from check_demo import load_settings
+            hist = mh.history(load_settings())
+        except Exception:
+            hist = []
+        now_set = hist[-1] if hist else None
+        duels, stats, sens_duels, other_n = [], [], [], 0
         for x in cur:
             if x["path"].name != "stats.json":
                 continue
-            duels += load_duels(x["path"].parent / "duels.csv")
+            dd = load_duels(x["path"].parent / "duels.csv")
+            if now_set is None or mh.key(mh.at(hist, x["time"])) == mh.key(now_set):
+                sens_duels += dd
+            else:
+                other_n += 1
+            duels += dd
             try:
                 stats.append(json.loads(x["path"].read_text(encoding="utf-8")))
             except Exception:
@@ -707,7 +766,9 @@ def _coach_tab(cur):
                            f'strengths, practise your weaknesses. Less suited: {_e(", ".join(sty["work_on"]))}.</p>', 6)
         else:
             style_c = card("Aim style that fits you", '<p class="muted">Needs 60+ decided duels.</p>', 6)
-        sn = flicks.sensitivity(duels)
+        sn = flicks.sensitivity(sens_duels)
+        only = (f'<p class="desc">Only matches at your current setting ({_e(mh.label(now_set))}); '
+                f'{other_n} match{"es" if other_n != 1 else ""} at an earlier setting left out.</p>') if other_n else ""
         if not sn:
             sens = '<p class="muted">No flick data yet: re-analyse your demos to measure overshoots and undershoots.</p>'
         elif sn["verdict"] is None:
@@ -740,7 +801,8 @@ def _coach_tab(cur):
                     f'<div><b>{p0(sn["clean"])}</b><span>clean</span></div></div>'
                     f'<p class="desc">{sn["n"]} flicks of 5°+ onto an enemy who wasn\'t moving much on your screen. '
                     f'One change at a time; tiredness and new setups also cause overshoots.</p>')
-        sens_c = card("Sensitivity check", sens, 6, sub="from overshoots and undershoots in fights")
+        sens_c = card("Sensitivity check", sens + only, 6, sub="from overshoots and undershoots in fights")
+        sens_hist = sens_card(everything or cur, hist) if hist else ""
         fs = coach.findings(p)
         if fs:
             items = "".join(f'<li><b>{_e(f["title"])}</b><div class="muted">{_e(f["evidence"])}</div>'
@@ -766,7 +828,7 @@ def _coach_tab(cur):
             pr_c = pressure_card(pressure.merge(cs), f"{len(cs)} matches: sprays and duels when it mattered most, vs normal")
         except Exception:
             pr_c = ""
-        return ('<div class="grid">' + style_c + sens_c + pr_c
+        return ('<div class="grid">' + style_c + sens_c + sens_hist + pr_c
                 + card("What's holding you back", fix, 8, sub="only shown when the gap is clear over many duels")
                 + card("Strengths", f'<ul class="plain co-ev">{st_}</ul>', 4) + "</div>")
     except Exception as e:
@@ -1113,7 +1175,7 @@ document.querySelectorAll('nav.tabs [role=tab]').forEach(t => t.addEventListener
             + '</div>' + script)
 
 
-def render(title, period_txt, prev_txt, cur, prev, profile, player_name):
+def render(title, period_txt, prev_txt, cur, prev, profile, player_name, everything=None):
     from report_html import BARS_CSS, CSS, JS, card, gauge, stat, SHARED_CSS, CMP_CSS
     from premier import CSS as PREMIER_CSS
     from sides import CSS as SIDES_CSS
@@ -1249,7 +1311,7 @@ def render(title, period_txt, prev_txt, cur, prev, profile, player_name):
                    + '</div>')
 
     tabs = [("overview", "Overview", overview), ("trends", "Trends", trends), ("metrics", "All metrics", metrics),
-            ("maps", "Maps", maps_tab(cur)), ("squad", "Squad", _squad_tab(cur)), ("tactics", "Tactics", _tactics_tab(cur)), ("coach", "Coach", _coach_tab(cur)), ("pro", "Pro", pro_tab(cur, card)),
+            ("maps", "Maps", maps_tab(cur)), ("squad", "Squad", _squad_tab(cur)), ("tactics", "Tactics", _tactics_tab(cur)), ("coach", "Coach", _coach_tab(cur, everything or cur + prev)), ("pro", "Pro", pro_tab(cur, card)),
             ("matches", "Matches", matches_tab)]
     tabs = [x for x in tabs if x[2] is not None]
     nav = "".join(f'<button role="tab" type="button" data-tab="{k}" aria-selected="{"true" if i == 0 else "false"}">{lab}</button>'
@@ -1442,7 +1504,7 @@ def main():
     except Exception:
         pass
     page = render(label, f"{label} ({cur[0]['time']:%d %b} – {cur[-1]['time']:%d %b %Y})", prev_txt,
-                  cur, prev, profile, cur[-1]["name"])
+                  cur, prev, profile, cur[-1]["name"], everything=matches)
     out = RESULTS / "_progress"
     out.mkdir(parents=True, exist_ok=True)
     path = out / f"progress_{dt.date.today():%Y-%m-%d}_{re.sub(r'[^a-z0-9]+', '-', label.lower()).strip('-')}.html"
