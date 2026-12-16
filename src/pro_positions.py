@@ -28,12 +28,12 @@ def your_rounds(cur, mapname: str, pro_pos: dict) -> tuple[list[dict], str | Non
     """Your per-round records on this map in the period, in the pro's radar pixels; plus a radar image."""
     recs, img, radar = [], None, None
     for x in cur:
-        if x["map"] != mapname or x["path"].name != "stats.json":
+        if x["map"] != mapname or not (x.get("stats") or x["path"].name == "stats.json"):
             continue
-        rp = _read(x["path"].parent / "replay.json")
+        rp = x.get("replay") or _read(x["path"].parent / "replay.json")
         if not rp:
             continue
-        st = _read(x["path"]) or {}
+        st = x.get("stats") or _read(x["path"]) or {}
         grid = P.merge_grids(pro_pos.get("grid"), P.place_grid(P.pairs_from_report(st, rp)))
         recs += [dict(r, match=f'{x["time"]:%d %b}') for r in P.rounds(rp, grid, radar_to=pro_pos.get("radar"))]
         if not img and (rp.get("radar") or {}).get("img"):
@@ -124,7 +124,7 @@ def _table(you, pro, pro_name):
             f'<tbody>{body}</tbody></table>')
 
 
-def section(pro: dict, cur, card_fn, side="CT", with_defs=True) -> str:
+def section(pro: dict, cur, card_fn, side="CT", with_defs=True, scope="period") -> str:
     pos = pro.get("pos") or {}
     if not pos.get("rounds"):
         return ""
@@ -160,7 +160,7 @@ def section(pro: dict, cur, card_fn, side="CT", with_defs=True) -> str:
     head = card_fn(f"{name}'s {side} spots on {mname}",
                    f'<div class="pp-over">{_map(pro_recs, you_side, bool(img), crop=False, size=440)}'
                    f'<div><ul class="pp-list">{li}</ul>{yo}'
-                   f'<p class="desc">{len(pro_recs)} {side} rounds of {_e(name)} from one match; you: {len(you_side)} {side} rounds on {mname} this period.'
+                   f'<p class="desc">{len(pro_recs)} {side} rounds of {_e(name)} from one match; you: {len(you_side)} {side} rounds {"in this match" if scope == "match" else "on " + mname + " this period"}.'
                    f' Hover a dot for the round.</p></div></div>{legend}', 12,
                    sub="where they stand, and where the first fight happens")
 
@@ -172,10 +172,14 @@ def section(pro: dict, cur, card_fn, side="CT", with_defs=True) -> str:
         tl = "".join(f"<li>{_e(t)}</li>" for t in tips)
         rw = ", ".join(str(r["round"]) for r in d["rounds"])
         tl += f'<li class="pp-rw">Rewatch {_e(name)} here: round{"s" if len(d["rounds"]) != 1 else ""} {rw} of <code>{_e(pro.get("demo") or "")}</code></li>'
+        if scope == "match" and y:                 # your own rounds here: jump to them in the 2D review
+            btn = " ".join(f'<button type="button" class="pill" onclick="rpJump({max(0, r["tick"] - 192)})">R{r["round"]} ▶</button>'
+                           for r in y["rounds"])
+            tl += f'<li class="pp-rw">Your rounds here: {btn}</li>'
         body = (f'<div class="pp-spot">{_map(d["rounds"], (y or {}).get("rounds", []), bool(img))}'
                 f'<div>{_table(y, d, name)}{f"<ul class=pp-tips>{tl}</ul>" if tl else ""}</div></div>')
         sub = f'{name}: {d["n"]} round{"s" if d["n"] != 1 else ""} ({_places(d["places"])})'
-        sub += f' · you: {y["n"]} ({_places(y["places"])})' if y else " · you: none this period"
+        sub += f' · you: {y["n"]} ({_places(y["places"])})' if y else (" · you: none this match" if scope == "match" else " · you: none this period")
         cards += card_fn(f"{pl}", body, 12, sub=sub)
     note = ('<p class="foot">One pro match: a spot played once or twice shows how they play it, not a rule. '
             'Callouts come from the demo\'s own place names. Numbers on a spot use only the rounds you started there.</p>')

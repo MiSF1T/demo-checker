@@ -176,7 +176,7 @@ def rounds(replay: dict, grid: dict | None = None, me: int | None = None, radar_
             if a0 and a1 and a1[2]:
                 moved = math.dist(a0[:2], a1[:2]) * scale >= MOVE_U
         sp = convert(spot, radar, radar_to)
-        out.append(dict(round=r["n"], side="CT" if side == CT else "T", p=[round(sp[0], 1), round(sp[1], 1)],
+        out.append(dict(round=r["n"], tick=int((ff or died or {}).get("tick") or fe + SETUP_S * tps), side="CT" if side == CT else "T", p=[round(sp[0], 1), round(sp[1], 1)],
                         place=place_at(grid, sp), kills=k_n, died=bool(died),
                         death_s=round((died["tick"] - fe) / tps, 1) if died else None,
                         died_first=died_first, traded=traded, first=first,
@@ -253,11 +253,11 @@ def advice(pro: dict, you: dict | None, pro_name: str, scale: float) -> list[str
     """What the pro does in this spot that you don't: short, concrete lines."""
     tips = []
     if not you:
-        tips.append(f"You haven't played here this period. {pro_name}'s numbers below show how it's played.")
+        tips.append(f"You didn't play here. {pro_name}'s numbers below show how it's played.")
     if you:
         d = math.dist(pro["centre"], you["centre"]) * scale
         if d >= 250:
-            tips.append(f"Different spot: your usual position is about {d:.0f} u from where {pro_name} holds (see the map).")
+            tips.append(f"Different spot: you stand about {d:.0f} u from where {pro_name} holds (see the map).")
         if pro["dist"] and you["dist"] and pro["dist"] >= you["dist"] * 1.3 and pro["dist"] - you["dist"] >= 250:
             tips.append(f"Hold from further back: {pro_name}'s first fights here are at ~{pro['dist']:.0f} u, yours at ~{you['dist']:.0f} u. "
                         "Distance gives you time to react and lets teammates trade.")

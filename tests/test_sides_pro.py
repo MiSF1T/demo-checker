@@ -46,3 +46,16 @@ def test_pro_compare(tmp_path, monkeypatch):
     assert pc.gap(dict(cp=2.0), dict(cp=2.0), "cp", False) == 0
     pc.set_active(None)
     assert pc.tab(cur, card) is None
+
+
+def test_match_tab(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    import pro_compare as pc
+    line = dict(name="Pro", rating2=1.3, kills=20, deaths=10, adr=95.0)
+    pc._write(pc.CACHE / "a__1.json", dict(name="Pro", demo="a.dem", map="de_dust2", line=line))
+    me = dict(player="9", scoreboard=[dict(me=True, name="Me")], rounds=dict(kills=15, deaths=15, adr=70.0),
+              rating=dict(rating2=1.0), match=dict(time="2026-12-01T20:00", map="de_dust2"))
+    card = lambda t, b, s=4, sub="": f"<h2>{t}</h2>{b}"
+    html = pc.match_tab(dict(map="de_dust2", folder=str(tmp_path)), me, None, card)
+    assert "You vs Pro" in html and "this match" in html
+    assert pc.match_tab(dict(map="de_mirage", folder=str(tmp_path)), me, None, card) is None

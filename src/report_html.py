@@ -839,7 +839,7 @@ def squad_section(m, replay, folder=None):
 
 
 # Bump when the report page changes (layout, wording, thresholds, colours): reports re-render from saved data.
-RENDER_VERSION = 25
+RENDER_VERSION = 26
 ICON_DOWNLOAD = True        # buy-panel icons: may download into cache/icons (check_demo --offline turns this off)
 
 
@@ -1345,6 +1345,12 @@ def round_scorecard(m: dict, replay: dict) -> list:
     return out
 
 
+def _pro_css() -> str:
+    from pro_compare import CSS as a
+    from pro_positions import CSS as b
+    return a + b
+
+
 def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict | None = None) -> str:
     m = _fresh(m)
     rx, a, cp, du, rs, ut = (m["reaction"], m["accuracy"] or {}, m["placement"] or {}, m["duels"],
@@ -1654,9 +1660,16 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
                   + card("Where you kill and die", replay_section(replay, part="kd"), 12) + '</div></div>') if replay else \
         '<div class="grid">' + card("2D review", '<p class="muted">Not included in this report.</p>', 12) + '</div>'
 
+    pro_tab = None
+    try:                                         # a pro on this map has been analysed (app › Progress › Compare with a pro)
+        import pro_compare
+        pro_tab = pro_compare.match_tab(meta, m, replay, card)
+    except Exception:
+        pro_tab = None
     tabs = [("overview", "Overview", overview), ("aim", "Aim", aim), ("shooting", "Shooting", shooting),
             ("duels", "Fights", duels_tab), ("utility", "Utility", utility_tab),
             ("squad", "Squad", squad_tab)] + ([("tactics", "Tactics", tactics_tab)] if tactics_tab else []) + [
+            *([("pro", "Pro", pro_tab)] if pro_tab else []),
             ("review", "2D review", review_tab),
             ("scoreboard", "Scoreboard", score_tab)]
     nav = "".join(f'<button role="tab" type="button" data-tab="{k}" aria-selected="{"true" if i == 0 else "false"}">{lab}</button>'
@@ -1690,7 +1703,7 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="dc-render" content="{RENDER_VERSION}"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0a1220"><title>{_e(title)}</title>
-<style>{CSS}{REPLAY_CSS}{CSS_OVERRIDES}{BARS_CSS}</style></head>
+<style>{CSS}{REPLAY_CSS}{CSS_OVERRIDES}{BARS_CSS}{_pro_css() if pro_tab else ""}</style></head>
 <body><div class="viz-root"><div class="stars" aria-hidden="true"></div>
 <div class="wrap">
 <header class="hero">

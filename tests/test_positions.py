@@ -34,4 +34,4 @@ def test_advice():
     you = dict(base, survived=.25, dist=600, util=0.0, moved=0.0, died_first=.5, centre=[200, 100])
     tips = " ".join(P.advice(base, you, "Pro", 5.0))
     assert "further back" in tips and "utility" in tips and "Move after a kill" in tips and "first death" in tips
-    assert "haven't played" in P.advice(base, None, "Pro", 5.0)[0]
+    assert "didn't play" in P.advice(base, None, "Pro", 5.0)[0]
