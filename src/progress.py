@@ -24,7 +24,7 @@ RESULTS = Path("results")
 
 # key, label, group, higher_is_better, kind(pct|ms|deg|num), weight key, "steady" band
 METRICS = [
-    ("cs_rating", "Premier CS Rating (after match)", "Results", True, "num0", None, 50),
+    ("cs_rating", "Premier CS Rating (end of period)", "Results", True, "num0", None, 50),
     ("rating3", "HLTV Rating 3.0 (approx.)", "Results", True, "num", "rounds", 0.05),
     ("swing", "Round Swing per round", "Results", True, "swing", "rounds", 0.5),
     ("rating2", "HLTV Rating 2.0 (approx.)", "Results", True, "num", "rounds", 0.05),
@@ -281,7 +281,13 @@ def _chain_cs_rating(matches):
 
 # ----------------------------------------------------------------------------- aggregation
 
+LATEST = {"cs_rating"}          # a level, not a per-match score: the period's value is where it ended
+
+
 def aggregate(matches, key, wkey):
+    if key in LATEST:
+        xs = [x for x in matches if x["m"].get(key) is not None]
+        return (max(xs, key=lambda x: x["time"])["m"][key], len(xs)) if xs else (None, 0)
     vals = [(x["m"][key], x["m"].get(f"w_{wkey}", 1) if wkey else 1) for x in matches
             if x["m"].get(key) is not None and not (isinstance(x["m"][key], float) and math.isnan(x["m"][key]))]
     vals = [(v, w) for v, w in vals if w]
