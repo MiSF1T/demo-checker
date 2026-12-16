@@ -301,6 +301,21 @@ def state():
     )
 
 
+def _rerender_maps(maps):
+    """Match pages show the pro for their map: rebuild those pages in the background after a change."""
+    if not maps:
+        return
+
+    def go():
+        try:
+            import pro_compare as pc
+            for mp in maps:
+                pc.rerender_map(mp, RESULTS, log=lambda *_: None)
+        except Exception:
+            pass
+    threading.Thread(target=go, daemon=True).start()
+
+
 def _pro_state() -> dict:
     try:
         import pro_compare as pc
@@ -386,13 +401,18 @@ def act(body: dict):
         f = str(body.get("file") or "")
         if f and not (pc.CACHE / Path(f).name).exists():
             return False, "That saved pro is gone."
+        old = (pc.active() or {}).get("map")
         pc.set_active(f or None)
+        new = (pc.active() or {}).get("map")
+        _rerender_maps({old, new} - {None, ""})
         return True, ""
     if a == "pro_delete":
         import pro_compare as pc
         f = (pc.CACHE / Path(str(body.get("file") or "")).name).resolve()
         if f.parent == pc.CACHE.resolve() and f.suffix == ".json" and "__" in f.name and f.exists():
+            gone = (read_json(f) or {}).get("map")
             f.unlink()
+            _rerender_maps({gone} - {None, ""})
             if (read_json(SETTINGS).get("pro_compare") or {}).get("file") == f.name:
                 pc.set_active(None)
         return True, ""

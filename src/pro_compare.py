@@ -138,6 +138,9 @@ def analyse(dem: Path, who: str) -> dict:
     f = CACHE / f"{dem.stem}__{sid}.json"
     _write(f, d)
     set_active(f.name)
+    n = rerender_map(d["map"])
+    if n:
+        print(f"  match pages on {d['map']} rebuilt with the Pro tab: {n}", flush=True)
     print(f"saved: {name} on {d['map']} ({rs.get('kills')}–{rs.get('deaths')}, ADR {rs.get('adr') or 0:.0f}). "
           "New progress reports compare you with this player (Pro tab).", flush=True)
     return d
@@ -145,12 +148,12 @@ def analyse(dem: Path, who: str) -> dict:
 
 # ----------------------------------------------------------------------------- comparing
 
-def _you(paths: list[Path]) -> tuple[dict | None, int]:
-    """Your line averaged over these matches' stats.json."""
+def _you(items: list) -> tuple[dict | None, int]:
+    """Your line averaged over these matches (stats.json paths, or {"stats": dict} already loaded)."""
     import buddies
     lines = []
-    for p in paths:
-        m = _read(p)
+    for p in items:
+        m = p.get("stats") if isinstance(p, dict) else _read(p)
         if not m:
             continue
         me = next((x["name"] for x in m.get("scoreboard") or [] if x.get("me")), "You")
@@ -212,25 +215,76 @@ def _txt(p, key, fmt):
     return f"{v * 100:.0f}%" if fmt == "%" else fmt.format(v)
 
 
-def tab(cur, card_fn) -> str | None:
-    """The progress report's Pro tab: you this period (on the pro's map and overall) vs the chosen pro."""
+def for_map(mapname: str) -> dict | None:
+    """The pro to compare a match on this map with: the chosen one if it's on this map, else the newest saved."""
+    a = active()
+    if a and a.get("map") == mapname:
+        return a
+    for x in saved():
+        if x.get("map") == mapname:
+            d = _read(CACHE / x["file"])
+            if d.get("line"):
+                return d
+    return None
+
+
+def match_tab(meta: dict, m: dict, replay: dict | None, card_fn) -> str | None:
+    """Match report's Pro tab, when a pro on this map has been analysed."""
+    mp = meta.get("map") or ""
+    pro = for_map(mp) if mp else None
+    if not pro:
+        return None
+    try:
+        t = dt.datetime.fromisoformat(((m.get("match") or {}).get("time") or "")[:16])
+    except ValueError:
+        t = dt.datetime.now()
+    folder = Path(meta.get("folder") or ".")
+    item = dict(path=folder / "stats.json", map=mp, time=t, stats=m, replay=replay)
+    return tab([item], card_fn, pro=pro, scope="match")
+
+
+def rerender_map(mapname: str, results: Path = Path("results"), log=print) -> int:
+    """Rebuild the match pages on this map (a pro was added, switched or removed)."""
+    n = 0
+    try:
+        import rerender
+    except Exception:
+        return 0
+    for f in rerender.folders(results):
+        st = _read(f / "stats.json")
+        if (st.get("match") or {}).get("map") != mapname:
+            continue
+        try:
+            rerender.render_folder(f)
+            n += 1
+        except Exception as e:
+            log(f"  {f.name}: page not rebuilt ({e})")
+    return n
+
+
+def tab(cur, card_fn, pro: dict | None = None, scope: str = "period") -> str | None:
+    """Pro tab: you vs the pro. scope "period" (progress report: on the pro's map and overall) or "match"."""
     import buddies
     from html import escape as _e
-    pro = active()
+    pro = pro or active()
     if not pro:
         return None
     pl = pro["line"]
     mp = pro.get("map") or ""
-    paths = [x["path"] for x in cur if x["path"].name == "stats.json"]
-    on_map = [x["path"] for x in cur if x["path"].name == "stats.json" and x["map"] == mp]
-    you_all, n_all = _you(paths)
+    one = scope == "match"
+    items = [x if x.get("stats") else x["path"] for x in cur if x.get("stats") or x["path"].name == "stats.json"]
+    on_map = [x if x.get("stats") else x["path"] for x in cur if (x.get("stats") or x["path"].name == "stats.json") and x["map"] == mp]
+    you_all, n_all = _you(items)
     you_map, n_map = _you(on_map) if mp else (None, 0)
     if not you_all:
         return card_fn("Pro comparison", '<p class="muted">No matches with full stats in this period.</p>', 12)
     main = you_map if n_map else you_all
     mname = mp.replace("de_", "").title()
-    cols = ([(f"You · {mname}", f"{n_map} match{'es' if n_map != 1 else ''}", you_map)] if n_map else []) + \
-           [("You · all maps", f"{n_all} match{'es' if n_all != 1 else ''}", you_all), (pl.get("name") or "Pro", mname, pl)]
+    if one:
+        cols = [("You", "this match", you_all), (pl.get("name") or "Pro", mname, pl)]
+    else:
+        cols = ([(f"You · {mname}", f"{n_map} match{'es' if n_map != 1 else ''}", you_map)] if n_map else []) + \
+               [("You · all maps", f"{n_all} match{'es' if n_all != 1 else ''}", you_all), (pl.get("name") or "Pro", mname, pl)]
     head = "".join(f'<th class="num">{_e(a)}<small>{_e(b)}</small></th>' for a, b, _ in cols)
     body = ""
     for group, rows in buddies.ROWS:
@@ -261,14 +315,19 @@ def tab(cur, card_fn) -> str | None:
     score = pro.get("score") or [None, None]
     sc = f' · their team {score[0]}–{score[1]}' if score[0] is not None else ""
     sub = f'{pro.get("demo")} · {mname}{sc}'
-    note = (f'One pro match against your average{" on " + mname if n_map else ""} this period: treat small differences as noise. '
-            'Green = level with or better than the pro, amber = a bit behind, red = clearly behind (15%+). '
-            'Totals (trade kills, enemies flashed, clutches) aren\'t coloured: one match vs an average. '
-            'Change the pro in the app: Progress › Compare with a pro.')
+    if one:
+        note = ('One match each: treat small differences as noise. Green = level with or better than the pro, amber = a bit behind, '
+                'red = clearly behind (15%+). Uses the pro you compare with in the app if it\'s on this map, else your newest saved pro '
+                'on it (Progress › Compare with a pro).')
+    else:
+        note = (f'One pro match against your average{" on " + mname if n_map else ""} this period: treat small differences as noise. '
+                'Green = level with or better than the pro, amber = a bit behind, red = clearly behind (15%+). '
+                'Totals (trade kills, enemies flashed, clutches) aren\'t coloured: one match vs an average. '
+                'Change the pro in the app: Progress › Compare with a pro.')
     try:
         import pro_positions
-        ct_side = pro_positions.section(pro, cur, card_fn, "CT")
-        t_side = pro_positions.section(pro, cur, card_fn, "T", with_defs=not ct_side)
+        ct_side = pro_positions.section(pro, cur, card_fn, "CT", scope=scope)
+        t_side = pro_positions.section(pro, cur, card_fn, "T", with_defs=not ct_side, scope=scope)
         spots = ct_side + (
             f'<details class="pp-more"><summary>T side spots</summary>{t_side}</details>' if t_side else "")
     except Exception as e:                       # never break the report over the positions part
