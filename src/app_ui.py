@@ -142,6 +142,9 @@ table.dem thead th{position:sticky;top:0;background:#0d1828;z-index:1}
 #s-workers{font:inherit;color:#fff;background:rgba(0,0,0,.35);border:1px solid var(--border);border-radius:6px;padding:8px 10px;width:100%}
 .sugg{width:100%;border-collapse:collapse;font-size:13px}.sugg th{text-align:left;color:var(--text-secondary);font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.04em;padding:6px 8px;border-bottom:1px solid var(--border)}.sugg td{padding:8px;border-bottom:1px solid rgba(255,255,255,.05);vertical-align:middle}
 .dirs li{display:flex;gap:8px;align-items:center;padding:7px 10px;border-radius:6px;background:var(--panel-2);font-size:13px;word-break:break-all}
+table.mh{width:100%;border-collapse:collapse;font-size:13.5px;margin-bottom:6px} table.mh th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-secondary);font-weight:600;text-align:left;padding:6px 8px;border-bottom:1px solid var(--border)}
+table.mh td{padding:7px 8px;border-bottom:1px solid rgba(255,255,255,.04)} table.mh .num{text-align:right;font-variant-numeric:tabular-nums}
+.mh-add{margin-top:8px} .mh-add summary{cursor:pointer;color:var(--accent);font-size:13px;padding:4px 0} .mh-add .row{gap:12px;flex-wrap:wrap;margin-top:8px}
 .pro-teams{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px}
 .pro-th{font-size:11px;text-transform:uppercase;letter-spacing:.08em;font-weight:600;margin-bottom:6px} .pro-th small{text-transform:none;letter-spacing:0;color:var(--text-secondary);font-weight:400}
 .pro-th.t{color:#e3a14a} .pro-th.ct{color:#6fa3ef}
@@ -370,9 +373,12 @@ function renderSettings(){const s=S.settings,c=S.config, latest=S.demos[0];
   ${card('Mouse',`<div class="grid" style="gap:0 18px">
     <div class="field s4"><label>Mouse DPI</label><input id="s-dpi" type="number" min="50" step="50" value="${s.mouse_dpi||''}" placeholder="e.g. 800" oninput="edpi()"></div>
     <div class="field s4"><label>In-game sensitivity</label><input id="s-sens" type="number" min="0.01" step="0.01" value="${s.game_sens||''}" placeholder="e.g. 1.25" oninput="edpi()"></div>
-    <div class="field s4"><label>eDPI · cm/360</label><div id="s-edpi" class="help" style="font-size:15px;color:#fff;padding-top:8px">—</div></div></div>
-    <button class="btn" onclick="save({action:'settings',mouse_dpi:+$('#s-dpi').value||0,game_sens:+$('#s-sens').value||0},'Mouse saved')">Save</button>
-    <p class="note">Optional. The Progress report's Coach tab uses it to turn the overshoot/undershoot check into a concrete sensitivity to try.</p>`,12)}
+    <div class="field s4"><label>eDPI · cm/360</label><div id="s-edpi" class="help" style="font-size:15px;color:#fff;padding-top:8px">—</div></div>
+    <div class="field s4"><label>Changed on</label><input id="s-from" type="datetime-local" value="${nowLocal()}">
+      <span class="help">Only used when the values change: matches from then on count for the new setting.</span></div></div>
+    <button class="btn" onclick="save({action:'settings',mouse_dpi:+$('#s-dpi').value||0,game_sens:+$('#s-sens').value||0,mouse_from:$('#s-from').value},'Mouse saved')">Save</button>
+    ${mouseHist(s.mouse_history||[])}
+    <p class="note">Optional. The Progress report's Coach tab uses it for the sensitivity check (only matches played at your current setting) and to compare the settings you've used.</p>`,12)}
   ${card('Your squad',`<p class="help" style="margin-top:0">Teammates you queue with get the <b>Squad</b> tab and their own match report. Anyone who was on your team in another checked match counts automatically; list friends here to include them from the first match, or exclude someone who just happened to be on your team twice.</p>
     <div class="grid" style="gap:0 18px"><div class="field s6"><label>Always in my squad (names or SteamID64, comma separated)</label><input id="s-squad" value="${esc((s.squad||[]).join(', '))}"></div>
     <div class="field s6"><label>Never in my squad</label><input id="s-nosquad" value="${esc((s.not_squad||[]).join(', '))}"></div></div>
@@ -393,6 +399,22 @@ function renderSettings(){const s=S.settings,c=S.config, latest=S.demos[0];
      <span class="help">Preferably a secondary account. The password is asked once on the Download page.</span></div></div>
     <button class="btn" onclick="saveCfg()">Save Steam details</button>`,12)}
   </div>`;loadSuggest();edpi();}
+function nowLocal(){const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);}
+function mouseHist(h){const fmt=f=>f?new Date(f).toLocaleString(undefined,{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'the start';
+  const rows=h.map((x,i)=>`<tr><td>${i===h.length-1?'<span class="pill good">now</span> ':''}${esc(fmt(x.from))}</td><td class="num">${x.sens}</td><td class="num">${x.dpi||'—'}</td>
+    <td class="num">${x.dpi?Math.round(x.dpi*x.sens):'—'}</td><td><button class="trash" title="Remove" aria-label="Remove" onclick="mouseDel(${i})"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button></td></tr>`).join('');
+  return `<h3 class="sub3">Setting history</h3>
+    ${h.length?`<table class="mh"><thead><tr><th>Since</th><th class="num">Sensitivity</th><th class="num">DPI</th><th class="num">eDPI</th><th></th></tr></thead><tbody>${rows}</tbody></table>`:'<p class="muted">Nothing saved yet.</p>'}
+    <details class="mh-add"><summary>Add an earlier change</summary><div class="row">
+      <div class="field" style="margin:0"><label>From</label><input id="mh-from" type="datetime-local"></div>
+      <div class="field" style="margin:0"><label>Sensitivity</label><input id="mh-sens" type="number" min="0.01" step="0.01" style="width:110px"></div>
+      <div class="field" style="margin:0"><label>DPI</label><input id="mh-dpi" type="number" min="50" step="50" style="width:110px" value="${h.length?h[h.length-1].dpi||'':''}"></div>
+      <button class="btn sm" style="align-self:flex-end" onclick="mouseAdd()">Add</button></div>
+      <p class="help">For a sensitivity you used before you started saving it here, e.g. 0.45 until 13 Dec. Leave "From" empty for "since the start".</p></details>`;}
+window.mouseSave=h=>save({action:'settings',mouse_history:h},'Setting history saved');
+window.mouseDel=i=>{const h=[...(S.settings.mouse_history||[])];h.splice(i,1);mouseSave(h);};
+window.mouseAdd=()=>{const sens=+$('#mh-sens').value;if(!sens){toast('Enter the sensitivity',true);return;}
+  mouseSave([...(S.settings.mouse_history||[]),{from:$('#mh-from').value||null,sens,dpi:+$('#mh-dpi').value||null}]);};
 window.edpi=()=>{const d=+$('#s-dpi')?.value, s=+$('#s-sens')?.value, o=$('#s-edpi');if(!o)return;
   o.textContent=d&&s?`${Math.round(d*s)} · ${(360/(0.022*s)/d*2.54).toFixed(1)} cm`:'—';};
 window.saveCfg=()=>save({action:'config',steam_api_key:$('#c-key').value,steamid64:$('#c-sid').value,auth_code:$('#c-auth').value,known_code:$('#c-code').value,bot_user:$('#c-bot').value},'Steam details saved');

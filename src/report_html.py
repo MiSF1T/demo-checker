@@ -839,7 +839,7 @@ def squad_section(m, replay, folder=None):
 
 
 # Bump when the report page changes (layout, wording, thresholds, colours): reports re-render from saved data.
-RENDER_VERSION = 26
+RENDER_VERSION = 27
 ICON_DOWNLOAD = True        # buy-panel icons: may download into cache/icons (check_demo --offline turns this off)
 
 
@@ -1910,6 +1910,8 @@ button.pill{border:0;cursor:pointer;font:inherit;font-size:12px} button.pill:hov
 .cmp th{color:var(--text-secondary);font-weight:500;text-align:right} .cmp th.num,.cmp td.num{text-align:right} .cmp td:first-child{color:var(--text-secondary)}
 .cmp tr.grp td{color:var(--accent);text-transform:uppercase;letter-spacing:.06em;font-size:11.5px;padding-top:14px}
 .cmp td.best{color:var(--gold);font-weight:700}
+.cmp th small{display:block;font-weight:400;color:var(--text-secondary);font-size:11px;text-transform:none;letter-spacing:0}
+.cmp td small{color:var(--text-secondary);font-weight:400}
 """
 
 CSS_OVERRIDES = r"""
