@@ -14,7 +14,7 @@ def replay_section(data: dict | None, part: str = "all") -> str:
     layer_btn = ('<button type="button" id="rp-layer" aria-pressed="false">Lower level</button>'
                  if data["radar"].get("lower_img") else "")
     replay_html = f"""
-<p class="desc">Top-down replay of every round, 8 frames per second. Click the map to play or pause; with <i>next round</i> ticked it carries on into the next round. Your dot has the white ring and view cone.
+<p class="desc">Top-down replay of every round, 8 frames per second. Click the map to play or pause, or hold the left mouse button on it to play at 1.5× while held; with <i>next round</i> ticked it carries on into the next round. Your dot has the white ring and view cone.
 Markers under the timeline: kills (grey), your hesitations/freezes (amber) and your grenades (small, coloured).
 Grenades fly along their real path (dashed line in the thrower's team colour) with an icon for each type; smokes become a grey cloud and fires burn for their duration, flashes and HEs pop briefly. {src}</p>
 <div class="rp">
@@ -546,7 +546,7 @@ kd.addEventListener('click', e => {{
 }});
 
 function loop(ts) {{
-  if (playing) {{ const R = D.rounds[ri]; t += (ts - last) / 1000 * TPS * parseFloat(speedSel.value);
+  if (playing) {{ const R = D.rounds[ri]; t += (ts - last) / 1000 * TPS * (boost || parseFloat(speedSel.value));
     if (t >= R.t1) {{
       if (autoChk && autoChk.checked && ri < D.rounds.length - 1) {{ setRound(ri + 1); }}
       else {{ t = R.t1; playing = false; playBtn.textContent = 'Play'; }}
@@ -557,8 +557,27 @@ function loop(ts) {{
 playBtn.onclick = () => {{ const R = D.rounds[ri]; if (t >= R.t1) t = R.t0; playing = !playing; playBtn.textContent = playing ? 'Pause' : 'Play'; }};
 scrub.oninput = () => {{ t = +scrub.value; draw(); deadBuy(); liveScore(); }};
 const pp = document.getElementById('rp-pp');
-cv.addEventListener('click', () => {{ playBtn.click();
-  pp.textContent = playing ? '▶' : '❚❚'; pp.classList.remove('show'); void pp.offsetWidth; pp.classList.add('show'); }});
+// click = play / pause; hold the left button (or a finger) on the map = play at 1.5x while held
+let boost = null, holdT = null, held = false, wasPlaying = false;
+const flashPP = txt => {{ pp.textContent = txt; pp.classList.remove('show', 'hold'); void pp.offsetWidth; pp.classList.add('show'); }};
+cv.addEventListener('pointerdown', e => {{
+  if (e.button !== 0) return;
+  holdT = setTimeout(() => {{
+    held = true; wasPlaying = playing; boost = 1.5;
+    const R = D.rounds[ri]; if (t >= R.t1) t = R.t0;
+    playing = true; playBtn.textContent = 'Pause';
+    pp.textContent = '1.5× ▶▶'; pp.classList.remove('show'); pp.classList.add('hold');
+  }}, 250);
+}});
+const release = () => {{
+  clearTimeout(holdT); holdT = null;
+  if (!held) return;
+  boost = null; playing = wasPlaying; playBtn.textContent = playing ? 'Pause' : 'Play'; pp.classList.remove('hold');
+  setTimeout(() => {{ held = false; }}, 0);                 // swallow the click that ends the hold
+}};
+['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => cv.addEventListener(ev, release));
+cv.addEventListener('contextmenu', e => {{ if (held) e.preventDefault(); }});
+cv.addEventListener('click', () => {{ if (held) return; playBtn.click(); flashPP(playing ? '▶' : '❚❚'); }});
 sel.onchange = () => setRound(+sel.value);
 document.getElementById('rp-prev').onclick = () => setRound(ri - 1);
 document.getElementById('rp-next').onclick = () => setRound(ri + 1);
@@ -614,6 +633,8 @@ background:var(--surface-2);color:var(--text-primary);cursor:pointer}
 .rp-pp{position:absolute;left:50%;top:50%;width:76px;height:76px;margin:-38px 0 0 -38px;display:grid;place-items:center;
  font-size:28px;color:#fff;background:rgba(8,14,22,.6);border-radius:50%;opacity:0;pointer-events:none}
 .rp-pp.show{animation:rpPop .6s ease-out}
+.rp-pp.hold{opacity:1;width:auto;height:auto;padding:8px 16px;margin:0;top:16px;left:16px;border-radius:999px;font-size:15px;font-weight:600;
+ background:rgba(8,14,22,.8);border:1px solid rgba(255,255,255,.25)}
 @keyframes rpPop{0%{opacity:.95;transform:scale(.85)}100%{opacity:0;transform:scale(1.15)}}
 .buy{display:flex;flex-direction:column;gap:14px;text-align:left;margin-top:10px}
 .bt .bh{display:flex;align-items:center;gap:8px;padding-bottom:6px;margin-bottom:4px;border-bottom:1px solid var(--border);font-size:13px}
