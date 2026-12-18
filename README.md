@@ -119,7 +119,7 @@ Page changes (layout, wording, thresholds, takeaways) bump `RENDER_VERSION` in `
 | 💣 **Utility** | Every grenade judged on a map · flashes that worked · grenades unthrown at death |
 | 🤝 **Squad** | **You vs your squad** side by side · trading, spacing · **team performance matrix** · optional full report for each friend |
 | ♟️ **Tactics** | Round plans · **Fix next / Worked** with the rounds behind them · grenades to learn next |
-| 🗺️ **2D review** | Replay of every round (click the map to play / pause, hold it to play at 1.5×; speeds 1–2×) · **kill feed** (weapon, headshot, rows with you outlined) · **bomb**: plant spot with seconds left, defuse, explosion, marked on the timeline · **buy panel** · **round scorecard** · flashed players |
+| 🗺️ **2D review** | Replay of every round with **health** (bar under hurt players and in the buy panel; reports analysed from v7) (click the map to play / pause, hold it to play at 1.5×; speeds 1–2×) · **kill feed** (weapon, headshot, rows with you outlined) · **bomb**: plant spot with seconds left, defuse, explosion, marked on the timeline · **buy panel** · **round scorecard** · flashed players |
 | 📋 **Scoreboard** | All 10 players · Rating 2.0≈ / 3.0≈ · Premier CS Rating and its change |
 
 🟢 good · 🟡 average · 🔴 needs work (rough matchmaking guide values)

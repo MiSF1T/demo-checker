@@ -97,6 +97,25 @@ def _round_blinds(blinds, t0, t1, pidx, tps) -> list:
             for r in b.itertuples() if r.victim in pidx]
 
 
+def _round_hp(hurts, t0, t1, pidx) -> dict | None:
+    """{player index: [[tick, health left], ...]} for every hit taken this round (everyone starts at 100)."""
+    if hurts is None or not len(hurts):
+        return None
+    h = hurts[hurts["tick"].between(t0, t1)].sort_values("tick")
+    out, left = {}, {}
+    for row in h.itertuples():
+        i = pidx.get(row.victim)
+        if i is None:
+            continue
+        hp = getattr(row, "health", float("nan"))
+        if hp != hp:                                   # no 'health' in the event: subtract the damage
+            hp = left.get(i, 100) - float(row.dmg or 0)
+        hp = int(max(0, min(100, round(hp))))
+        left[i] = hp
+        out.setdefault(str(i), []).append([int(row.tick), hp])
+    return out
+
+
 def _round_bomb(events, ticks, t0, t1, pidx, radar) -> dict | None:
     """Plant (tick, planter, spot, site), defuse (tick, defuser) and explosion in this round."""
     if not events:
@@ -139,7 +158,7 @@ def _round_bomb(events, ticks, t0, t1, pidx, radar) -> dict | None:
 
 
 def build_replay(ticks, view: View, rounds, deaths, fires, duels, radar, s: Settings, hz: int = 8,
-                 grenades=None, paths=None, buys=None, blinds=None, events=None) -> dict:
+                 grenades=None, paths=None, buys=None, blinds=None, events=None, hurts=None) -> dict:
     radar = radar or _fallback_transform(ticks)
     step = max(1, int(round(s.tickrate / hz)))
     tail = int(2 * s.tickrate)
@@ -228,7 +247,8 @@ def build_replay(ticks, view: View, rounds, deaths, fires, duels, radar, s: Sett
                                shots=shots["tick"].astype(int).tolist(), flagged=flagged, nades=nades,
                                buy=_round_buy(buys, t0, int(r["end"]), pidx, view),
                                blinds=_round_blinds(blinds, t0, t1, pidx, s.tickrate),
-                               bomb=_round_bomb(events, ticks, t0, t1, pidx, radar)))
+                               bomb=_round_bomb(events, ticks, t0, t1, pidx, radar),
+                               hp=_round_hp(hurts, t0, t1, pidx)))
 
     my_kills, my_deaths = [], []
     for d in deaths.itertuples():
