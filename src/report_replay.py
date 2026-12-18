@@ -406,11 +406,45 @@ function draw() {{
       cx.fillStyle = css('--warning'); cx.beginPath(); cx.roundRect(x - w / 2, y + 18 * K, w, 28 * K, 6 * K); cx.fill();
       cx.fillStyle = '#191919'; cx.fillText(label, x - w / 2 + 8 * K, y + 38 * K); }} }}
   killFeed(R, tc, ctc);
-  const secs = Math.max(0, (t - R.freeze_end) / TPS), post = t > R.end;
-  const Bm = R.bomb || {{}}, bl = Bm.plant && t >= Bm.plant.t && !(Bm.defuse && t >= Bm.defuse.t) && !(Bm.explode && t >= Bm.explode)
-    ? Math.max(0, 40 - (t - Bm.plant.t) / TPS) : null;
-  clock.textContent = (post ? 'round over · ' : '') + Math.floor(secs / 60) + ':' + String(Math.floor(secs % 60)).padStart(2, '0')
-    + `   T ${{alive[2]}} v ${{alive[3]}} CT` + (bl != null ? `   💣 ${{bl.toFixed(0)}} s` : '');
+  const g = gameClock(R);
+  roundHud(R, g, alive, tc, ctc);
+  clock.textContent = g.txt + `   T ${{alive[2]}} v ${{alive[3]}} CT`;
+}}
+// the in-game round clock: freeze time, then 1:55 counting down; after the plant the bomb's 40 s replace it
+const ROUND_S = 115, BOMB_S = 40;
+function gameClock(R) {{
+  const B = R.bomb || {{}}, mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  if (t > R.end) return {{txt: 'round over', kind: 'over'}};
+  if (t < R.freeze_end) return {{txt: mmss(Math.ceil((R.freeze_end - t) / TPS)), kind: 'freeze'}};
+  const planted = B.plant && t >= B.plant.t, gone = (B.defuse && t >= B.defuse.t) || (B.explode && t >= B.explode);
+  if (planted && !gone) {{ const left = Math.max(0, BOMB_S - (t - B.plant.t) / TPS); return {{txt: left.toFixed(left < 10 ? 1 : 0), kind: 'bomb', left}}; }}
+  const left = Math.max(0, ROUND_S - (t - R.freeze_end) / TPS);
+  return {{txt: mmss(Math.ceil(left)), kind: left <= 10 ? 'low' : 'round', left}};
+}}
+// round HUD at the top of the map, like in game: Ts alive · clock · CTs alive
+function roundHud(R, g, alive, tc, ctc) {{
+  const w = 230 * K, h = 46 * K, x = R0.width / 2 - w / 2, y = 10 * K;
+  cx.save();
+  cx.fillStyle = 'rgba(8,12,20,.82)'; cx.beginPath(); cx.roundRect(x, y, w, h, 8 * K); cx.fill();
+  cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  cx.font = `700 ${{24 * K}}px system-ui,sans-serif`;
+  cx.fillStyle = tc; cx.fillText(alive[2], x + 26 * K, y + h / 2 + 1);
+  cx.fillStyle = ctc; cx.fillText(alive[3], x + w - 26 * K, y + h / 2 + 1);
+  cx.font = `600 ${{10 * K}}px system-ui,sans-serif`; cx.globalAlpha = .75;
+  cx.fillStyle = tc; cx.fillText('T', x + 26 * K, y + h - 7 * K); cx.fillStyle = ctc; cx.fillText('CT', x + w - 26 * K, y + h - 7 * K);
+  cx.globalAlpha = 1;
+  const col = g.kind === 'bomb' ? '#ff4d42' : g.kind === 'low' ? '#ffb84d' : g.kind === 'freeze' ? '#9fc3ff' : g.kind === 'over' ? '#9aa6b2' : '#ffffff';
+  if (g.kind === 'bomb') {{
+    const im = WIMG.c4, ih = 20 * K, iw = im ? ih * im.width / Math.max(1, im.height) : 0;
+    cx.font = `700 ${{26 * K}}px system-ui,sans-serif`;
+    const tw = cx.measureText(g.txt).width, x0 = R0.width / 2 - (iw + 8 * K + tw) / 2;
+    if (im) cx.drawImage(im, x0, y + (h - ih) / 2, iw, ih);
+    cx.fillStyle = col; cx.textAlign = 'left'; cx.fillText(g.txt, x0 + iw + 8 * K, y + h / 2 + 1);
+  }} else {{
+    cx.font = `700 ${{(g.kind === 'over' ? 17 : 26) * K}}px system-ui,sans-serif`;
+    cx.fillStyle = col; cx.fillText(g.txt, R0.width / 2, y + h / 2 + 1);
+  }}
+  cx.restore();
 }}
 // planted bomb: C4 on the spot with a pulsing ring and the time left; blue when defused, a blast when it goes off
 function drawBomb(R, tc, ctc) {{
@@ -604,7 +638,7 @@ REPLAY_CSS = """
 .rp-bar select,.rp-bar button{font:inherit;font-size:14px;padding:5px 10px;border-radius:8px;border:1px solid var(--border);
 background:var(--surface-2);color:var(--text-primary);cursor:pointer}
 .rp-bar button.primary{background:var(--text-primary);color:var(--surface-1);min-width:70px}
-.chk{font-size:14px;color:var(--text-secondary)} .clock{margin-left:auto;font-variant-numeric:tabular-nums;font-size:14px}
+.chk{font-size:14px;color:var(--text-secondary)} .clock{margin-left:auto;font-variant-numeric:tabular-nums;font-size:17px;font-weight:600;color:var(--text-primary)}
 .rp-time{position:relative;margin-bottom:14px} .rp-time input{width:100%}
 .legend .bm{display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid #ff3b30;vertical-align:middle;margin-right:4px}
 .marks{position:relative;height:10px} .marks i{position:absolute;top:0;width:3px;height:10px;margin-left:-1px;border-radius:2px;cursor:pointer}
