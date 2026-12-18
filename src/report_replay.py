@@ -44,6 +44,7 @@ Grenades fly along their real path (dashed line in the thrower's team colour) wi
   <span><i class="ni he"></i>HE</span><span><i class="ni molotov"></i>molotov</span>
   <span><i class="fl"></i>flashed (ring = blind time left, full ring 5 s)</span>
   <span><i class="ln"></i>grenade flight (team colour)</span>
+  <span><i class="bm"></i>planted bomb (seconds left)</span><span>kill feed: top right, rows with you outlined red</span>
  </div>
 </div>
 
@@ -91,6 +92,9 @@ const NIMG = {{}};                 // game grenade icons for the map, when downl
 Object.entries({{smoke: 'smokegrenade', flash: 'flashbang', he: 'hegrenade', molotov: 'molotov', incendiary: 'incgrenade', decoy: 'decoy'}})
   .forEach(([k, f]) => {{ const src = (D.icons || {{}})[f]; if (!src) return; const im = new Image();
     im.onload = () => {{ NIMG[k] = im; draw(); }}; im.src = src; }});
+const WIMG = {{}};                 // weapon / C4 icons for the kill feed and the planted bomb
+new Set([...D.rounds.flatMap(r => r.kills.map(k => k.wi).filter(Boolean)), 'c4']).forEach(n => {{
+  const src = (D.icons || {{}})[n]; if (!src) return; const im = new Image(); im.onload = () => {{ WIMG[n] = im; draw(); }}; im.src = src; }});
 function loadImg(src, i) {{ if (!src) return; const im = new Image(); im.onload = () => {{ imgs[i] = im; draw(); drawKD(); drawUT(); }}; im.src = src; }}
 loadImg(R0.img, 0); loadImg(R0.lower_img, 1);
 
@@ -114,6 +118,10 @@ function setRound(i, at) {{
   R.kills.forEach(k => add(k.tick, 'mk', (D.players[k.a]?.name ?? '?') + ' killed ' + (D.players[k.v]?.name ?? '?')));
   R.flagged.forEach(f => add(f.tick, 'mf', f.kind + (f.ms != null ? ' ' + f.ms + ' ms' : '')));
   (R.nades || []).filter(g => g.me).forEach(g => add(g.t, 'mn ' + g.k, 'your ' + g.k));
+  const B = R.bomb || {{}};
+  if (B.plant) add(B.plant.t, 'mb', 'bomb planted' + (B.plant.site ? ' at ' + B.plant.site : '') + (D.players[B.plant.i] ? ' by ' + D.players[B.plant.i].name : ''));
+  if (B.defuse) add(B.defuse.t, 'md', 'bomb defused' + (D.players[B.defuse.i] ? ' by ' + D.players[B.defuse.i].name : ''));
+  if (B.explode) add(B.explode, 'mx', 'bomb exploded');
   renderBuy(); markScore(); draw();
 }}
 const buyEl = document.getElementById('rp-buy'), autoChk = document.getElementById('rp-auto');
@@ -350,6 +358,7 @@ function draw() {{
       cx.restore();
     }});
   }}
+  drawBomb(R, tc, ctc);
   let alive = {{2: 0, 3: 0}};
   R.players.forEach(p => {{
     const x = lerp(p.x[i], p.x[j], f), y = lerp(p.y[i], p.y[j], f), a = lerpAng(p.a[i], p.a[j], f) * Math.PI / 180;
@@ -394,9 +403,84 @@ function draw() {{
       cx.font = `600 ${{18 * K}}px system-ui,sans-serif`; const w = cx.measureText(label).width + 16 * K;
       cx.fillStyle = css('--warning'); cx.beginPath(); cx.roundRect(x - w / 2, y + 18 * K, w, 28 * K, 6 * K); cx.fill();
       cx.fillStyle = '#191919'; cx.fillText(label, x - w / 2 + 8 * K, y + 38 * K); }} }}
+  killFeed(R, tc, ctc);
   const secs = Math.max(0, (t - R.freeze_end) / TPS), post = t > R.end;
+  const Bm = R.bomb || {{}}, bl = Bm.plant && t >= Bm.plant.t && !(Bm.defuse && t >= Bm.defuse.t) && !(Bm.explode && t >= Bm.explode)
+    ? Math.max(0, 40 - (t - Bm.plant.t) / TPS) : null;
   clock.textContent = (post ? 'round over · ' : '') + Math.floor(secs / 60) + ':' + String(Math.floor(secs % 60)).padStart(2, '0')
-    + `   T ${{alive[2]}} v ${{alive[3]}} CT`;
+    + `   T ${{alive[2]}} v ${{alive[3]}} CT` + (bl != null ? `   💣 ${{bl.toFixed(0)}} s` : '');
+}}
+// planted bomb: C4 on the spot with a pulsing ring and the time left; blue when defused, a blast when it goes off
+function drawBomb(R, tc, ctc) {{
+  const B = R.bomb; if (!B || !B.plant || !B.plant.p || t < B.plant.t) return;
+  const [x, y] = B.plant.p, end = B.defuse ? B.defuse.t : B.explode || R.t1;
+  if (B.explode && t >= B.explode) {{
+    const f = (t - B.explode) / (2 * TPS); if (f > 1) return;
+    cx.save(); cx.globalAlpha = 1 - f;
+    const g = cx.createRadialGradient(x, y, 0, x, y, 150 * K * (0.4 + f));
+    g.addColorStop(0, '#fff3c0'); g.addColorStop(0.35, '#ff9a2e'); g.addColorStop(1, 'rgba(200,40,10,0)');
+    cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, 150 * K * (0.4 + f), 0, 7); cx.fill(); cx.restore(); return;
+  }}
+  const defused = B.defuse && t >= B.defuse.t;
+  if (defused && t > B.defuse.t + 4 * TPS) return;
+  const col = defused ? ctc : '#ff3b30', pulse = defused ? 0 : (Math.sin((t - B.plant.t) / TPS * Math.PI * 2 * (1 + (t - B.plant.t) / (40 * TPS))) + 1) / 2;
+  cx.save();
+  cx.beginPath(); cx.arc(x, y, (16 + 8 * pulse) * K, 0, 7); cx.strokeStyle = col; cx.globalAlpha = defused ? 0.9 : 0.35 + 0.5 * pulse;
+  cx.lineWidth = 3 * K; cx.stroke(); cx.globalAlpha = 1;
+  cx.beginPath(); cx.arc(x, y, 13 * K, 0, 7); cx.fillStyle = 'rgba(10,16,26,.9)'; cx.fill();
+  const im = WIMG.c4;
+  if (im) {{ const h = 15 * K, w = h * im.width / Math.max(1, im.height); cx.drawImage(im, x - w / 2, y - h / 2, w, h); }}
+  else {{ cx.fillStyle = col; cx.fillRect(x - 7 * K, y - 5 * K, 14 * K, 10 * K); }}
+  const lab = defused ? 'defused' : Math.max(0, 40 - (t - B.plant.t) / TPS).toFixed(0) + ' s';
+  cx.font = `700 ${{13 * K}}px system-ui,sans-serif`; cx.lineWidth = 3 * K; cx.strokeStyle = 'rgba(0,0,0,.75)'; cx.fillStyle = defused ? '#cfe3ff' : '#ffd0cc';
+  cx.textAlign = 'center'; cx.strokeText(lab, x, y - 22 * K); cx.fillText(lab, x, y - 22 * K);
+  cx.restore();
+}}
+// kill feed, top right of the map like in game: the last 6 s, newest at the bottom; rows with you are outlined red
+function killFeed(R, tc, ctc) {{
+  const team = {{}}; R.players.forEach(p => team[p.i] = p.t);
+  const rows = R.kills.filter(k => t >= k.tick && t - k.tick <= 6 * TPS).map(k => ({{tick: k.tick, k}}));
+  const B = R.bomb || {{}};
+  if (B.plant && t >= B.plant.t && t - B.plant.t <= 6 * TPS) rows.push({{tick: B.plant.t, ev: 'plant', i: B.plant.i, site: B.plant.site}});
+  if (B.defuse && t >= B.defuse.t && t - B.defuse.t <= 6 * TPS) rows.push({{tick: B.defuse.t, ev: 'defuse', i: B.defuse.i}});
+  if (B.explode && t >= B.explode && t - B.explode <= 6 * TPS) rows.push({{tick: B.explode, ev: 'explode'}});
+  rows.sort((a, b) => a.tick - b.tick);
+  const show = rows.slice(-6); if (!show.length) return;
+  const fs = 14 * K, h = 26 * K, gap = 4 * K, pad = 8 * K, right = R0.width - 12 * K;
+  cx.save(); cx.font = `600 ${{fs}}px system-ui,sans-serif`; cx.textBaseline = 'middle';
+  show.forEach((r, n) => {{
+    const y = 12 * K + n * (h + gap), age = (t - r.tick) / TPS, a = age > 5 ? Math.max(0, 6 - age) : 1;
+    const parts = [];                                   // [text, colour] or [image, w] pieces, left to right
+    const nm = i => (D.players[i]?.name || '?').slice(0, 16), col = i => team[i] === 2 ? tc : team[i] === 3 ? ctc : '#ddd';
+    let me = false;
+    if (r.k) {{
+      const k = r.k; me = D.players[k.a]?.me || D.players[k.v]?.me;
+      if (k.a != null && k.a !== k.v) parts.push(['t', nm(k.a), col(k.a)]);
+      const im = k.wi && WIMG[k.wi];
+      parts.push(im ? ['i', im] : ['t', (k.w || '').replace(/_/g, ' ') || '✕', '#eee']);
+      if (k.hs) parts.push(['hs']);
+      parts.push(['t', nm(k.v), col(k.v)]);
+    }} else if (r.ev === 'plant') {{ me = D.players[r.i]?.me; parts.push(['t', nm(r.i), col(r.i)], ['t', 'planted the bomb' + (r.site ? ' · ' + r.site : ''), '#ffb3ad']); }}
+    else if (r.ev === 'defuse') {{ me = D.players[r.i]?.me; parts.push(['t', nm(r.i), col(r.i)], ['t', 'defused the bomb', '#cfe3ff']); }}
+    else parts.push(['t', 'Bomb exploded', '#ffb070']);
+    const ih = 15 * K, sp = 7 * K;
+    const width = p => p[0] === 't' ? cx.measureText(p[1]).width : p[0] === 'i' ? ih * p[1].width / Math.max(1, p[1].height) : 14 * K;
+    const total = parts.reduce((s, p) => s + width(p), 0) + sp * (parts.length - 1) + pad * 2;
+    let x = right - total;
+    cx.globalAlpha = a;
+    cx.fillStyle = 'rgba(8,12,20,.78)'; cx.beginPath(); cx.roundRect(x, y, total, h, 4 * K); cx.fill();
+    if (me) {{ cx.strokeStyle = '#e0453a'; cx.lineWidth = 2 * K; cx.stroke(); }}
+    x += pad;
+    parts.forEach(p => {{
+      const w = width(p);
+      if (p[0] === 't') {{ cx.fillStyle = p[2]; cx.fillText(p[1], x, y + h / 2 + 1); }}
+      else if (p[0] === 'i') cx.drawImage(p[1], x, y + (h - ih) / 2, w, ih);
+      else {{ cx.strokeStyle = '#ff6b5b'; cx.lineWidth = 1.6 * K; cx.beginPath(); cx.arc(x + 7 * K, y + h / 2, 5 * K, 0, 7); cx.stroke();
+        cx.beginPath(); cx.arc(x + 7 * K, y + h / 2, 1.6 * K, 0, 7); cx.fillStyle = '#ff6b5b'; cx.fill(); }}
+      x += w + sp;
+    }});
+  }});
+  cx.restore();
 }}
 
 function drawKD() {{
@@ -501,10 +585,12 @@ background:var(--surface-2);color:var(--text-primary);cursor:pointer}
 .rp-bar button.primary{background:var(--text-primary);color:var(--surface-1);min-width:70px}
 .chk{font-size:14px;color:var(--text-secondary)} .clock{margin-left:auto;font-variant-numeric:tabular-nums;font-size:14px}
 .rp-time{position:relative;margin-bottom:14px} .rp-time input{width:100%}
+.legend .bm{display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid #ff3b30;vertical-align:middle;margin-right:4px}
 .marks{position:relative;height:10px} .marks i{position:absolute;top:0;width:3px;height:10px;margin-left:-1px;border-radius:2px;cursor:pointer}
 .marks .mk{background:var(--text-secondary)} .marks .mf{background:var(--warning);width:5px;margin-left:-2px}
 .marks .mn{height:6px;top:4px} .marks .mn.smoke{background:#c9d3dd} .marks .mn.flash{background:#fff6b0}
-.marks .mn.he{background:var(--critical)} .marks .mn.molotov{background:var(--series-2)}
+.marks .mb{background:#ff3b30;width:5px;margin-left:-2px} .marks .md{background:var(--series-1);width:5px;margin-left:-2px}
+.marks .mx{background:#ff9a2e;width:5px;margin-left:-2px} .marks .mn.he{background:var(--critical)} .marks .mn.molotov{background:var(--series-2)}
 .ni{display:inline-block;width:14px;height:14px;border-radius:50%;background:#0a101a;border:2px solid #8fa3b5;position:relative}
 .ni::after{content:"";position:absolute;inset:3px;border-radius:2px}
 .ni.smoke::after{background:#b9c4cf} .ni.flash::after{background:linear-gradient(#f3d23c 30%,#f4f6f8 30%);left:4.5px;right:4.5px}

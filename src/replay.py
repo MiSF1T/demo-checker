@@ -97,8 +97,49 @@ def _round_blinds(blinds, t0, t1, pidx, tps) -> list:
             for r in b.itertuples() if r.victim in pidx]
 
 
+def _round_bomb(events, ticks, t0, t1, pidx, radar) -> dict | None:
+    """Plant (tick, planter, spot, site), defuse (tick, defuser) and explosion in this round."""
+    if not events:
+        return None
+    out = {}
+
+    def first(name):
+        e = events.get(name)
+        if e is None or not len(e):
+            return None
+        e = e[e["tick"].between(t0, t1)]
+        return e.iloc[0] if len(e) else None
+
+    def spot(sid, tick):
+        if not sid:
+            return None
+        row = ticks[(ticks["steamid"] == sid) & (ticks["tick"] <= tick)].tail(1)
+        if row.empty:
+            return None
+        return [round(v) for v in to_pixel(radar, float(row["X"].iloc[0]), float(row["Y"].iloc[0]))]
+
+    pl = first("bomb_planted")
+    if pl is not None:
+        sid = pl.get("steamid")
+        site = None
+        pt = events.get("place_track")
+        if pt is not None and len(pt) and sid:
+            q = pt[(pt["steamid"] == sid) & (pt["tick"] <= int(pl["tick"]))].tail(1)
+            if len(q):
+                place = str(q["place"].iloc[0])
+                site = place[-1].upper() if place.lower().startswith("bombsite") else None
+        out["plant"] = dict(t=int(pl["tick"]), i=pidx.get(sid), p=spot(sid, int(pl["tick"])), site=site)
+    df = first("bomb_defused")
+    if df is not None:
+        out["defuse"] = dict(t=int(df["tick"]), i=pidx.get(df.get("steamid")))
+    ex = first("bomb_exploded")
+    if ex is not None:
+        out["explode"] = int(ex["tick"])
+    return out or None
+
+
 def build_replay(ticks, view: View, rounds, deaths, fires, duels, radar, s: Settings, hz: int = 8,
-                 grenades=None, paths=None, buys=None, blinds=None) -> dict:
+                 grenades=None, paths=None, buys=None, blinds=None, events=None) -> dict:
     radar = radar or _fallback_transform(ticks)
     step = max(1, int(round(s.tickrate / hz)))
     tail = int(2 * s.tickrate)
@@ -186,7 +227,8 @@ def build_replay(ticks, view: View, rounds, deaths, fires, duels, radar, s: Sett
                                end=int(r["end"]), players=rp, kills=kills,
                                shots=shots["tick"].astype(int).tolist(), flagged=flagged, nades=nades,
                                buy=_round_buy(buys, t0, int(r["end"]), pidx, view),
-                               blinds=_round_blinds(blinds, t0, t1, pidx, s.tickrate)))
+                               blinds=_round_blinds(blinds, t0, t1, pidx, s.tickrate),
+                               bomb=_round_bomb(events, ticks, t0, t1, pidx, radar)))
 
     my_kills, my_deaths = [], []
     for d in deaths.itertuples():
@@ -201,3 +243,42 @@ def build_replay(ticks, view: View, rounds, deaths, fires, duels, radar, s: Sett
     return dict(tickrate=s.tickrate, radar={k: v for k, v in radar.items() if k != "outline"},
                 outline=radar.get("outline"), players=pinfo, rounds=out_rounds,
                 my_kills=my_kills, my_deaths=my_deaths)
+
+
+def bomb_from_tactics(replay: dict, m: dict):
+    """Fill `bomb` for rounds saved without it, from the tactics round list (plant tick, site, defused / exploded).
+    The planter is the T who stood still longest before the plant; the defuser the nearest CT at round end."""
+    import math
+    tac = {r.get("round"): r for r in ((m or {}).get("tactics") or {}).get("rounds") or []}
+    tps = float(replay.get("tickrate") or 64)
+    for R in replay.get("rounds") or []:
+        if R.get("bomb") is not None:
+            continue
+        tr = tac.get(R.get("n"))
+        if not tr or not tr.get("planted") or not tr.get("plant_tick"):
+            continue
+        pt, step = int(tr["plant_tick"]), max(1, int(R.get("step") or 8))
+        n = len((R.get("players") or [{}])[0].get("x") or [])
+        j = lambda tick: max(0, min(n - 1, int((tick - R["t0"]) // step)))
+        alive = lambda p, k: not p.get("l") or (k < len(p["l"]) and p["l"][k] == "1")
+        best = None
+        for p in R.get("players") or []:
+            if p.get("t") != 2 or not alive(p, j(pt)):
+                continue
+            k0, k1 = j(pt - 3 * tps), j(pt)
+            mv = sum(math.dist((p["x"][k], p["y"][k]), (p["x"][k + 1], p["y"][k + 1])) for k in range(k0, k1))
+            if best is None or mv < best[0]:
+                best = (mv, p)
+        if not best:
+            continue
+        pl = best[1]
+        spot = [pl["x"][j(pt)], pl["y"][j(pt)]]
+        b = {"plant": dict(t=pt, i=pl["i"], p=spot, site=tr.get("plant_site"))}
+        end = int(R.get("end") or R["t1"])
+        if tr.get("defused"):
+            cts = [p for p in R.get("players") or [] if p.get("t") == 3 and alive(p, j(end))]
+            d = min(cts, key=lambda p: math.dist((p["x"][j(end)], p["y"][j(end)]), spot), default=None)
+            b["defuse"] = dict(t=end, i=d["i"] if d else None)
+        elif tr.get("exploded"):
+            b["explode"] = end
+        R["bomb"] = b

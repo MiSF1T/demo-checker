@@ -32,9 +32,24 @@ GEAR = {"kevlar": "kevlar", "helmet": "helmet", "kit": "defuser", "flash": "flas
         "he": "hegrenade", "molotov": "molotov", "incendiary": "incgrenade", "decoy": "decoy"}
 
 
+# kill-feed only: what else kills (grenades, bomb, knife)
+KILLERS = {"plantedc4": "c4", "c4": "c4", "inferno": "molotov", "molotov": "molotov", "incgrenade": "incgrenade",
+           "hegrenade": "hegrenade", "flashbang": "flashbang", "smokegrenade": "smokegrenade", "decoy": "decoy",
+           "taser": "taser"}
+
+
 def icon_file(weapon: str) -> str | None:
     from analysis import weapon_key
     return WEAPONS.get(weapon_key(weapon))
+
+
+def kill_icon(weapon: str) -> str | None:
+    from analysis import weapon_key
+    k = weapon_key(weapon or "")
+    if "knife" in k or "bayonet" in k or "karambit" in k:
+        return "knife"
+    k2 = k.replace("_", "")
+    return WEAPONS.get(k) or KILLERS.get(k) or WEAPONS.get(k2) or KILLERS.get(k2)
 
 
 def _get(name: str, allow_download: bool) -> str | None:
@@ -67,8 +82,13 @@ def icons_for(replay: dict | None, allow_download: bool = True) -> dict:
     """Icon name -> data URI for every weapon and item in the replay's buy snapshots."""
     if not replay or not replay.get("rounds"):
         return {}
-    names = set(GEAR.values()) | set(ROUND.values())
+    names = set(GEAR.values()) | set(ROUND.values()) | {"c4"}
     for r in replay.get("rounds") or []:
+        for k in r.get("kills") or []:                  # kill feed: weapon icon name on each kill
+            n = kill_icon(k.get("w"))
+            if n:
+                k["wi"] = n
+                names.add(n)
         for b in r.get("buy") or []:
             for w in (b.get("gun"), b.get("pistol")):
                 n = icon_file(w) if w else None

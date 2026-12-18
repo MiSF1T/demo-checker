@@ -839,7 +839,7 @@ def squad_section(m, replay, folder=None):
 
 
 # Bump when the report page changes (layout, wording, thresholds, colours): reports re-render from saved data.
-RENDER_VERSION = 27
+RENDER_VERSION = 28
 ICON_DOWNLOAD = True        # buy-panel icons: may download into cache/icons (check_demo --offline turns this off)
 
 
@@ -1682,6 +1682,11 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
             replay["score"] = round_scorecard(m, replay)
         except Exception:
             replay["score"] = None
+        try:                                     # reports from before the replay stored the bomb
+            from replay import bomb_from_tactics
+            bomb_from_tactics(replay, m)
+        except Exception:
+            pass
     if replay:
         try:                                     # game icons for grenades and the buy panel (cached download, optional)
             import game_icons
