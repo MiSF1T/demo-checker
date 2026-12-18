@@ -29,7 +29,6 @@ Grenades fly along their real path (dashed line in the thrower's team colour) wi
   <label class="chk"><input type="checkbox" id="rp-names" checked> names</label>
   <label class="chk"><input type="checkbox" id="rp-nades" checked> grenades</label>
   {layer_btn}
-  <span id="rp-clock" class="clock">0:00</span>
  </div>
  <div class="rp-time"><input type="range" id="rp-scrub" min="0" max="1" step="1" value="0" aria-label="Round time">
   <div id="rp-marks" class="marks"></div></div>
@@ -100,7 +99,7 @@ loadImg(R0.img, 0); loadImg(R0.lower_img, 1);
 
 const sel = document.getElementById('rp-round'), scrub = document.getElementById('rp-scrub');
 const playBtn = document.getElementById('rp-play'), speedSel = document.getElementById('rp-speed');
-const namesChk = document.getElementById('rp-names'), clock = document.getElementById('rp-clock');
+const namesChk = document.getElementById('rp-names');
 const nadeChk = document.getElementById('rp-nades');
 const layerBtn = document.getElementById('rp-layer'), marks = document.getElementById('rp-marks');
 let ri = 0, t = 0, playing = false, layer = 0, last = 0;
@@ -429,7 +428,6 @@ function draw() {{
   killFeed(R, tc, ctc);
   const g = gameClock(R);
   roundHud(R, g, alive, tc, ctc);
-  clock.textContent = g.txt + `   T ${{alive[2]}} v ${{alive[3]}} CT`;
 }}
 // the in-game round clock: freeze time, then 1:55 counting down; after the plant the bomb's 40 s replace it
 const ROUND_S = 115, BOMB_S = 40;
@@ -659,7 +657,7 @@ REPLAY_CSS = """
 .rp-bar select,.rp-bar button{font:inherit;font-size:14px;padding:5px 10px;border-radius:8px;border:1px solid var(--border);
 background:var(--surface-2);color:var(--text-primary);cursor:pointer}
 .rp-bar button.primary{background:var(--text-primary);color:var(--surface-1);min-width:70px}
-.chk{font-size:14px;color:var(--text-secondary)} .clock{margin-left:auto;font-variant-numeric:tabular-nums;font-size:17px;font-weight:600;color:var(--text-primary)}
+.chk{font-size:14px;color:var(--text-secondary)}
 .rp-time{position:relative;margin-bottom:14px} .rp-time input{width:100%}
 .legend .hpd{display:inline-block;width:11px;height:11px;border-radius:50%;border:1.5px solid var(--series-1);background:linear-gradient(0deg,var(--series-1) 40%,transparent 40%);vertical-align:middle;margin-right:4px}
 .legend .bm{display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid #ff3b30;vertical-align:middle;margin-right:4px}

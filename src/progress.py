@@ -672,6 +672,82 @@ def squad_together(cur, player, bench: str | None = None) -> str:
             + right + wrong + spacing + sup + members + sparks)
 
 
+def sens_check_html(sn, mouse, now_set, rows_h, flicks) -> str:
+    """Coach › Sensitivity check. Conservative: no number below 40 flicks or for a mild lean, and a value you
+    already played that went the wrong way is never suggested again (half the step instead)."""
+    import mouse as mh
+    p0 = lambda v: "—" if v is None else f"{v * 100:.0f}%"
+    if not sn:
+        return '<p class="muted">No flick data yet: re-analyse your demos to measure overshoots and undershoots.</p>'
+    if sn["verdict"] is None:
+        return f'<p class="muted">{sn["n"]} measured flicks at this setting; needs 15+ for a first read.</p>'
+    v, n = sn["verdict"], sn["n"]
+    sens_now = (now_set or {}).get("sens") or mouse.get("game_sens")
+    dpi_now = (now_set or {}).get("dpi") or mouse.get("mouse_dpi")
+    early = n < flicks.SUGGEST_N
+    head = {"high": ("warning", "Probably too high"), "low": ("warning", "Probably too low"),
+            "lean_high": ("neutral", "Slight lean: overshooting"), "lean_low": ("neutral", "Slight lean: stopping short"),
+            "fits": ("good", "Fits you")}[v]
+    side = f'{p0(sn["over"])} overshot vs {p0(sn["under"])} short'
+    if v == "fits":
+        msg = f"Overshoots and undershoots are balanced ({side}): no reason to change it."
+    elif v.startswith("lean"):
+        msg = (f"You {'overshoot' if v == 'lean_high' else 'stop short'} a bit more often ({side}), but not by enough to change "
+               "the setting: a few flicks either way flip it, and tension under pressure or tiredness late at night also make you "
+               f"{'overshoot' if v == 'lean_high' else 'stop short'}. Keep it and check again"
+               + (f" at {flicks.SUGGEST_N} flicks." if early else " after another week."))
+    else:
+        msg = (f"You {'overshoot' if v == 'high' else 'stop short'} far more often ({side})."
+               + (f" Still only {n} flicks: check again at {flicks.SUGGEST_N} before changing anything." if early else ""))
+    try_ = ""
+    sg = flicks.suggest(sn, sens_now, dpi_now)
+    if sg and sg.get("new_sens"):
+        new, lower = sg["new_sens"], v == "high"
+        # a setting you already played in that direction: what happened there
+        tried = [r for r in rows_h if r["n"] >= 3 and r["setting"].get("dpi") == dpi_now
+                 and (r["setting"]["sens"] < sens_now if lower else r["setting"]["sens"] > sens_now)
+                 and (r["setting"]["sens"] >= new - 1e-9 if lower else r["setting"]["sens"] <= new + 1e-9)]
+        tried.sort(key=lambda r: abs(r["setting"]["sens"] - sens_now))
+        note = ""
+        if tried:
+            r = tried[0]
+            worse = (r["under"] or 0) > (r["over"] or 0) if lower else (r["over"] or 0) > (r["under"] or 0)
+            cur_r = next((x for x in rows_h if mh.key(x["setting"]) == mh.key(now_set or {})), None)
+            if cur_r and r.get("cp") is not None and cur_r.get("cp") is not None and r["cp"] > cur_r["cp"] + 0.2:
+                worse = True
+            if worse:
+                half = round((sens_now + r["setting"]["sens"]) / 2, 2)
+                note = (f' You played {r["setting"]["sens"]:g} ({r["first"]:%d %b} – {r["last"]:%d %b}, {r["n"]} matches): '
+                        f'{p0(r["over"])} overshot vs {p0(r["under"])} short'
+                        + (f', crosshair {r["cp"]:.2f}°' if r.get("cp") is not None else "")
+                        + (f' vs {cur_r["cp"]:.2f}° now' if cur_r and cur_r.get("cp") is not None else "")
+                        + f', so it went too far {"the other way" if (r["under"] or 0) != (r["over"] or 0) else ""}.')
+                if abs(half - sens_now) < 0.005:
+                    sg = dict(sg, new_sens=None)
+                    note += " There's no smaller step worth trying: stay where you are."
+                else:
+                    new = half
+                    note += f" Go halfway instead."
+        if sg.get("new_sens"):
+            pct = abs(new / sens_now - 1) * 100
+            try_ = (f'<div class="co-try">Try <b>{new:g}</b> in game ({"−" if lower else "+"}{pct:.0f}%): eDPI {sg["edpi"]:.0f} → '
+                    f'{new * dpi_now:.0f}, {sg["cm"]:.1f} → {flicks.cm360(new, dpi_now):.1f} cm/360. Give it a week, then compare it '
+                    f'in "Sensitivity settings compared".{_e(note)}</div>')
+        else:
+            try_ = f'<div class="co-try">{_e(note.strip())}</div>'
+    elif sg:
+        try_ = f'<div class="co-try">Now: {sg["sens"]:g} at {sg["dpi"]:.0f} DPI · eDPI {sg["edpi"]:.0f} · {sg["cm"]:.1f} cm/360.</div>'
+    elif v in ("high", "low") and not early:
+        try_ = '<p class="desc">Add your mouse DPI and in-game sensitivity under Settings › Mouse to get a value to try.</p>'
+    return (f'<div class="co-h"><span class="pill {head[0]}">{head[1]}</span></div><p>{_e(msg)}</p>{try_}'
+            f'<div class="co-st"><div><b>{p0(sn["over"])}</b><span>overshoot</span></div>'
+            f'<div><b>{p0(sn["under"])}</b><span>undershoot</span></div>'
+            f'<div><b>{p0(sn["clean"])}</b><span>clean</span></div></div>'
+            f'<p class="desc">{n} flicks of 5°+ onto an enemy who wasn\'t moving much on your screen'
+            + (f', at {_e(mh.label(now_set))}' if now_set else "") + '. A value is suggested only for a clear gap over '
+            f'{flicks.SUGGEST_N}+ flicks, never one you already played that went the wrong way.</p>')
+
+
 def sens_card(everything, h) -> str:
     """Every sensitivity / DPI you've used (Settings › Mouse › history), side by side over all your matches."""
     import mouse
@@ -769,38 +845,13 @@ def _coach_tab(cur, everything=None):
         sn = flicks.sensitivity(sens_duels)
         only = (f'<p class="desc">Only matches at your current setting ({_e(mh.label(now_set))}); '
                 f'{other_n} match{"es" if other_n != 1 else ""} at an earlier setting left out.</p>') if other_n else ""
-        if not sn:
-            sens = '<p class="muted">No flick data yet: re-analyse your demos to measure overshoots and undershoots.</p>'
-        elif sn["verdict"] is None:
-            sens = f'<p class="muted">{sn["n"]} measured flicks; needs 15+ for a hint.</p>'
-        else:
-            msg = {"high": ("warning", "Probably too high",
-                            "You overshoot far more than you stop short. Try lowering it 5-10% and give it a week of DM."),
-                   "low": ("warning", "Probably too low",
-                           "You stop short and need a second movement far more than you overshoot. "
-                           "Try raising it 5-10% and give it a week of DM."),
-                   "fits": ("good", "Fits you", "Overshoots and undershoots are balanced: no reason to change it.")}[sn["verdict"]]
-            p0 = lambda v: "—" if v is None else f"{v * 100:.0f}%"
-            sg = flicks.suggest(sn, mouse.get("game_sens"), mouse.get("mouse_dpi"))
-            if sg and sg.get("new_sens"):
-                msg = (msg[0], msg[1], f'You overshoot far more than you stop short.' if sn["verdict"] == "high" else
-                       'You stop short and need a second movement far more than you overshoot.')
-                try_ = (f'<div class="co-try">Try <b>{sg["new_sens"]:g}</b> in game ({"−" if sn["verdict"] == "high" else "+"}'
-                        f'{sg["step"]}%): eDPI {sg["edpi"]:.0f} → {sg["new_edpi"]:.0f}, '
-                        f'{sg["cm"]:.1f} → {sg["new_cm"]:.1f} cm/360. Give it a week of deathmatch, then check again.</div>')
-            elif sg:
-                try_ = (f'<div class="co-try">Now: {sg["sens"]:g} at {sg["dpi"]:.0f} DPI · eDPI {sg["edpi"]:.0f} · '
-                        f'{sg["cm"]:.1f} cm/360.</div>')
-            else:
-                try_ = ('<p class="desc">Add your mouse DPI and in-game sensitivity under Settings › Mouse to get a '
-                        'concrete value to try.</p>' if sn["verdict"] in ("high", "low") else "")
-            sens = (f'<div class="co-h"><span class="pill {msg[0]}">{msg[1]}</span></div><p>{_e(msg[2])}</p>{try_}'
-                    f'<div class="co-st">'
-                    f'<div><b>{p0(sn["over"])}</b><span>overshoot</span></div>'
-                    f'<div><b>{p0(sn["under"])}</b><span>undershoot</span></div>'
-                    f'<div><b>{p0(sn["clean"])}</b><span>clean</span></div></div>'
-                    f'<p class="desc">{sn["n"]} flicks of 5°+ onto an enemy who wasn\'t moving much on your screen. '
-                    f'One change at a time; tiredness and new setups also cause overshoots.</p>')
+        rows_h = []
+        if hist:
+            try:
+                rows_h = mh.compare(sorted(everything or cur, key=lambda x: x["time"]), hist)
+            except Exception:
+                rows_h = []
+        sens = sens_check_html(sn, mouse, now_set, rows_h, flicks)
         sens_c = card("Sensitivity check", sens + only, 6, sub="from overshoots and undershoots in fights")
         sens_hist = sens_card(everything or cur, hist) if hist else ""
         fs = coach.findings(p)

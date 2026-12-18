@@ -63,9 +63,30 @@ def test_sensitivity_verdict():
 
 def test_suggest():
     assert abs(flicks.cm360(1.0, 800) - 51.9) < .1
-    sg = flicks.suggest(dict(verdict="high", over=.4, under=.1), 1.5, 800)
-    assert sg["step"] == 8 and sg["new_sens"] == 1.38 and sg["new_cm"] > sg["cm"]
-    sg = flicks.suggest(dict(verdict="low", over=.05, under=.3), 2.0, 400)
-    assert sg["new_sens"] == 2.12
-    assert "new_sens" not in flicks.suggest(dict(verdict="fits", over=.1, under=.1), 1.0, 800)
+    sg = flicks.suggest(dict(verdict="high", over=.4, under=.1, n=50), 1.5, 800)
+    assert sg["step"] == 6 and sg["new_sens"] == 1.41 and sg["new_cm"] > sg["cm"]
+    sg = flicks.suggest(dict(verdict="low", over=.05, under=.3, n=50), 2.0, 400)
+    assert sg["new_sens"] == 2.1
+    assert "new_sens" not in flicks.suggest(dict(verdict="high", over=.4, under=.1, n=20), 1.5, 800)   # too few flicks
+    assert "new_sens" not in flicks.suggest(dict(verdict="fits", over=.1, under=.1, n=50), 1.0, 800)
     assert flicks.suggest(dict(verdict="high", over=.4, under=.1), None, 800) is None
+
+
+def test_verdict_is_conservative():
+    from types import SimpleNamespace as N
+    mk = lambda o, u, c: [N(flick="over", flick_deg=10)] * o + [N(flick="under", flick_deg=10)] * u + [N(flick="clean", flick_deg=10)] * c
+    assert flicks.sensitivity(mk(5, 2, 13))["verdict"] == "lean_high"     # 25% vs 10%: a lean, not "too high"
+    assert flicks.sensitivity(mk(14, 3, 23))["verdict"] == "high"
+    assert flicks.sensitivity(mk(3, 3, 14))["verdict"] == "fits"
+
+
+def test_history_halves_the_step():
+    import datetime as dt
+    import progress
+    rows = [dict(setting=dict(sens=0.41, dpi=1600), n=13, over=.05, under=.18, cp=3.27, first=dt.datetime(2026, 12, 12), last=dt.datetime(2026, 12, 15)),
+            dict(setting=dict(sens=0.43, dpi=1600), n=13, over=.25, under=.10, cp=2.74, first=dt.datetime(2026, 12, 15), last=dt.datetime(2026, 12, 18))]
+    sn = dict(verdict="high", over=.35, under=.08, clean=.57, n=45)
+    html = progress.sens_check_html(sn, {}, dict(sens=0.43, dpi=1600), rows, flicks)
+    assert "Try <b>0.42</b>" in html and "You played 0.41" in html
+    html = progress.sens_check_html(dict(sn, verdict="lean_high", over=.25, under=.10, n=20), {}, dict(sens=0.43, dpi=1600), rows, flicks)
+    assert "Try" not in html and "Slight lean" in html
