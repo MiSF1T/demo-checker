@@ -76,6 +76,9 @@ def classify(duels, view, s) -> None:
             d.flick = "clean"
 
 
+SUGGEST_N = 40           # flicks needed before a concrete number is suggested
+
+
 def sensitivity(duels, min_n: int = 15) -> dict | None:
     """Overshoot vs undershoot over many flicks -> a hint, never a number."""
     fl = [d for d in duels if getattr(d, "flick", "") in ("clean", "over", "under")]
@@ -85,11 +88,17 @@ def sensitivity(duels, min_n: int = 15) -> dict | None:
     over = sum(d.flick == "over" for d in fl) / n
     under = sum(d.flick == "under" for d in fl) / n
     big = [d for d in fl if (d.flick_deg or 0) >= 15]
-    verdict = "fits"
-    if over >= .25 and over >= 2 * under:
+    # conservative on purpose: a few flicks either way flip a small sample, and tension or tiredness
+    # also cause overshoots. Clear = big, lopsided gap; lean = a noticeable gap that isn't a reason to change yet.
+    verdict, gap = "fits", over - under
+    if over >= .30 and over >= 2.5 * max(under, .01) and gap >= .15:
         verdict = "high"
-    elif under >= .25 and under >= 2 * over:
+    elif under >= .30 and under >= 2.5 * max(over, .01) and -gap >= .15:
         verdict = "low"
+    elif gap >= .10:
+        verdict = "lean_high"
+    elif -gap >= .10:
+        verdict = "lean_low"
     rate = lambda xs, k: (sum(d.flick == k for d in xs) / len(xs)) if xs else None
     return dict(n=n, over=over, under=under, clean=1 - over - under, verdict=verdict,
                 big_n=len(big), big_over=rate(big, "over"), big_under=rate(big, "under"))
@@ -101,13 +110,13 @@ def cm360(sens: float, dpi: float) -> float:
 
 
 def suggest(sn: dict | None, sens: float | None, dpi: float | None) -> dict | None:
-    """Turn the verdict into a sensitivity to try: 5-10% in the direction the flicks point, bigger when it's lopsided."""
+    """Turn a clear verdict (40+ flicks) into a sensitivity to try: 3-8% in the direction the flicks point."""
     if not sens or not dpi:
         return None
     out = dict(sens=sens, dpi=dpi, edpi=sens * dpi, cm=cm360(sens, dpi))
-    if not sn or sn.get("verdict") not in ("high", "low"):
+    if not sn or sn.get("verdict") not in ("high", "low") or sn.get("n", 0) < SUGGEST_N:
         return out
-    step = min(10, max(5, round(abs(sn["over"] - sn["under"]) * 25)))
+    step = min(8, max(3, round(abs(sn["over"] - sn["under"]) * 20)))
     f = 1 - step / 100 if sn["verdict"] == "high" else 1 + step / 100
     new = round(sens * f, 2)
     out.update(step=step, new_sens=new, new_edpi=new * dpi, new_cm=cm360(new, dpi))
