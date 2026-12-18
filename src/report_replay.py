@@ -23,8 +23,8 @@ Grenades fly along their real path (dashed line in the thrower's team colour) wi
   <button type="button" id="rp-prev" aria-label="Previous round">◀</button>
   <button type="button" id="rp-play" class="primary">Play</button>
   <button type="button" id="rp-next" aria-label="Next round">▶</button>
-  <select id="rp-speed" aria-label="Speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option>
-   <option value="2">2×</option><option value="4">4×</option></select>
+  <select id="rp-speed" aria-label="Speed"><option value="1" selected>1×</option><option value="1.2">1.2×</option>
+   <option value="1.5">1.5×</option><option value="2">2×</option></select>
   <label class="chk"><input type="checkbox" id="rp-auto" checked> next round</label>
   <label class="chk"><input type="checkbox" id="rp-names" checked> names</label>
   <label class="chk"><input type="checkbox" id="rp-nades" checked> grenades</label>
