@@ -14,8 +14,8 @@ def replay_section(data: dict | None, part: str = "all") -> str:
     layer_btn = ('<button type="button" id="rp-layer" aria-pressed="false">Lower level</button>'
                  if data["radar"].get("lower_img") else "")
     replay_html = f"""
-<p class="desc">Top-down replay of every round, 8 frames per second. Click the map to play or pause; with <i>next round</i> ticked it carries on into the next round. Your dot has the white ring and view cone.
-Markers under the timeline: kills (grey), your hesitations/freezes (amber) and your grenades (small, coloured).
+<p class="desc">Top-down replay of every round, 8 frames per second. Click the map to play or pause, or hold the left mouse button on it to play at 1.5× while held; with <i>next round</i> ticked it carries on into the next round. Your dot has the white ring and view cone.
+Markers under the timeline: deaths (orange = a T died, blue = a CT died), your hesitations/freezes (amber dots) and your grenades (small, coloured).
 Grenades fly along their real path (dashed line in the thrower's team colour) with an icon for each type; smokes become a grey cloud and fires burn for their duration, flashes and HEs pop briefly. {src}</p>
 <div class="rp">
  <div class="rp-bar">
@@ -23,8 +23,8 @@ Grenades fly along their real path (dashed line in the thrower's team colour) wi
   <button type="button" id="rp-prev" aria-label="Previous round">◀</button>
   <button type="button" id="rp-play" class="primary">Play</button>
   <button type="button" id="rp-next" aria-label="Next round">▶</button>
-  <select id="rp-speed" aria-label="Speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option>
-   <option value="2">2×</option><option value="4">4×</option></select>
+  <select id="rp-speed" aria-label="Speed"><option value="1" selected>1×</option><option value="1.2">1.2×</option>
+   <option value="1.5">1.5×</option><option value="2">2×</option></select>
   <label class="chk"><input type="checkbox" id="rp-auto" checked> next round</label>
   <label class="chk"><input type="checkbox" id="rp-names" checked> names</label>
   <label class="chk"><input type="checkbox" id="rp-nades" checked> grenades</label>
@@ -44,6 +44,7 @@ Grenades fly along their real path (dashed line in the thrower's team colour) wi
   <span><i class="ni he"></i>HE</span><span><i class="ni molotov"></i>molotov</span>
   <span><i class="fl"></i>flashed (ring = blind time left, full ring 5 s)</span>
   <span><i class="ln"></i>grenade flight (team colour)</span>
+  <span><i class="bm"></i>planted bomb (seconds left)</span><span><i class="hpd"></i>health: how full the dot is</span><span>kill feed: top right, rows with you outlined red</span>
  </div>
 </div>
 
@@ -91,6 +92,9 @@ const NIMG = {{}};                 // game grenade icons for the map, when downl
 Object.entries({{smoke: 'smokegrenade', flash: 'flashbang', he: 'hegrenade', molotov: 'molotov', incendiary: 'incgrenade', decoy: 'decoy'}})
   .forEach(([k, f]) => {{ const src = (D.icons || {{}})[f]; if (!src) return; const im = new Image();
     im.onload = () => {{ NIMG[k] = im; draw(); }}; im.src = src; }});
+const WIMG = {{}};                 // weapon / C4 icons for the kill feed and the planted bomb
+new Set([...D.rounds.flatMap(r => r.kills.map(k => k.wi).filter(Boolean)), 'c4']).forEach(n => {{
+  const src = (D.icons || {{}})[n]; if (!src) return; const im = new Image(); im.onload = () => {{ WIMG[n] = im; draw(); }}; im.src = src; }});
 function loadImg(src, i) {{ if (!src) return; const im = new Image(); im.onload = () => {{ imgs[i] = im; draw(); drawKD(); drawUT(); }}; im.src = src; }}
 loadImg(R0.img, 0); loadImg(R0.lower_img, 1);
 
@@ -111,9 +115,15 @@ function setRound(i, at) {{
   const add = (tick, cls, tip) => {{ const m = document.createElement('i'); m.className = cls;
     m.style.left = (100 * (tick - R.t0) / (R.t1 - R.t0)) + '%'; m.title = tip; m.onclick = () => seek(tick - TPS);
     marks.appendChild(m); }};
-  R.kills.forEach(k => add(k.tick, 'mk', (D.players[k.a]?.name ?? '?') + ' killed ' + (D.players[k.v]?.name ?? '?')));
+  const tm = {{}}; R.players.forEach(p => tm[p.i] = p.t);    // death marks in the colour of who died
+  R.kills.forEach(k => add(k.tick, 'mk' + (tm[k.v] === 2 ? ' t' : tm[k.v] === 3 ? ' ct' : ''),
+    (D.players[k.a]?.name ?? '?') + ' killed ' + (D.players[k.v]?.name ?? '?') + (tm[k.v] === 2 ? ' (T died)' : tm[k.v] === 3 ? ' (CT died)' : '')));
   R.flagged.forEach(f => add(f.tick, 'mf', f.kind + (f.ms != null ? ' ' + f.ms + ' ms' : '')));
   (R.nades || []).filter(g => g.me).forEach(g => add(g.t, 'mn ' + g.k, 'your ' + g.k));
+  const B = R.bomb || {{}};
+  if (B.plant) add(B.plant.t, 'mb', 'bomb planted' + (B.plant.site ? ' at ' + B.plant.site : '') + (D.players[B.plant.i] ? ' by ' + D.players[B.plant.i].name : ''));
+  if (B.defuse) add(B.defuse.t, 'md', 'bomb defused' + (D.players[B.defuse.i] ? ' by ' + D.players[B.defuse.i].name : ''));
+  if (B.explode) add(B.explode, 'mx', 'bomb exploded');
   renderBuy(); markScore(); draw();
 }}
 const buyEl = document.getElementById('rp-buy'), autoChk = document.getElementById('rp-auto');
@@ -207,7 +217,7 @@ function renderBuy() {{
         const wcls = r.gun ? (r.gc || 'rifle') : 'pistol', wname = r.gun || r.pistol || '', wfile = r.gun ? r.gi : r.pi;
         const wicon = wfile && GI[wfile];
         return `<div class="br${{P.me ? ' me' : ''}}" data-i="${{r.i}}" title="${{esc(P.name)}}: ${{money(r.eq)}} equipment, ${{money(r.m)}} left">
-          <span class="bn">${{esc(P.name || '?')}}</span>
+          <span class="bn"><span class="bnn">${{esc(P.name || '?')}}</span><span class="bhp" hidden><span class="bt-tr"><i></i></span><b></b></span></span>
           <span class="bw" title="${{esc(wname)}}">${{!wname ? '—' : wicon ? `<img class="wimg ${{wcls}}" src="${{GI[wfile]}}" alt="${{esc(wname)}}">`
             : `<span class="wi ${{wcls}}">${{ICON[wcls]}}</span><span class="wn">${{esc(wname)}}</span>`}}</span>
           <span class="bg">${{nades}}</span><span class="ba">${{arm}}</span>${{kit}}<span class="be">${{money(r.eq)}}</span></div>`;
@@ -218,8 +228,23 @@ function renderBuy() {{
 function deadBuy() {{
   if (!buyEl) return;
   const R = D.rounds[ri], dead = new Set(R.kills.filter(k => k.tick <= t).map(k => k.v));
-  buyEl.querySelectorAll('.br').forEach(el => el.classList.toggle('dead', dead.has(+el.dataset.i)));
+  buyEl.querySelectorAll('.br').forEach(el => {{
+    el.classList.toggle('dead', dead.has(+el.dataset.i));
+    const hp = hpAt(R, +el.dataset.i), c = el.querySelector('.bhp');
+    if (!c) return;
+    c.hidden = hp == null; if (hp == null) return;
+    const bar = c.querySelector('i'), num = c.querySelector('b');
+    bar.style.width = hp + '%'; bar.style.background = hpCol(hp); num.textContent = hp;
+  }});
 }}
+// health left at the current moment (null when the report has no health data: analysed before it was stored)
+function hpAt(R, i) {{
+  if (!R.hp) return null;
+  if (R.kills.some(k => k.v === i && k.tick <= t)) return 0;
+  let v = 100; for (const [tk, h] of (R.hp[i] || [])) {{ if (tk > t) break; v = h; }}
+  return v;
+}}
+const hpCol = v => v > 60 ? '#5fe07a' : v > 25 ? '#f3c969' : '#ff6b5b';
 function seek(tick) {{ const R = D.rounds[ri]; t = Math.max(R.t0, Math.min(R.t1, tick)); scrub.value = t; draw(); deadBuy(); liveScore(); }}
 window.rpJump = tick => {{
   const i = D.rounds.findIndex(r => tick >= r.t0 && tick <= r.t1);
@@ -350,6 +375,7 @@ function draw() {{
       cx.restore();
     }});
   }}
+  drawBomb(R, tc, ctc);
   let alive = {{2: 0, 3: 0}};
   R.players.forEach(p => {{
     const x = lerp(p.x[i], p.x[j], f), y = lerp(p.y[i], p.y[j], f), a = lerpAng(p.a[i], p.a[j], f) * Math.PI / 180;
@@ -379,7 +405,13 @@ function draw() {{
     cx.lineTo(x + dx * (me ? 22 : 15) * K, y + dy * (me ? 22 : 15) * K); cx.stroke();
     const r = (me ? 9 : 7) * K;
     cx.beginPath(); cx.arc(x, y, r + (me ? 3 : 2) * K, 0, 7); cx.fillStyle = me ? (imgs[0] ? '#ffffff' : css('--text-primary')) : ring; cx.fill();
-    cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fillStyle = col; cx.fill();
+    const hp = hpAt(R, p.i);
+    if (hp != null && hp < 100) {{               // health = how full the dot is: team colour up to the health left
+      cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fillStyle = 'rgba(10,14,22,.9)'; cx.fill();
+      cx.save(); cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.clip();
+      cx.fillStyle = col; cx.fillRect(x - r, y + r - 2 * r * hp / 100, 2 * r, 2 * r * hp / 100); cx.restore();
+      cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.strokeStyle = col; cx.lineWidth = 1.2 * K; cx.stroke();
+    }} else {{ cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fillStyle = col; cx.fill(); }}
     if (namesChk.checked) {{ cx.font = `${{(me ? 15 : 13) * K}}px system-ui,sans-serif`; cx.lineWidth = 3 * K;
       cx.strokeStyle = 'rgba(0,0,0,.7)'; cx.fillStyle = '#fff'; const nm = D.players[p.i].name.slice(0, 14);
       cx.strokeText(nm, x + 12 * K, y - 10 * K); cx.fillText(nm, x + 12 * K, y - 10 * K); }}
@@ -394,9 +426,118 @@ function draw() {{
       cx.font = `600 ${{18 * K}}px system-ui,sans-serif`; const w = cx.measureText(label).width + 16 * K;
       cx.fillStyle = css('--warning'); cx.beginPath(); cx.roundRect(x - w / 2, y + 18 * K, w, 28 * K, 6 * K); cx.fill();
       cx.fillStyle = '#191919'; cx.fillText(label, x - w / 2 + 8 * K, y + 38 * K); }} }}
-  const secs = Math.max(0, (t - R.freeze_end) / TPS), post = t > R.end;
-  clock.textContent = (post ? 'round over · ' : '') + Math.floor(secs / 60) + ':' + String(Math.floor(secs % 60)).padStart(2, '0')
-    + `   T ${{alive[2]}} v ${{alive[3]}} CT`;
+  killFeed(R, tc, ctc);
+  const g = gameClock(R);
+  roundHud(R, g, alive, tc, ctc);
+  clock.textContent = g.txt + `   T ${{alive[2]}} v ${{alive[3]}} CT`;
+}}
+// the in-game round clock: freeze time, then 1:55 counting down; after the plant the bomb's 40 s replace it
+const ROUND_S = 115, BOMB_S = 40;
+function gameClock(R) {{
+  const B = R.bomb || {{}}, mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  if (t > R.end) return {{txt: 'round over', kind: 'over'}};
+  if (t < R.freeze_end) return {{txt: mmss(Math.ceil((R.freeze_end - t) / TPS)), kind: 'freeze'}};
+  const planted = B.plant && t >= B.plant.t, gone = (B.defuse && t >= B.defuse.t) || (B.explode && t >= B.explode);
+  if (planted && !gone) {{ const left = Math.max(0, BOMB_S - (t - B.plant.t) / TPS); return {{txt: left.toFixed(left < 10 ? 1 : 0), kind: 'bomb', left}}; }}
+  const left = Math.max(0, ROUND_S - (t - R.freeze_end) / TPS);
+  return {{txt: mmss(Math.ceil(left)), kind: left <= 10 ? 'low' : 'round', left}};
+}}
+// round HUD at the top of the map, like in game: Ts alive · clock · CTs alive
+function roundHud(R, g, alive, tc, ctc) {{
+  const w = 230 * K, h = 46 * K, x = R0.width / 2 - w / 2, y = 10 * K;
+  cx.save();
+  cx.fillStyle = 'rgba(8,12,20,.82)'; cx.beginPath(); cx.roundRect(x, y, w, h, 8 * K); cx.fill();
+  cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  cx.font = `700 ${{24 * K}}px system-ui,sans-serif`;
+  cx.fillStyle = tc; cx.fillText(alive[2], x + 26 * K, y + h / 2 + 1);
+  cx.fillStyle = ctc; cx.fillText(alive[3], x + w - 26 * K, y + h / 2 + 1);
+  cx.font = `600 ${{10 * K}}px system-ui,sans-serif`; cx.globalAlpha = .75;
+  cx.fillStyle = tc; cx.fillText('T', x + 26 * K, y + h - 7 * K); cx.fillStyle = ctc; cx.fillText('CT', x + w - 26 * K, y + h - 7 * K);
+  cx.globalAlpha = 1;
+  const col = g.kind === 'bomb' ? '#ff4d42' : g.kind === 'low' ? '#ffb84d' : g.kind === 'freeze' ? '#9fc3ff' : g.kind === 'over' ? '#9aa6b2' : '#ffffff';
+  if (g.kind === 'bomb') {{
+    const im = WIMG.c4, ih = 20 * K, iw = im ? ih * im.width / Math.max(1, im.height) : 0;
+    cx.font = `700 ${{26 * K}}px system-ui,sans-serif`;
+    const tw = cx.measureText(g.txt).width, x0 = R0.width / 2 - (iw + 8 * K + tw) / 2;
+    if (im) cx.drawImage(im, x0, y + (h - ih) / 2, iw, ih);
+    cx.fillStyle = col; cx.textAlign = 'left'; cx.fillText(g.txt, x0 + iw + 8 * K, y + h / 2 + 1);
+  }} else {{
+    cx.font = `700 ${{(g.kind === 'over' ? 17 : 26) * K}}px system-ui,sans-serif`;
+    cx.fillStyle = col; cx.fillText(g.txt, R0.width / 2, y + h / 2 + 1);
+  }}
+  cx.restore();
+}}
+// planted bomb: C4 on the spot with a pulsing ring and the time left; blue when defused, a blast when it goes off
+function drawBomb(R, tc, ctc) {{
+  const B = R.bomb; if (!B || !B.plant || !B.plant.p || t < B.plant.t) return;
+  const [x, y] = B.plant.p, end = B.defuse ? B.defuse.t : B.explode || R.t1;
+  if (B.explode && t >= B.explode) {{
+    const f = (t - B.explode) / (2 * TPS); if (f > 1) return;
+    cx.save(); cx.globalAlpha = 1 - f;
+    const g = cx.createRadialGradient(x, y, 0, x, y, 150 * K * (0.4 + f));
+    g.addColorStop(0, '#fff3c0'); g.addColorStop(0.35, '#ff9a2e'); g.addColorStop(1, 'rgba(200,40,10,0)');
+    cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, 150 * K * (0.4 + f), 0, 7); cx.fill(); cx.restore(); return;
+  }}
+  const defused = B.defuse && t >= B.defuse.t;
+  if (defused && t > B.defuse.t + 4 * TPS) return;
+  const col = defused ? ctc : '#ff3b30', pulse = defused ? 0 : (Math.sin((t - B.plant.t) / TPS * Math.PI * 2 * (1 + (t - B.plant.t) / (40 * TPS))) + 1) / 2;
+  cx.save();
+  cx.beginPath(); cx.arc(x, y, (16 + 8 * pulse) * K, 0, 7); cx.strokeStyle = col; cx.globalAlpha = defused ? 0.9 : 0.35 + 0.5 * pulse;
+  cx.lineWidth = 3 * K; cx.stroke(); cx.globalAlpha = 1;
+  cx.beginPath(); cx.arc(x, y, 13 * K, 0, 7); cx.fillStyle = 'rgba(10,16,26,.9)'; cx.fill();
+  const im = WIMG.c4;
+  if (im) {{ const h = 15 * K, w = h * im.width / Math.max(1, im.height); cx.drawImage(im, x - w / 2, y - h / 2, w, h); }}
+  else {{ cx.fillStyle = col; cx.fillRect(x - 7 * K, y - 5 * K, 14 * K, 10 * K); }}
+  const lab = defused ? 'defused' : Math.max(0, 40 - (t - B.plant.t) / TPS).toFixed(0) + ' s';
+  cx.font = `700 ${{13 * K}}px system-ui,sans-serif`; cx.lineWidth = 3 * K; cx.strokeStyle = 'rgba(0,0,0,.75)'; cx.fillStyle = defused ? '#cfe3ff' : '#ffd0cc';
+  cx.textAlign = 'center'; cx.strokeText(lab, x, y - 22 * K); cx.fillText(lab, x, y - 22 * K);
+  cx.restore();
+}}
+// kill feed, top right of the map like in game: the last 6 s, newest at the bottom; rows with you are outlined red
+function killFeed(R, tc, ctc) {{
+  const team = {{}}; R.players.forEach(p => team[p.i] = p.t);
+  const rows = R.kills.filter(k => t >= k.tick && t - k.tick <= 6 * TPS).map(k => ({{tick: k.tick, k}}));
+  const B = R.bomb || {{}};
+  if (B.plant && t >= B.plant.t && t - B.plant.t <= 6 * TPS) rows.push({{tick: B.plant.t, ev: 'plant', i: B.plant.i, site: B.plant.site}});
+  if (B.defuse && t >= B.defuse.t && t - B.defuse.t <= 6 * TPS) rows.push({{tick: B.defuse.t, ev: 'defuse', i: B.defuse.i}});
+  if (B.explode && t >= B.explode && t - B.explode <= 6 * TPS) rows.push({{tick: B.explode, ev: 'explode'}});
+  rows.sort((a, b) => a.tick - b.tick);
+  const show = rows.slice(-6); if (!show.length) return;
+  const fs = 14 * K, h = 26 * K, gap = 4 * K, pad = 8 * K, right = R0.width - 12 * K;
+  cx.save(); cx.font = `600 ${{fs}}px system-ui,sans-serif`; cx.textBaseline = 'middle';
+  show.forEach((r, n) => {{
+    const y = 12 * K + n * (h + gap), age = (t - r.tick) / TPS, a = age > 5 ? Math.max(0, 6 - age) : 1;
+    const parts = [];                                   // [text, colour] or [image, w] pieces, left to right
+    const nm = i => (D.players[i]?.name || '?').slice(0, 16), col = i => team[i] === 2 ? tc : team[i] === 3 ? ctc : '#ddd';
+    let me = false;
+    if (r.k) {{
+      const k = r.k; me = D.players[k.a]?.me || D.players[k.v]?.me;
+      if (k.a != null && k.a !== k.v) parts.push(['t', nm(k.a), col(k.a)]);
+      const im = k.wi && WIMG[k.wi];
+      parts.push(im ? ['i', im] : ['t', (k.w || '').replace(/_/g, ' ') || '✕', '#eee']);
+      if (k.hs) parts.push(['hs']);
+      parts.push(['t', nm(k.v), col(k.v)]);
+    }} else if (r.ev === 'plant') {{ me = D.players[r.i]?.me; parts.push(['t', nm(r.i), col(r.i)], ['t', 'planted the bomb' + (r.site ? ' · ' + r.site : ''), '#ffb3ad']); }}
+    else if (r.ev === 'defuse') {{ me = D.players[r.i]?.me; parts.push(['t', nm(r.i), col(r.i)], ['t', 'defused the bomb', '#cfe3ff']); }}
+    else parts.push(['t', 'Bomb exploded', '#ffb070']);
+    const ih = 15 * K, sp = 7 * K;
+    const width = p => p[0] === 't' ? cx.measureText(p[1]).width : p[0] === 'i' ? ih * p[1].width / Math.max(1, p[1].height) : 14 * K;
+    const total = parts.reduce((s, p) => s + width(p), 0) + sp * (parts.length - 1) + pad * 2;
+    let x = right - total;
+    cx.globalAlpha = a;
+    cx.fillStyle = 'rgba(8,12,20,.78)'; cx.beginPath(); cx.roundRect(x, y, total, h, 4 * K); cx.fill();
+    if (me) {{ cx.strokeStyle = '#e0453a'; cx.lineWidth = 2 * K; cx.stroke(); }}
+    x += pad;
+    parts.forEach(p => {{
+      const w = width(p);
+      if (p[0] === 't') {{ cx.fillStyle = p[2]; cx.fillText(p[1], x, y + h / 2 + 1); }}
+      else if (p[0] === 'i') cx.drawImage(p[1], x, y + (h - ih) / 2, w, ih);
+      else {{ cx.strokeStyle = '#ff6b5b'; cx.lineWidth = 1.6 * K; cx.beginPath(); cx.arc(x + 7 * K, y + h / 2, 5 * K, 0, 7); cx.stroke();
+        cx.beginPath(); cx.arc(x + 7 * K, y + h / 2, 1.6 * K, 0, 7); cx.fillStyle = '#ff6b5b'; cx.fill(); }}
+      x += w + sp;
+    }});
+  }});
+  cx.restore();
 }}
 
 function drawKD() {{
@@ -462,7 +603,7 @@ kd.addEventListener('click', e => {{
 }});
 
 function loop(ts) {{
-  if (playing) {{ const R = D.rounds[ri]; t += (ts - last) / 1000 * TPS * parseFloat(speedSel.value);
+  if (playing) {{ const R = D.rounds[ri]; t += (ts - last) / 1000 * TPS * (boost || parseFloat(speedSel.value));
     if (t >= R.t1) {{
       if (autoChk && autoChk.checked && ri < D.rounds.length - 1) {{ setRound(ri + 1); }}
       else {{ t = R.t1; playing = false; playBtn.textContent = 'Play'; }}
@@ -473,8 +614,27 @@ function loop(ts) {{
 playBtn.onclick = () => {{ const R = D.rounds[ri]; if (t >= R.t1) t = R.t0; playing = !playing; playBtn.textContent = playing ? 'Pause' : 'Play'; }};
 scrub.oninput = () => {{ t = +scrub.value; draw(); deadBuy(); liveScore(); }};
 const pp = document.getElementById('rp-pp');
-cv.addEventListener('click', () => {{ playBtn.click();
-  pp.textContent = playing ? '▶' : '❚❚'; pp.classList.remove('show'); void pp.offsetWidth; pp.classList.add('show'); }});
+// click = play / pause; hold the left button (or a finger) on the map = play at 1.5x while held
+let boost = null, holdT = null, held = false, wasPlaying = false;
+const flashPP = txt => {{ pp.textContent = txt; pp.classList.remove('show', 'hold'); void pp.offsetWidth; pp.classList.add('show'); }};
+cv.addEventListener('pointerdown', e => {{
+  if (e.button !== 0) return;
+  holdT = setTimeout(() => {{
+    held = true; wasPlaying = playing; boost = 1.5;
+    const R = D.rounds[ri]; if (t >= R.t1) t = R.t0;
+    playing = true; playBtn.textContent = 'Pause';
+    pp.textContent = '1.5× ▶▶'; pp.classList.remove('show'); pp.classList.add('hold');
+  }}, 250);
+}});
+const release = () => {{
+  clearTimeout(holdT); holdT = null;
+  if (!held) return;
+  boost = null; playing = wasPlaying; playBtn.textContent = playing ? 'Pause' : 'Play'; pp.classList.remove('hold');
+  setTimeout(() => {{ held = false; }}, 0);                 // swallow the click that ends the hold
+}};
+['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => cv.addEventListener(ev, release));
+cv.addEventListener('contextmenu', e => {{ if (held) e.preventDefault(); }});
+cv.addEventListener('click', () => {{ if (held) return; playBtn.click(); flashPP(playing ? '▶' : '❚❚'); }});
 sel.onchange = () => setRound(+sel.value);
 document.getElementById('rp-prev').onclick = () => setRound(ri - 1);
 document.getElementById('rp-next').onclick = () => setRound(ri + 1);
@@ -499,12 +659,15 @@ REPLAY_CSS = """
 .rp-bar select,.rp-bar button{font:inherit;font-size:14px;padding:5px 10px;border-radius:8px;border:1px solid var(--border);
 background:var(--surface-2);color:var(--text-primary);cursor:pointer}
 .rp-bar button.primary{background:var(--text-primary);color:var(--surface-1);min-width:70px}
-.chk{font-size:14px;color:var(--text-secondary)} .clock{margin-left:auto;font-variant-numeric:tabular-nums;font-size:14px}
+.chk{font-size:14px;color:var(--text-secondary)} .clock{margin-left:auto;font-variant-numeric:tabular-nums;font-size:17px;font-weight:600;color:var(--text-primary)}
 .rp-time{position:relative;margin-bottom:14px} .rp-time input{width:100%}
+.legend .hpd{display:inline-block;width:11px;height:11px;border-radius:50%;border:1.5px solid var(--series-1);background:linear-gradient(0deg,var(--series-1) 40%,transparent 40%);vertical-align:middle;margin-right:4px}
+.legend .bm{display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid #ff3b30;vertical-align:middle;margin-right:4px}
 .marks{position:relative;height:10px} .marks i{position:absolute;top:0;width:3px;height:10px;margin-left:-1px;border-radius:2px;cursor:pointer}
-.marks .mk{background:var(--text-secondary)} .marks .mf{background:var(--warning);width:5px;margin-left:-2px}
+.marks .mk{background:var(--text-secondary)} .marks .mk.t{background:var(--series-2)} .marks .mk.ct{background:var(--series-1)} .marks .mf{background:var(--warning);width:7px;height:7px;top:1.5px;margin-left:-3.5px;border-radius:50%;box-shadow:0 0 0 1.5px #0b1322}
 .marks .mn{height:6px;top:4px} .marks .mn.smoke{background:#c9d3dd} .marks .mn.flash{background:#fff6b0}
-.marks .mn.he{background:var(--critical)} .marks .mn.molotov{background:var(--series-2)}
+.marks .mb{background:#ff3b30;width:5px;margin-left:-2px} .marks .md{background:var(--series-1);width:5px;margin-left:-2px}
+.marks .mx{background:#ff9a2e;width:5px;margin-left:-2px} .marks .mn.he{background:var(--critical)} .marks .mn.molotov{background:var(--series-2)}
 .ni{display:inline-block;width:14px;height:14px;border-radius:50%;background:#0a101a;border:2px solid #8fa3b5;position:relative}
 .ni::after{content:"";position:absolute;inset:3px;border-radius:2px}
 .ni.smoke::after{background:#b9c4cf} .ni.flash::after{background:linear-gradient(#f3d23c 30%,#f4f6f8 30%);left:4.5px;right:4.5px}
@@ -528,6 +691,8 @@ background:var(--surface-2);color:var(--text-primary);cursor:pointer}
 .rp-pp{position:absolute;left:50%;top:50%;width:76px;height:76px;margin:-38px 0 0 -38px;display:grid;place-items:center;
  font-size:28px;color:#fff;background:rgba(8,14,22,.6);border-radius:50%;opacity:0;pointer-events:none}
 .rp-pp.show{animation:rpPop .6s ease-out}
+.rp-pp.hold{opacity:1;width:auto;height:auto;padding:8px 16px;margin:0;top:16px;left:16px;border-radius:999px;font-size:15px;font-weight:600;
+ background:rgba(8,14,22,.8);border:1px solid rgba(255,255,255,.25)}
 @keyframes rpPop{0%{opacity:.95;transform:scale(.85)}100%{opacity:0;transform:scale(1.15)}}
 .buy{display:flex;flex-direction:column;gap:14px;text-align:left;margin-top:10px}
 .bt .bh{display:flex;align-items:center;gap:8px;padding-bottom:6px;margin-bottom:4px;border-bottom:1px solid var(--border);font-size:13px}
@@ -535,7 +700,11 @@ background:var(--surface-2);color:var(--text-primary);cursor:pointer}
 .br{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) 52px 34px 16px 54px;gap:8px;align-items:center;padding:5px 0;font-size:13px;
  border-bottom:1px solid rgba(255,255,255,.04)}
 .br .bn,.br .bw{justify-self:start;text-align:left;min-width:0}
-.br .bn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#e6eef4;max-width:100%} .br.me .bn{font-weight:700;color:#fff}
+.br .bn{color:#e6eef4;max-width:100%;display:flex;flex-direction:column;gap:3px} .br.me .bn{font-weight:700;color:#fff}
+.br .bnn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.br .bhp{display:flex;align-items:center;gap:6px} .br .bhp[hidden]{display:none}
+.br .bt-tr{width:64px;height:4px;border-radius:2px;background:rgba(255,255,255,.1);overflow:hidden} .br .bt-tr i{display:block;height:100%;border-radius:2px}
+.br .bhp b{font-size:11px;font-weight:600;color:var(--text-secondary);font-variant-numeric:tabular-nums}
 .br .bw{display:flex;align-items:center;gap:6px;color:#cfdbe4;max-width:100%}
 .br .wi{flex:none;display:inline-flex;width:40px;height:14px;color:#eef3f7} .br .wi.pistol{color:#b7c3ce}
 .br .wi svg{width:100%;height:100%;fill:currentColor}

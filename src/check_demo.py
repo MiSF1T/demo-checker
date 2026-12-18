@@ -333,7 +333,7 @@ def analyse_one(dem: Path, cfg: dict, s: Settings, args, out_dir: Path, load_dem
             print("  (no radar image for this map; the 2D review will use a traced map outline)")
         replay = build_replay(ticks, view, m["rounds_list"], deaths, fires, duels, radar, s,
                               grenades=events.get("grenades"), paths=events.get("grenade_paths"),
-                              buys=events.get("buys"), blinds=events.get("player_blind"))
+                              buys=events.get("buys"), blinds=events.get("player_blind"), events=events, hurts=hurts)
     html_path = folder / "report.html"
     save_replay(folder, replay)
     html_path.write_text(render(dict(meta, folder=str(folder)), m, duels, replay, profile), encoding="utf-8")
@@ -356,7 +356,7 @@ def analyse_one(dem: Path, cfg: dict, s: Settings, args, out_dir: Path, load_dem
 
 # Bump only when analysis reads something new from the demo that reports need (not for page changes:
 # those are RENDER_VERSION in report_html and re-render from saved data).
-ANALYSIS_VERSION = 6
+ANALYSIS_VERSION = 7
 
 
 def _peeks(duels, view, ticks, hurts, events, s):
@@ -437,7 +437,7 @@ def member_report(sid, folder, meta, m, ticks, fires, hurts, deaths, events, s, 
         radar = get_radar(meta["map"], allow_download=not args.offline)
         replay = build_replay(ticks, view, mm["rounds_list"], deaths, fires, duels, radar, s,
                               grenades=events.get("grenades"), paths=events.get("grenade_paths"),
-                              buys=events.get("buys"), blinds=events.get("player_blind"))
+                              buys=events.get("buys"), blinds=events.get("player_blind"), events=events, hurts=hurts)
     save_replay(folder, replay)
     (folder / "report.html").write_text(render(dict(meta, folder=str(folder)), mm, duels, replay, profile), encoding="utf-8")
 

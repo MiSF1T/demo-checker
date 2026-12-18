@@ -95,6 +95,7 @@ def load_demo(path: str, with_events: bool = False):
                           "attacker": _sid(_col(h, "attacker_steamid")),
                           "victim": _sid(_col(h, "user_steamid")),
                           "dmg": pd.to_numeric(_col(h, "dmg_health"), errors="coerce").fillna(0),
+                          "health": pd.to_numeric(_col(h, "health", default=float("nan")), errors="coerce"),   # left after the hit
                           "weapon": _col(h, "weapon", default=""),
                           "hitgroup": _col(h, "hitgroup", default="")})
 
