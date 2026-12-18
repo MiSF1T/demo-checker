@@ -15,7 +15,7 @@ def replay_section(data: dict | None, part: str = "all") -> str:
                  if data["radar"].get("lower_img") else "")
     replay_html = f"""
 <p class="desc">Top-down replay of every round, 8 frames per second. Click the map to play or pause, or hold the left mouse button on it to play at 1.5× while held; with <i>next round</i> ticked it carries on into the next round. Your dot has the white ring and view cone.
-Markers under the timeline: kills (grey), your hesitations/freezes (amber) and your grenades (small, coloured).
+Markers under the timeline: deaths (orange = a T died, blue = a CT died), your hesitations/freezes (amber dots) and your grenades (small, coloured).
 Grenades fly along their real path (dashed line in the thrower's team colour) with an icon for each type; smokes become a grey cloud and fires burn for their duration, flashes and HEs pop briefly. {src}</p>
 <div class="rp">
  <div class="rp-bar">
@@ -115,7 +115,9 @@ function setRound(i, at) {{
   const add = (tick, cls, tip) => {{ const m = document.createElement('i'); m.className = cls;
     m.style.left = (100 * (tick - R.t0) / (R.t1 - R.t0)) + '%'; m.title = tip; m.onclick = () => seek(tick - TPS);
     marks.appendChild(m); }};
-  R.kills.forEach(k => add(k.tick, 'mk', (D.players[k.a]?.name ?? '?') + ' killed ' + (D.players[k.v]?.name ?? '?')));
+  const tm = {{}}; R.players.forEach(p => tm[p.i] = p.t);    // death marks in the colour of who died
+  R.kills.forEach(k => add(k.tick, 'mk' + (tm[k.v] === 2 ? ' t' : tm[k.v] === 3 ? ' ct' : ''),
+    (D.players[k.a]?.name ?? '?') + ' killed ' + (D.players[k.v]?.name ?? '?') + (tm[k.v] === 2 ? ' (T died)' : tm[k.v] === 3 ? ' (CT died)' : '')));
   R.flagged.forEach(f => add(f.tick, 'mf', f.kind + (f.ms != null ? ' ' + f.ms + ' ms' : '')));
   (R.nades || []).filter(g => g.me).forEach(g => add(g.t, 'mn ' + g.k, 'your ' + g.k));
   const B = R.bomb || {{}};
@@ -606,7 +608,7 @@ background:var(--surface-2);color:var(--text-primary);cursor:pointer}
 .rp-time{position:relative;margin-bottom:14px} .rp-time input{width:100%}
 .legend .bm{display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid #ff3b30;vertical-align:middle;margin-right:4px}
 .marks{position:relative;height:10px} .marks i{position:absolute;top:0;width:3px;height:10px;margin-left:-1px;border-radius:2px;cursor:pointer}
-.marks .mk{background:var(--text-secondary)} .marks .mf{background:var(--warning);width:5px;margin-left:-2px}
+.marks .mk{background:var(--text-secondary)} .marks .mk.t{background:var(--series-2)} .marks .mk.ct{background:var(--series-1)} .marks .mf{background:var(--warning);width:7px;height:7px;top:1.5px;margin-left:-3.5px;border-radius:50%;box-shadow:0 0 0 1.5px #0b1322}
 .marks .mn{height:6px;top:4px} .marks .mn.smoke{background:#c9d3dd} .marks .mn.flash{background:#fff6b0}
 .marks .mb{background:#ff3b30;width:5px;margin-left:-2px} .marks .md{background:var(--series-1);width:5px;margin-left:-2px}
 .marks .mx{background:#ff9a2e;width:5px;margin-left:-2px} .marks .mn.he{background:var(--critical)} .marks .mn.molotov{background:var(--series-2)}
