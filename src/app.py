@@ -281,6 +281,8 @@ def state():
             profile = get_profile(player, api_key=key)
         except Exception:
             profile = {}
+    if player and not (profile or {}).get("name"):
+        profile = dict(profile or {}, name=_name_from_reports(player))
     bot = cfg.get("bot_user") or ""
     return dict(
         settings=dict(player=player, demo_dirs=settings.get("demo_dirs", []), squad=settings.get("squad", []),
@@ -316,6 +318,21 @@ def _rerender_maps(maps):
         except Exception:
             pass
     threading.Thread(target=go, daemon=True).start()
+
+
+def _name_from_reports(sid: str) -> str | None:
+    """Your in-game name from the newest report, when the Steam profile can't be fetched."""
+    try:
+        for f in sorted(RESULTS.glob("*/stats.json"), key=lambda p: p.stat().st_mtime, reverse=True)[:5]:
+            st = read_json(f) or {}
+            if str(st.get("player")) != sid:
+                continue
+            me = next((x for x in st.get("scoreboard") or [] if x.get("me")), None)
+            if me and me.get("name"):
+                return me["name"]
+    except Exception:
+        pass
+    return None
 
 
 def _mouse_hist(settings) -> list:

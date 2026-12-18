@@ -31,17 +31,39 @@ def _tag(xml: str, name: str):
     return m.group(1).strip() if m else None
 
 
+RETRY = 3600             # a fetch that found no name: try again after an hour, keep the old data meanwhile
+
+
+def _summary(steamid: str, api_key: str) -> dict:
+    """Name / avatar / country from the Web API (GetPlayerSummaries): works when the XML page doesn't."""
+    raw = _get(f"https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/?key={api_key}&steamids={steamid}")
+    try:
+        p = json.loads(raw)["response"]["players"][0]
+    except Exception:
+        return {}
+    out = dict(name=p.get("personaname"), location=p.get("loccountrycode"))
+    img = _get(p["avatarfull"]) if p.get("avatarfull") else None
+    if img:
+        out["avatar"] = "data:image/jpeg;base64," + base64.b64encode(img).decode()
+    return {k: v for k, v in out.items() if v}
+
+
 def get_profile(steamid: str, api_key: str | None = None, offline: bool = False) -> dict:
     CACHE.mkdir(exist_ok=True)
     cache = CACHE / f"profile_{steamid}.json"
+    old = {}
     if cache.exists():
-        data = json.loads(cache.read_text(encoding="utf-8"))
-        if offline or time.time() - data.get("fetched", 0) < MAX_AGE:
-            return data
+        try:
+            old = json.loads(cache.read_text(encoding="utf-8"))
+        except Exception:
+            old = {}
+        age = time.time() - old.get("fetched", 0)
+        if offline or age < (MAX_AGE if old.get("name") else RETRY):
+            return old
     if offline:
-        return {}
+        return old
 
-    data = {"fetched": time.time()}
+    data = {}
     raw = _get(f"https://steamcommunity.com/profiles/{steamid}?xml=1")
     if raw:
         xml = raw.decode("utf-8", errors="ignore")
@@ -52,15 +74,21 @@ def get_profile(steamid: str, api_key: str | None = None, offline: bool = False)
         img = _get(url) if url else None
         if img:
             data["avatar"] = "data:image/jpeg;base64," + base64.b64encode(img).decode()
+    data = {k: v for k, v in data.items() if v}
     if api_key:
+        if not data.get("name"):                     # XML page down, rate-limited or changed: use the Web API
+            for k, v in _summary(steamid, api_key).items():
+                data.setdefault(k, v)
         lv = _get(f"https://api.steampowered.com/IPlayerService/GetSteamLevel/v1/?key={api_key}&steamid={steamid}")
         try:
             data["level"] = json.loads(lv)["response"]["player_level"]
         except Exception:
             pass
-    if len(data) > 1:
+    # a failed fetch never wipes what we had: keep old values for anything missing
+    merged = {**{k: v for k, v in old.items() if k != "fetched"}, **data, "fetched": time.time()}
+    if len(merged) > 1:
         import os
         tmp = cache.with_name(f"{cache.name}.{os.getpid()}.tmp")
-        tmp.write_text(json.dumps(data), encoding="utf-8")
+        tmp.write_text(json.dumps(merged), encoding="utf-8")
         os.replace(tmp, cache)
-    return data
+    return merged
