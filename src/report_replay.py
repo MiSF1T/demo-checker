@@ -44,7 +44,7 @@ Grenades fly along their real path (dashed line in the thrower's team colour) wi
   <span><i class="ni he"></i>HE</span><span><i class="ni molotov"></i>molotov</span>
   <span><i class="fl"></i>flashed (ring = blind time left, full ring 5 s)</span>
   <span><i class="ln"></i>grenade flight (team colour)</span>
-  <span><i class="bm"></i>planted bomb (seconds left)</span><span><i class="hpb"></i>health once hurt</span><span>kill feed: top right, rows with you outlined red</span>
+  <span><i class="bm"></i>planted bomb (seconds left)</span><span><i class="hpd"></i>health: how full the dot is</span><span>kill feed: top right, rows with you outlined red</span>
  </div>
 </div>
 
@@ -405,16 +405,13 @@ function draw() {{
     cx.lineTo(x + dx * (me ? 22 : 15) * K, y + dy * (me ? 22 : 15) * K); cx.stroke();
     const r = (me ? 9 : 7) * K;
     cx.beginPath(); cx.arc(x, y, r + (me ? 3 : 2) * K, 0, 7); cx.fillStyle = me ? (imgs[0] ? '#ffffff' : css('--text-primary')) : ring; cx.fill();
-    cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fillStyle = col; cx.fill();
     const hp = hpAt(R, p.i);
-    if (hp != null && hp < 100) {{               // health bar under the dot once hurt
-      const bw = 22 * K, bh = 4 * K, bx = x - bw / 2, by = y + r + 5 * K;
-      cx.fillStyle = 'rgba(0,0,0,.65)'; cx.fillRect(bx - K, by - K, bw + 2 * K, bh + 2 * K);
-      cx.fillStyle = hpCol(hp); cx.fillRect(bx, by, bw * hp / 100, bh);
-      cx.font = `600 ${{11 * K}}px system-ui,sans-serif`; cx.textAlign = 'center'; cx.lineWidth = 3 * K;
-      cx.strokeStyle = 'rgba(0,0,0,.75)'; cx.fillStyle = '#fff';
-      cx.strokeText(hp, x, by + bh + 11 * K); cx.fillText(hp, x, by + bh + 11 * K); cx.textAlign = 'left';
-    }}
+    if (hp != null && hp < 100) {{               // health = how full the dot is: team colour up to the health left
+      cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fillStyle = 'rgba(10,14,22,.9)'; cx.fill();
+      cx.save(); cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.clip();
+      cx.fillStyle = col; cx.fillRect(x - r, y + r - 2 * r * hp / 100, 2 * r, 2 * r * hp / 100); cx.restore();
+      cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.strokeStyle = col; cx.lineWidth = 1.2 * K; cx.stroke();
+    }} else {{ cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fillStyle = col; cx.fill(); }}
     if (namesChk.checked) {{ cx.font = `${{(me ? 15 : 13) * K}}px system-ui,sans-serif`; cx.lineWidth = 3 * K;
       cx.strokeStyle = 'rgba(0,0,0,.7)'; cx.fillStyle = '#fff'; const nm = D.players[p.i].name.slice(0, 14);
       cx.strokeText(nm, x + 12 * K, y - 10 * K); cx.fillText(nm, x + 12 * K, y - 10 * K); }}
@@ -664,7 +661,7 @@ background:var(--surface-2);color:var(--text-primary);cursor:pointer}
 .rp-bar button.primary{background:var(--text-primary);color:var(--surface-1);min-width:70px}
 .chk{font-size:14px;color:var(--text-secondary)} .clock{margin-left:auto;font-variant-numeric:tabular-nums;font-size:17px;font-weight:600;color:var(--text-primary)}
 .rp-time{position:relative;margin-bottom:14px} .rp-time input{width:100%}
-.legend .hpb{display:inline-block;width:18px;height:4px;border-radius:2px;background:linear-gradient(90deg,#ff6b5b,#f3c969,#5fe07a);vertical-align:middle;margin-right:4px}
+.legend .hpd{display:inline-block;width:11px;height:11px;border-radius:50%;border:1.5px solid var(--series-1);background:linear-gradient(0deg,var(--series-1) 40%,transparent 40%);vertical-align:middle;margin-right:4px}
 .legend .bm{display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid #ff3b30;vertical-align:middle;margin-right:4px}
 .marks{position:relative;height:10px} .marks i{position:absolute;top:0;width:3px;height:10px;margin-left:-1px;border-radius:2px;cursor:pointer}
 .marks .mk{background:var(--text-secondary)} .marks .mk.t{background:var(--series-2)} .marks .mk.ct{background:var(--series-1)} .marks .mf{background:var(--warning);width:7px;height:7px;top:1.5px;margin-left:-3.5px;border-radius:50%;box-shadow:0 0 0 1.5px #0b1322}
