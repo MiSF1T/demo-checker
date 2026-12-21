@@ -20,6 +20,7 @@ STACK_U = 150            # closer than this = one spray / molly gets both
 EXPENSIVE = 3000         # equipment worth saving
 LAYERS = ("micro", "meso", "macro")
 NAMES = {"micro": "Micro", "meso": "Meso", "macro": "Macro"}
+TAGLINE = "micro wins duels · meso wins rounds · macro wins matches"
 TAG = {"micro": "wins duels", "meso": "wins rounds", "macro": "wins matches"}
 WHAT = {"micro": "you vs one opponent: aim, counter-strafing, crosshair, taking one angle at a time",
         "meso": "you and the teammates near you: trades, spacing, dry peeks, timings, post-plants and retakes",
@@ -353,12 +354,12 @@ def match_card(a: dict | None, card_fn) -> str:
         det += (f'<details class="ly-det"><summary>Round moments: what the team did mid-round ({len(mo)})</summary><div class="tw">'
                 f'<table class="sb ly-t"><thead><tr><th class="num">Round</th><th>Layer</th><th>What happened</th><th>Result</th><th></th>'
                 f'</tr></thead><tbody>{mrows}</tbody></table></div></details>')
-    note = ('<p class="desc">Micro wins duels, meso wins rounds, macro wins matches. Each death gets the layer that broke first: '
+    note = ('<p class="desc">Each death gets the layer that broke first: '
             'an expensive gun lost as the last alive vs 3+ or a close fight against an eco (macro); swinging into several opponents, shooting while moving or '
             'losing the duel (micro); a dry peek, nobody close enough to trade, stacked, or caught without a fight (meso). '
             'Dots: green solid, amber mixed, red leaking. Hover a row for what it means.</p>')
     return card_fn("Micro · Meso · Macro", top + f'<div class="ly-cols">{cols}</div>' + det + note, 12,
-                   sub="which layer each death and lost round broke at")
+                   sub=TAGLINE)
 
 
 def progress_card(cur, prev, card_fn) -> str:
@@ -416,10 +417,10 @@ def progress_card(cur, prev, card_fn) -> str:
                  for _, c, t, k, lab, h in rec)
     rec_html = f'<div class="ly-sub">Leaks that keep coming back</div><ul class="ly-rec">{rl}</ul>' if rl else ""
     head = (f'<div class="ly-top"><p>{headline(by, n, ds)}</p>{_bar(by, n)}</div>' if n else "")
-    note = ('<p class="desc">Micro wins duels, meso wins rounds, macro wins matches: fix the layer that breaks most, one at a time. '
+    note = ('<p class="desc">Fix the layer that breaks most, one at a time. '
             'Each match report has the same breakdown on its Overview with every death listed.</p>')
     return card_fn("Micro · Meso · Macro", head + f'<div class="ly-shs">{shares}</div>' + per + rec_html + note, 12,
-                   sub=f"where your {n} deaths broke this period" + (f" · biggest: {NAMES[k_top].lower()}" if n else ""))
+                   sub=TAGLINE)
 
 
 CSS = """
