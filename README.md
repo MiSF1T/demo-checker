@@ -112,7 +112,7 @@ Page changes (layout, wording, thresholds, takeaways) bump `RENDER_VERSION` in `
 
 | Tab | What it shows |
 |---|---|
-| 🏠 **Overview** | Rating 3.0≈ · K/D/A, ADR, KAST · **Coach: this match** (fix next / keep doing, vs your usual) · **micro · meso · macro**: which layer each death broke at (duels / trades, spacing, dry peeks, retakes / saves, buys, conversions), every death with a jump to the 2D review · highlights · rounds |
+| 🏠 **Overview** | Rating 3.0≈ · K/D/A, ADR, KAST · **Coach: this match** (fix next / keep doing, vs your usual) · **micro · meso · macro**: which layer each death broke at, plus what the team did mid-round from the 2D replay (man-advantage rounds thrown, retakes together or one by one, post-plant crossfires, trades taken, spacing, T entry timing, anti-eco discipline, mixed buys, CT rotations, repeated T plays), every death and moment with a jump to the 2D review · highlights · rounds |
 | 🎯 **Aim** | *Before the fight:* crosshair placement · flicks · *In the fight:* seen → aim → shot → damage → kill · trigger discipline · consistency |
 | 🔫 **Shooting** | Counter-strafing · hit rate per bullet · spray · bullet efficiency · weapons |
 | ⚔️ **Fights** | *Duels:* win % · **duels to rewatch** · **opening duels** · tilt check · **under pressure** · *Peeks* · *Deaths:* **how you died** · *Rounds:* damage, trades & clutches |

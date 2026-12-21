@@ -13,7 +13,7 @@ import json
 import math
 from pathlib import Path
 
-VERSION = 2
+VERSION = 4
 TRADE_S = 5.0
 NEAR_U = 1200            # a teammate within this can trade you
 STACK_U = 150            # closer than this = one spray / molly gets both
@@ -38,7 +38,7 @@ def _an(w: str) -> str:
     return ("an " if str(w)[:1].upper() in "AEIOU" else "a ") + str(w)
 
 
-KIND = {"save": "lost a rifle as the last alive vs 3+", "multi": "swung into several opponents at once",
+KIND = {"save": "lost a rifle as the last alive vs 3+", "antieco": "close fight against an eco", "multi": "swung into several opponents at once",
         "moving": "first shot while still moving", "duel": "lost the duel", "dry": "dry peek alone",
         "alone": "caught alone, nobody to trade", "stacked": "stacked on a teammate", "caught": "caught without a fight"}
 
@@ -187,16 +187,6 @@ def indicators(m: dict, duels, replay: dict | None, ds: list[dict]) -> dict:
         md = sorted(dists)[len(dists) // 2]
         add("meso", "Nearest teammate when you died", md, f"{md / 39.4:.0f} m (median)",
             "leak" if md > 1500 or md < STACK_U else "good" if 300 <= md <= 1000 else "ok", "close enough to trade, not stacked")
-    pp = [r for r in tac if r.get("planted") and r.get("side") == "T"]
-    rt = [r for r in tac if r.get("planted") and r.get("side") == "CT"]
-    if len(pp) >= 2:
-        w = sum(bool(r.get("won")) for r in pp) / len(pp)
-        add("meso", "Post-plants won (T)", w, f"{sum(bool(r.get('won')) for r in pp)} of {len(pp)}", _st(w, .65, .45))
-    if len(rt) >= 2:
-        w = sum(bool(r.get("won")) for r in rt) / len(rt)
-        add("meso", "Retakes won (CT)", w, f"{sum(bool(r.get('won')) for r in rt)} of {len(rt)}", _st(w, .35, .15),
-            "swing together off flashes, not one by one")
-
     # macro
     lost_guns = [d for d in ds if d["layer"] == "macro"]
     add("macro", "Guns lost in lost causes", len(lost_guns), f"{len(lost_guns)}",
@@ -225,16 +215,6 @@ def indicators(m: dict, duels, replay: dict | None, ds: list[dict]) -> dict:
     if after_loss:
         w = sum(bool(x) for x in after_loss) / len(after_loss)
         add("macro", "Rounds won after a lost round", w, f"{sum(bool(x) for x in after_loss)} of {len(after_loss)}", _st(w, .45, .30))
-    ts = [r for r in tac if r.get("side") == "T" and r.get("plant_site")]
-    if len(ts) >= 4:
-        same = [(a.get("plant_site") == b.get("plant_site"), bool(b.get("won"))) for a, b in zip(ts, ts[1:])]
-        rep = [w for s, w in same if s]
-        sw = [w for s, w in same if not s]
-        txt = (f"same site again {sum(rep)}/{len(rep)} won" if rep else "never the same site twice") + \
-              (f" · switched {sum(sw)}/{len(sw)}" if sw else "")
-        bad = rep and sw and len(rep) >= 2 and sum(rep) / len(rep) + .25 < sum(sw) / len(sw)
-        add("macro", "T-side site hits", len(rep) / len(same), txt, "leak" if bad else "",
-            "show the same default, then hit the other site")
     return out
 
 
@@ -249,11 +229,24 @@ def layer_status(items: list[dict]) -> str:
 
 def analyse(m: dict, duels, replay: dict | None) -> dict:
     ds = deaths(m, duels, replay)
+    try:
+        import midround
+        mr = midround.analyse(m, replay)
+    except Exception:
+        mr = dict(indicators={}, moments=[], death_notes={}, antieco=set())
+    for d in ds:                                   # mid-round context on each death
+        if d["tick"] in mr["antieco"] and d["layer"] != "macro":
+            d.update(layer="macro", kind="antieco", why="took a close fight against an eco: their SMG / pistol wins up close")
+        if d["tick"] in mr["death_notes"]:
+            d["note"] = mr["death_notes"][d["tick"]]
     ind = indicators(m, duels, replay, ds)
+    for k, items in mr["indicators"].items():
+        ind[k].extend(items)
     by = {k: sum(1 for d in ds if d["layer"] == k) for k in LAYERS}
     lost_rounds = {d["round"] for d in ds if d["round_won"] is False}
     by_lost = {k: sum(1 for d in ds if d["layer"] == k and d["round_won"] is False) for k in LAYERS}
     return dict(version=VERSION, deaths=ds, by=by, by_lost=by_lost, n=len(ds), lost_rounds=len(lost_rounds), indicators=ind,
+                moments=mr["moments"],
                 status={k: layer_status(ind[k]) for k in LAYERS})
 
 
@@ -331,6 +324,10 @@ def _col(k, items, status, extra="") -> str:
             f'<p class="ly-what">{_e(WHAT[k])}</p><ul class="ly-ind">{rows}</ul>{extra}</div>')
 
 
+def _note(d) -> str:
+    return f'<small class="ly-note">{_e(d["note"])}</small>' if d.get("note") else ""
+
+
 def match_card(a: dict | None, card_fn) -> str:
     """Match report: deaths by layer, the three layers' numbers, every death with a jump to the 2D review."""
     if not a or not a.get("n") and not any(a.get("indicators", {}).values()):
@@ -341,14 +338,23 @@ def match_card(a: dict | None, card_fn) -> str:
     cols = "".join(_col(k, a["indicators"][k], a["status"].get(k, "")) for k in LAYERS)
     rows = "".join(
         f'<tr><td class="num">{d["round"]}</td><td><span class="ly-chip" style="--c:{COL[d["layer"]]}">{NAMES[d["layer"]]}</span></td>'
-        f'<td>{_e(d["why"])}</td><td class="num">{d["alive"][0]}v{d["alive"][1]}</td>'
+        f'<td>{_e(d["why"])}{_note(d)}</td><td class="num">{d["alive"][0]}v{d["alive"][1]}</td>'
         f'<td>{"traded" if d["traded"] else ""}</td><td>{"won" if d["round_won"] else "lost" if d["round_won"] is False else ""}</td>'
         f'<td><button type="button" class="pill" onclick="rpJump({max(0, d["tick"] - 64 * 4)})">▶</button></td></tr>' for d in ds)
     det = (f'<details class="ly-det"><summary>Every death, by layer ({n})</summary><div class="tw"><table class="sb ly-t"><thead><tr>'
            f'<th class="num">Round</th><th>Layer</th><th>What broke</th><th class="num">Alive</th><th>Trade</th><th>Result</th><th></th>'
            f'</tr></thead><tbody>{rows}</tbody></table></div></details>') if ds else ""
+    mo = a.get("moments") or []
+    if mo:
+        mrows = "".join(
+            f'<tr><td class="num">{x["round"]}</td><td><span class="ly-chip" style="--c:{COL[x["layer"]]}">{NAMES[x["layer"]]}</span></td>'
+            f'<td>{_e(x["what"])}</td><td>{"won" if x["round_won"] else "lost" if x["round_won"] is False else ""}</td>'
+            f'<td><button type="button" class="pill" onclick="rpJump({max(0, x["tick"] - 64 * 3)})">▶</button></td></tr>' for x in mo)
+        det += (f'<details class="ly-det"><summary>Round moments: what the team did mid-round ({len(mo)})</summary><div class="tw">'
+                f'<table class="sb ly-t"><thead><tr><th class="num">Round</th><th>Layer</th><th>What happened</th><th>Result</th><th></th>'
+                f'</tr></thead><tbody>{mrows}</tbody></table></div></details>')
     note = ('<p class="desc">Micro wins duels, meso wins rounds, macro wins matches. Each death gets the layer that broke first: '
-            'an expensive gun lost as the last alive vs 3+ (macro); swinging into several opponents, shooting while moving or '
+            'an expensive gun lost as the last alive vs 3+ or a close fight against an eco (macro); swinging into several opponents, shooting while moving or '
             'losing the duel (micro); a dry peek, nobody close enough to trade, stacked, or caught without a fight (meso). '
             'Dots: green solid, amber mixed, red leaking. Hover a row for what it means.</p>')
     return card_fn("Micro · Meso · Macro", top + f'<div class="ly-cols">{cols}</div>' + det + note, 12,
@@ -431,7 +437,7 @@ CSS = """
 .ly-ind{list-style:none;margin:0;padding:0} .ly-ind li{display:grid;grid-template-columns:1fr auto 10px;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:13px;outline:none}
 .ly-ind li:last-child{border-bottom:0} .ly-ind b{font-weight:600;color:#e8edf5;font-variant-numeric:tabular-nums;text-align:right}
 .ly-dot{width:8px;height:8px;border-radius:50%;background:transparent} .ly-dot.good{background:#5fe07a} .ly-dot.ok{background:#f3c969} .ly-dot.leak{background:#ff6b6b}
-.ly-det{margin-top:14px} .ly-det summary{cursor:pointer;color:var(--accent);font-size:13px}
+.ly-det{margin-top:14px} .ly-note{display:block;color:#f3c969;font-size:11.5px} .ly-det summary{cursor:pointer;color:var(--accent);font-size:13px}
 .ly-chip{display:inline-block;font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px;color:var(--c);border:1px solid var(--c)}
 .ly-shs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
 .ly-sh{border-left:3px solid var(--c);padding:4px 0 4px 12px} .ly-sh b{font-size:28px;color:#fff;font-weight:600}
