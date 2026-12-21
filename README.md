@@ -53,7 +53,7 @@ Install [Node.js LTS](https://nodejs.org). The app installs the rest the first t
 - The app checks for a new version when it starts (at most every 6 hours) and shows a card on Home when there is one. Turn it off in the Update card.
 - Your settings, reports and demos are kept: they're never in the repository, and the updater skips them.
 - Report pages rebuild themselves from saved data when the app starts. No demos needed. The console shows how many pages are being rebuilt and the progress.
-- Re-analyse only when the app says a newer analysis is available (*Tools › Analysis › Re-analyse all demos*).
+- Re-analyse only when the app says a newer analysis is available (*Tools › Analysis › Re-analyse all*).
 - The app's top right shows the current versions in grey (`analysis v6 · render v21 · pro v4`).
 
 <details>
