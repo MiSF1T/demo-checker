@@ -1146,7 +1146,7 @@ def died_card(m, duels, replay) -> str:
             ("Without a fight", nf / nd, f'{nf} of {nd}', "critical" if nf / nd >= .4 else "warning", None,
              "Killed with no duel in the 5 s before: you never got a shot at the opponent")]
     if fc is not None and nf:
-        rows.append(("… looking toward the opponent", fc / nd, f'{fc} of {nd}', "warning", None,
+        rows.append(("… looking towards the opponent", fc / nd, f'{fc} of {nd}', "warning", None,
                      "Facing within 45° of the killer: caught in an exposed spot, not flanked"))
     rows.append(("Traded by a teammate", rs.get("traded_death_rate"), pct(rs.get("traded_death_rate")),
                  grade(rs.get("traded_death_rate"), .35, .22), None, "A teammate killed your killer within 5 s"))
