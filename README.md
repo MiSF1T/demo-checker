@@ -112,7 +112,7 @@ Page changes (layout, wording, thresholds, takeaways) bump `RENDER_VERSION` in `
 
 | Tab | What it shows |
 |---|---|
-| 🏠 **Overview** | Rating 3.0≈ · K/D/A, ADR, KAST · **Coach: this match** (fix next / keep doing, vs your usual) · highlights · rounds |
+| 🏠 **Overview** | Rating 3.0≈ · K/D/A, ADR, KAST · **Coach: this match** (fix next / keep doing, vs your usual) · **micro · meso · macro**: which layer each death broke at (duels / trades, spacing, dry peeks, retakes / saves, buys, conversions), every death with a jump to the 2D review · highlights · rounds |
 | 🎯 **Aim** | *Before the fight:* crosshair placement · flicks · *In the fight:* seen → aim → shot → damage → kill · trigger discipline · consistency |
 | 🔫 **Shooting** | Counter-strafing · hit rate per bullet · spray · bullet efficiency · weapons |
 | ⚔️ **Fights** | *Duels:* win % · **duels to rewatch** · **opening duels** · tilt check · **under pressure** · *Peeks* · *Deaths:* **how you died** · *Rounds:* damage, trades & clutches |
@@ -149,7 +149,7 @@ App → **Progress** → pick last 3 days · 1 week · 1 month · all time · cu
 
 | Tab | What it shows |
 |---|---|
-| 🏠 **Overview** | **Premier rating chart**: rating after every match in its tier colour, wins and losses, peak and low, change per match (hover for map, score and change) · **rounds won by side**: T vs CT win %, overall and per map · rating · focus next · improved vs worse |
+| 🏠 **Overview** | **Premier rating chart**: rating after every match in its tier colour, wins and losses, peak and low, change per match (hover for map, score and change) · **micro · meso · macro**: where your deaths broke this period, per match, and the leaks that keep coming back · **rounds won by side**: T vs CT win %, overall and per map · rating · focus next · improved vs worse |
 | 📉 **Trends** | Grouped: ratings & results · aim · reaction · duels (close / mid / long) · utility · squad. One bar per match against a reference line · 3-match average |
 | 📋 **All metrics** | Every stat: before → now · *Improved / Worse / Steady* |
 | 🗺️ **Maps** | Win % and rating per map · heatmaps of kills, deaths and grenades |

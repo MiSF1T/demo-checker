@@ -1230,6 +1230,7 @@ def render(title, period_txt, prev_txt, cur, prev, profile, player_name, everyth
     from report_html import BARS_CSS, CSS, JS, card, gauge, stat, SHARED_CSS, CMP_CSS
     from premier import CSS as PREMIER_CSS
     from sides import CSS as SIDES_CSS
+    from layers import CSS as LAYERS_CSS
     from pro_compare import CSS as PRO_CSS, tab as pro_tab
     from pro_positions import CSS as PP_CSS
     rows = compare(cur, prev)
@@ -1294,9 +1295,17 @@ def render(title, period_txt, prev_txt, cur, prev, profile, player_name, everyth
 
     from premier import card as premier_card
     from sides import card as sides_card
+
+    def layers_card(c, p, card_fn):
+        try:
+            import layers
+            return layers.progress_card(c, p, card_fn)
+        except Exception:
+            return ""
     overview = ('<div class="grid">'
                 + (premier_card(cur) or "")
                 + (sides_card(cur, prev, card) or "")
+                + layers_card(cur, prev, card)
                 + card("Rating", g_rating + delta_line(rkey), 4, cls="center")
                 + card("Trigger discipline", g_hes + delta_line("on_shot"), 4, cls="center")
                 + card("Counter-strafing", g_mv + delta_line("moving"), 4, cls="center")
@@ -1391,7 +1400,7 @@ def render(title, period_txt, prev_txt, cur, prev, profile, player_name, everyth
                         f'<i class="{"up" if ch > 0 else "down" if ch < 0 else ""}" style="font-style:normal">{ch:+,}</i></span>')
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0a1220">
-<title>{_e(display)} · progress · {_e(title)}</title><style>{CSS}{EXTRA_CSS}{SHARED_CSS}{BARS_CSS}{CMP_CSS}{PREMIER_CSS}{SIDES_CSS}{PRO_CSS}{PP_CSS}</style></head>
+<title>{_e(display)} · progress · {_e(title)}</title><style>{CSS}{EXTRA_CSS}{SHARED_CSS}{BARS_CSS}{CMP_CSS}{PREMIER_CSS}{SIDES_CSS}{LAYERS_CSS}{PRO_CSS}{PP_CSS}</style></head>
 <body><div class="viz-root"><div class="stars" aria-hidden="true"></div><div class="wrap">
 <header class="hero"><div class="av">{avatar}</div>
 <div class="who"><h1>{_e(display)} {level}</h1>{loc}

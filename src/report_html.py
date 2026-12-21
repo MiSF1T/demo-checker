@@ -839,7 +839,7 @@ def squad_section(m, replay, folder=None):
 
 
 # Bump when the report page changes (layout, wording, thresholds, colours): reports re-render from saved data.
-RENDER_VERSION = 28
+RENDER_VERSION = 29
 ICON_DOWNLOAD = True        # buy-panel icons: may download into cache/icons (check_demo --offline turns this off)
 
 
@@ -1345,6 +1345,11 @@ def round_scorecard(m: dict, replay: dict) -> list:
     return out
 
 
+def _layers_css() -> str:
+    from layers import CSS
+    return CSS
+
+
 def _pro_css() -> str:
     from pro_compare import CSS as a
     from pro_positions import CSS as b
@@ -1435,11 +1440,17 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
         coach_html = coach_card(m, duels, replay, match_coach.baseline(meta.get("folder") and Path(meta["folder"]), m))
     except Exception as e:                       # never let coaching break the report
         coach_html = card("Coach: this match", f'<p class="muted">Not available: {_e(e)}</p>', 12)
+    try:
+        import layers
+        layers_html = layers.match_card(layers.analyse(m, duels, replay), card)
+    except Exception as e:
+        layers_html = ""
     overview = (
         '<div class="grid">'
         + card("Rating", rating_g, 4, cls="center")
         + card("Match", f'<div class="stats four">{core}</div><div class="rings">{rings_over}</div>{GUIDE_NOTE}', 8)
         + coach_html
+        + layers_html
         + highlights(m, replay)
         + card("Rounds", round_strip(rs.get("per_round", [])), 12, sub="hover a round for details")
         + rating3_cards(m)
@@ -1708,7 +1719,7 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="dc-render" content="{RENDER_VERSION}"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0a1220"><title>{_e(title)}</title>
-<style>{CSS}{REPLAY_CSS}{CSS_OVERRIDES}{BARS_CSS}{_pro_css() if pro_tab else ""}</style></head>
+<style>{CSS}{REPLAY_CSS}{CSS_OVERRIDES}{BARS_CSS}{_layers_css()}{_pro_css() if pro_tab else ""}</style></head>
 <body><div class="viz-root"><div class="stars" aria-hidden="true"></div>
 <div class="wrap">
 <header class="hero">
