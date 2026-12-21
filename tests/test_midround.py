@@ -16,7 +16,7 @@ def _replay(kills, buy=None, n=3):
 
 def test_advantage_thrown_and_untraded():
     kills = [dict(tick=300, a=0, v=5, ap=[100, 100], vp=[300, 100]),           # 3v2 up
-             dict(tick=600, a=6, v=1, ap=[320, 100], vp=[120, 100]),           # teammate dies next to you, nobody trades
+             dict(tick=600, a=6, v=1, ap=[250, 100], vp=[120, 100]),           # teammate dies next to you, nobody trades
              dict(tick=900, a=6, v=0, ap=[320, 100], vp=[100, 100]),
              dict(tick=1200, a=7, v=2, ap=[340, 100], vp=[140, 100])]
     m = dict(rounds=dict(per_round=[dict(round=3, won=False)]))
@@ -39,3 +39,17 @@ def test_anti_eco_and_mixed_buy():
     assert 600 in out["antieco"]
     ind = {x["label"]: x for x in out["indicators"]["macro"]}
     assert ind["Anti-eco rounds won"]["text"].startswith("0 of 1")
+
+
+def test_trade_needs_view_or_reach_and_no_fight_of_your_own():
+    kills = [dict(tick=600, a=6, v=1, ap=[600, 100], vp=[120, 100])]                # killer 50 m away
+    m = dict(rounds=dict(per_round=[dict(round=3, won=False)]))
+    rp = _replay(kills)
+    me = rp["rounds"][0]["players"][0]
+    ind = lambda o: {x["label"]: x for x in o["indicators"]["meso"]}
+    assert "Trades taken when close" not in ind(midround.analyse(m, rp))          # out of reach, no view data
+    me["sp"] = [0] * len(me["x"])
+    me["sp"][600 // 8] = 1 << 6                                                    # killer in your view
+    assert ind(midround.analyse(m, rp))["Trades taken when close"]["text"] == "0 of 1"
+    me["sp"][600 // 8] = (1 << 6) | (1 << 7)                                       # another opponent in view too
+    assert "Trades taken when close" not in ind(midround.analyse(m, rp))

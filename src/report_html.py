@@ -896,7 +896,7 @@ def squad_section(m, replay, folder=None):
 
 
 # Bump when the report page changes (layout, wording, thresholds, colours): reports re-render from saved data.
-RENDER_VERSION = 33
+RENDER_VERSION = 34
 ICON_DOWNLOAD = True        # buy-panel icons: may download into cache/icons (check_demo --offline turns this off)
 
 
@@ -1500,7 +1500,8 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
         coach_html = card("Coach: this match", f'<p class="muted">Not available: {_e(e)}</p>', 12)
     try:
         import layers
-        layers_html = layers.match_card(layers.analyse(m, duels, replay), card)
+        nv, grid = layers.context(meta.get("folder"), meta.get("map"), replay)
+        layers_html = layers.match_card(layers.analyse(m, duels, replay, nv, grid), card)
     except Exception as e:
         layers_html = ""
     overview = (

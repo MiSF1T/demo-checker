@@ -93,6 +93,10 @@ def test_match_stats():
     assert r2["flagged"][0]["kind"] == "FREEZE"
     assert len(rp["my_kills"]) == 1 and len(rp["my_deaths"]) == 1
     assert all(0 <= v <= 1024 for pl in r2["players"] for v in pl["x"])
+    me_r1 = next(pl for pl in rp["rounds"][0]["players"] if pl["i"] == 0)
+    assert all("h" in pl for pl in r2["players"]) and len(me_r1["sp"]) == len(me_r1["x"])
+    e1 = next(i for i, p in enumerate(rp["players"]) if p["name"] == str(view.names.get(E1, E1)))
+    assert any(v >> e1 & 1 for v in me_r1["sp"])                      # E1 in your view before the duel
 
     page = render(dict(map="de_test", demo="synthetic.dem"), m, duels, rp)
     assert "Bullet efficiency" in page and "Damage dealt vs taken" in page

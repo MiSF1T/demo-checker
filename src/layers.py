@@ -13,7 +13,9 @@ import json
 import math
 from pathlib import Path
 
-VERSION = 4
+from midround import Round
+
+VERSION = 5
 TRADE_S = 5.0
 NEAR_U = 1200            # a teammate within this can trade you
 STACK_U = 150            # closer than this = one spray / molly gets both
@@ -48,6 +50,16 @@ def _me(replay):
     return next((i for i, p in enumerate(replay.get("players") or []) if p.get("me")), None)
 
 
+def _place(grid, p):
+    if not grid or not p:
+        return None
+    try:
+        import positions
+        return positions.place_at(grid, p)
+    except Exception:
+        return None
+
+
 def _at(pl, R, tick):
     if not pl or not pl.get("x"):
         return None
@@ -59,7 +71,7 @@ def _at(pl, R, tick):
 
 # ----------------------------------------------------------------------------- deaths
 
-def deaths(m: dict, duels, replay: dict | None) -> list[dict]:
+def deaths(m: dict, duels, replay: dict | None, nav=None, grid=None) -> list[dict]:
     """Every death of yours with the layer it broke at and why."""
     if not replay:
         return []
@@ -87,12 +99,20 @@ def deaths(m: dict, duels, replay: dict | None) -> list[dict]:
         traded = any(k.get("v") == dk.get("a") and team.get(k.get("a")) == side and 0 <= k["tick"] - t <= TRADE_S * tps
                      for k in kills)
         here = dk.get("vp") or _at(next((p for p in R["players"] if p["i"] == me), None), R, t)
-        dist = None
+        rr = Round(R, tps, scale, nav)
+        dist = stack = None
         for p in mates_alive:
             q = _at(p, R, t)
             if here and q:
-                d = math.dist(here, q) * scale
-                dist = d if dist is None else min(dist, d)
+                d = rr.walk(me, p["i"], t - 1, t, pa=here, pb=q)      # walking distance where the map has one
+                if d is not None:
+                    dist = d if dist is None else min(dist, d)
+                zs = (rr.z(me, t - 1), rr.z(p["i"], t))
+                flat = math.dist(here, q) * scale
+                if flat < STACK_U and (None in zs or abs(zs[0] - zs[1]) < 96):
+                    stack = flat if stack is None else min(stack, flat)
+        saw = rr.seen(me, dk["a"], t - int(1.5 * tps), t) if dk.get("a") is not None else None
+        where = _place(grid, here)
         buy = next((b for b in R.get("buy") or [] if b.get("i") == me), {})
         duel = next((d for d in reversed(died_duels) if t - TRADE_S * tps <= (d.seen_tick or 0) <= t), None)
         rwon = won.get(R["n"])
@@ -115,13 +135,17 @@ def deaths(m: dict, duels, replay: dict | None) -> list[dict]:
             else:
                 layer, kind, why = "micro", "duel", "lost the duel" + (" holding" if peek == "hold" else "")
         elif not traded and (dist is None or dist > NEAR_U):
-            layer, kind, why = "meso", "alone", "caught alone: no teammate close enough to trade"
-        elif not traded and dist is not None and dist < STACK_U:
+            layer, kind, why = "meso", "alone", "caught alone: no teammate close enough (on foot) to trade"
+        elif not traded and stack is not None:
             layer, kind, why = "meso", "stacked", "stacked on a teammate: one spray covers both"
+        elif saw:
+            layer, kind, why = "micro", "duel", "lost the fight: the killer was in your view first"
         else:
-            layer, kind, why = "meso", "caught", "caught without a fight (timing / rotation)"
+            layer, kind, why = "meso", "caught", ("caught from an angle you weren't watching" if saw is False
+                                                  else "caught without a fight (timing / rotation)")
         out.append(dict(round=R["n"], tick=t, layer=layer, kind=kind, why=why, traded=traded, round_won=rwon,
                         mate_dist=None if dist is None else round(dist), alive=(len(mates_alive) + 1, len(foes_alive)),
+                        place=where,
                         side="CT" if side == 3 else "T"))
     return out
 
@@ -228,11 +252,11 @@ def layer_status(items: list[dict]) -> str:
     return "good" if not sts.count("leak") and sts.count("good") >= len(sts) / 2 else "ok"
 
 
-def analyse(m: dict, duels, replay: dict | None) -> dict:
-    ds = deaths(m, duels, replay)
+def analyse(m: dict, duels, replay: dict | None, nav=None, grid=None) -> dict:
+    ds = deaths(m, duels, replay, nav, grid)
     try:
         import midround
-        mr = midround.analyse(m, replay)
+        mr = midround.analyse(m, replay, nav, grid)
     except Exception:
         mr = dict(indicators={}, moments=[], death_notes={}, antieco=set())
     for d in ds:                                   # mid-round context on each death
@@ -249,6 +273,25 @@ def analyse(m: dict, duels, replay: dict | None) -> dict:
     return dict(version=VERSION, deaths=ds, by=by, by_lost=by_lost, n=len(ds), lost_rounds=len(lost_rounds), indicators=ind,
                 moments=mr["moments"],
                 status={k: layer_status(ind[k]) for k in LAYERS})
+
+
+def context(folder, mapname, replay):
+    """(walkable-distance nav, callout grid) for a match's map, from every report of it."""
+    nav = grid = None
+    if not (replay and mapname and folder):
+        return nav, grid
+    try:
+        import nav as navmod
+        root = navmod.results_root(Path(folder))
+        nav = navmod.for_map(root, mapname, current=replay)
+    except Exception:
+        return None, None
+    try:
+        import plays
+        grid = plays.grid_for_map(root, mapname)
+    except Exception:
+        pass
+    return nav, grid
 
 
 def for_folder(folder: Path) -> dict | None:
@@ -270,7 +313,8 @@ def for_folder(folder: Path) -> dict | None:
         m = json.loads(st.read_text(encoding="utf-8"))
         replay = json.loads(rp.read_text(encoding="utf-8")) if rp.exists() else None
         duels = load_duels(folder / "duels.csv") if (folder / "duels.csv").exists() else []
-        out = analyse(m, duels, replay)
+        nav, grid = context(folder, (m.get("match") or {}).get("map"), replay)
+        out = analyse(m, duels, replay, nav, grid)
     except Exception:
         return None
     out["stamp"] = stamp
@@ -325,6 +369,13 @@ def _col(k, items, status, extra="") -> str:
             f'<p class="ly-what">{_e(WHAT[k])}</p><ul class="ly-ind">{rows}</ul>{extra}</div>')
 
 
+def _where(d) -> str:
+    bits = [d["place"]] if d.get("place") else []
+    if d.get("mate_dist") is not None and d.get("kind") in ("alone", "caught", "stacked"):
+        bits.append(f'nearest teammate {d["mate_dist"] / 39.4:.0f} m on foot')
+    return f' <small class="ly-note">{_e(" · ".join(bits))}</small>' if bits else ""
+
+
 def _note(d) -> str:
     return f'<small class="ly-note">{_e(d["note"])}</small>' if d.get("note") else ""
 
@@ -339,7 +390,7 @@ def match_card(a: dict | None, card_fn) -> str:
     cols = "".join(_col(k, a["indicators"][k], a["status"].get(k, "")) for k in LAYERS)
     rows = "".join(
         f'<tr><td class="num">{d["round"]}</td><td><span class="ly-chip" style="--c:{COL[d["layer"]]}">{NAMES[d["layer"]]}</span></td>'
-        f'<td>{_e(d["why"])}{_note(d)}</td><td class="num">{d["alive"][0]}v{d["alive"][1]}</td>'
+        f'<td>{_e(d["why"])}{_where(d)}{_note(d)}</td><td class="num">{d["alive"][0]}v{d["alive"][1]}</td>'
         f'<td>{"traded" if d["traded"] else ""}</td><td>{"won" if d["round_won"] else "lost" if d["round_won"] is False else ""}</td>'
         f'<td><button type="button" class="pill" onclick="rpJump({max(0, d["tick"] - 64 * 4)})">▶</button></td></tr>' for d in ds)
     det = (f'<details class="ly-det"><summary>Every death, by layer ({n})</summary><div class="tw"><table class="sb ly-t"><thead><tr>'
@@ -356,7 +407,9 @@ def match_card(a: dict | None, card_fn) -> str:
                 f'</tr></thead><tbody>{mrows}</tbody></table></div></details>')
     note = ('<p class="desc">Each death gets the layer that broke first: '
             'an expensive gun lost as the last alive vs 3+ or a close fight against an eco (macro); swinging into several opponents, shooting while moving or '
-            'losing the duel (micro); a dry peek, nobody close enough to trade, stacked, or caught without a fight (meso). '
+            'losing the duel, including when the killer was in your view first (micro); a dry peek, nobody close enough to trade, stacked, '
+            'or caught from an angle you weren\'t watching (meso). '
+            'Distances are on foot: learned from where players walked in your 2D replays of this map, so walls and floors count. '
             'Dots: green solid, amber mixed, red leaking. Hover a row for what it means.</p>')
     return card_fn("Micro · Meso · Macro", top + f'<div class="ly-cols">{cols}</div>' + det + note, 12,
                    sub=TAGLINE)

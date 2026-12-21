@@ -179,6 +179,19 @@ def build_replay(ticks, view: View, rounds, deaths, fires, duels, radar, s: Sett
         idx = pd.Index(tk)
         wide = {c: sub.pivot_table(index="tick", columns="steamid", values=c, aggfunc="first").reindex(idx)
                 for c in ("X", "Y", "Z", "yaw", "team_num")}
+        seen = None                                     # enemies in your view: bitmask of player indexes per sample
+        if "spotted_by" in sub.columns and me is not None:
+            sp = sub.set_index(["tick", "steamid"])["spotted_by"]
+            sp = sp[~sp.index.duplicated()].unstack()
+            sp = sp.reindex(idx)
+            mask = np.zeros(len(idx), dtype=np.int64)
+            for p_, j in pidx.items():
+                if p_ == me or p_ not in sp.columns:
+                    continue
+                col = sp[p_].to_numpy(object)
+                hit = np.fromiter(((isinstance(v, (set, frozenset, list, tuple)) and str(me) in v) for v in col), bool, len(col))
+                mask[hit] |= 1 << j
+            seen = mask.tolist()
         alive = (sub.assign(a=sub["is_alive"].fillna(False).astype(bool).astype(int))
                  .pivot_table(index="tick", columns="steamid", values="a", aggfunc="first")
                  .reindex(idx).fillna(0))
@@ -196,9 +209,13 @@ def build_replay(ticks, view: View, rounds, deaths, fires, duels, radar, s: Sett
                          x=np.round(px).astype(int).tolist(), y=np.round(py).astype(int).tolist(),
                          a=np.round(wide["yaw"][p].ffill().fillna(0).to_numpy(float)).astype(int).tolist(),
                          l="".join("1" if v else "0" for v in alive[p].to_numpy()) if p in alive.columns else "")
+            z = wide["Z"][p].ffill().bfill().to_numpy(float)
+            if np.isfinite(z).all():
+                entry["h"] = np.round(z).astype(int).tolist()   # height: floors and walkable distance (nav.py)
             if radar.get("lower_max_z") is not None:
-                z = wide["Z"][p].ffill().bfill().to_numpy(float)
                 entry["z"] = "".join("1" if v < radar["lower_max_z"] else "0" for v in z)
+            if p == me and seen is not None:
+                entry["sp"] = seen
             rp.append(entry)
 
         rd = deaths[deaths["tick"].between(t0, t1)]
