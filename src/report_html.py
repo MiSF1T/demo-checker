@@ -896,7 +896,7 @@ def squad_section(m, replay, folder=None):
 
 
 # Bump when the report page changes (layout, wording, thresholds, colours): reports re-render from saved data.
-RENDER_VERSION = 33
+RENDER_VERSION = 35
 ICON_DOWNLOAD = True        # buy-panel icons: may download into cache/icons (check_demo --offline turns this off)
 
 
@@ -1500,7 +1500,8 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
         coach_html = card("Coach: this match", f'<p class="muted">Not available: {_e(e)}</p>', 12)
     try:
         import layers
-        layers_html = layers.match_card(layers.analyse(m, duels, replay), card)
+        nv, grid = layers.context(meta.get("folder"), meta.get("map"), replay)
+        layers_html = layers.match_card(layers.analyse(m, duels, replay, nv, grid), card)
     except Exception as e:
         layers_html = ""
     overview = (
@@ -1740,13 +1741,13 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
         plays_tab = plays.match_tab(meta, m, replay, card)
     except Exception:
         plays_tab = None
-    tabs = [("overview", "Overview", overview), ("aim", "Aim", aim), ("shooting", "Shooting", shooting),
+    tabs = [("overview", "Overview", overview), ("scoreboard", "Scoreboard", score_tab),
+            ("aim", "Aim", aim), ("shooting", "Shooting", shooting),
             ("duels", "Fights", duels_tab), ("utility", "Utility", utility_tab),
             ("squad", "Squad", squad_tab)] + ([("tactics", "Tactics", tactics_tab)] if tactics_tab else []) + [
             *([("plays", "Suggested plays", plays_tab)] if plays_tab else []),
             *([("pro", "Pro", pro_tab)] if pro_tab else []),
-            ("review", "2D review", review_tab),
-            ("scoreboard", "Scoreboard", score_tab)]
+            ("review", "2D review", review_tab)]
     nav = "".join(f'<button role="tab" type="button" data-tab="{k}" aria-selected="{"true" if i == 0 else "false"}">{lab}</button>'
                   for i, (k, lab, _) in enumerate(tabs))
     panels = "".join(f'<div class="panel" role="tabpanel" id="tab-{k}" {"" if i == 0 else "hidden"}>{body}</div>'

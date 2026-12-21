@@ -14,8 +14,20 @@ from collections import Counter, defaultdict
 CT, T = 3, 2
 PISTOLS = {"glock", "hkp2000", "usp_silencer", "p250", "elite", "fiveseven", "tec9", "cz75a", "deagle", "revolver"}
 CLOSE_GUNS = PISTOLS | {"mac10", "mp9", "mp7", "mp5sd", "ump45", "p90", "bizon", "nova", "xm1014", "mag7", "sawedoff"}
-TRADE_U, ALONE_U, STACK_U = 800, 1500, 150
+TRADE_U, ALONE_U, STACK_U = 800, 1500, 150   # walking distance (nav.py) where the map has one
+REACH_U = 700                                  # killer this close on foot: you could swing on him in ~2 s
+REACH_OLD_U = 1000                             # same, for replays without view data (before analysis v8)
 SITE_U = 1100
+
+
+def _place(grid, p):
+    if not p:
+        return None
+    try:
+        import positions
+        return positions.place_at(grid, p)
+    except Exception:
+        return None
 
 
 def _me(replay):
@@ -25,8 +37,8 @@ def _me(replay):
 class Round:
     """Helpers over one replay round."""
 
-    def __init__(self, R, tps, scale):
-        self.R, self.tps, self.scale = R, tps, scale
+    def __init__(self, R, tps, scale, nav=None):
+        self.R, self.tps, self.scale, self.nav = R, tps, scale, nav
         self.pl = {p["i"]: p for p in R.get("players") or []}
         self.team = {p["i"]: p.get("t") for p in R.get("players") or []}
         self.kills = sorted((k for k in R.get("kills") or [] if k.get("v") is not None), key=lambda k: k["tick"])
@@ -41,6 +53,62 @@ class Round:
         j = max(0, min(len(p["x"]) - 1, int((tick - self.R["t0"]) // max(1, self.R.get("step") or 8))))
         return (p["x"][j], p["y"][j])
 
+    def _j(self, i, tick):
+        p = self.pl.get(i)
+        if not p or not p.get("x"):
+            return None, None
+        return p, max(0, min(len(p["x"]) - 1, int((tick - self.R["t0"]) // max(1, self.R.get("step") or 8))))
+
+    def z(self, i, tick):
+        """Height in units (None on replays made before heights were saved)."""
+        p, j = self._j(i, tick)
+        return p["h"][min(j, len(p["h"]) - 1)] if p and p.get("h") else None
+
+    def band(self, i, tick):
+        p, j = self._j(i, tick)
+        if not p:
+            return None
+        if p.get("h"):
+            return None
+        return (-100 if p["z"][min(j, len(p["z"]) - 1)] == "1" else 0) if p.get("z") else None
+
+    def seen(self, me, j_enemy, t0, t1):
+        """Was that enemy in your view at any sample in [t0, t1]? None if the replay has no view data."""
+        p = self.pl.get(me)
+        if not p or not p.get("sp"):
+            return None
+        st = max(1, self.R.get("step") or 8)
+        a, b = max(0, int((t0 - self.R["t0"]) // st)), min(len(p["sp"]) - 1, int((t1 - self.R["t0"]) // st))
+        return any(p["sp"][k] >> j_enemy & 1 for k in range(a, b + 1))
+
+    def in_view(self, me, tick):
+        p, j = self._j(me, tick)
+        if not p or not p.get("sp"):
+            return None
+        m = p["sp"][min(j, len(p["sp"]) - 1)]
+        return [k for k in range(32) if m >> k & 1]
+
+    def walk(self, a, b, ta, tb=None, pa=None, pb=None):
+        """Walking distance (units) between players a and b (or given points), falling back to a straight line."""
+        tb = ta if tb is None else tb
+        pa = pa or self.pos(a, ta) or (self.pos(a, ta - 1) if a is not None else None)
+        pb = pb or self.pos(b, tb) or (self.pos(b, tb - 1) if b is not None else None)
+        if not pa or not pb:
+            return None
+        za = self.z(a, ta) if a is not None else None
+        zb = self.z(b, tb) if b is not None else None
+        if self.nav is not None:
+            d = self.nav.dist(pa, pb, za, zb, self.band(a, ta) if a is not None else None,
+                              self.band(b, tb) if b is not None else None)
+            if d is not None:
+                return d
+            if self.nav.snap(pa, za) is not None and self.nav.snap(pb, zb) is not None:
+                return None                              # both on the map, no walkable path within the cap
+        d = self.dist(pa, pb)
+        if d is not None and za is not None and zb is not None:
+            d = math.hypot(d, (za - zb) * 2)               # other floor: count height double
+        return d
+
     def alive(self, side, tick):
         return [i for i, t in self.team.items() if t == side and not (i in self.death and self.death[i] <= tick)]
 
@@ -51,11 +119,11 @@ class Round:
         return (tick - self.fe) / self.tps
 
 
-def _rounds(replay):
+def _rounds(replay, nav=None):
     tps = float(replay.get("tickrate") or 64)
     radar = replay.get("radar") or {}
     scale = float(radar.get("scale") or 5.0) * 1024.0 / float(radar.get("width") or 1024)
-    return [Round(R, tps, scale) for R in replay.get("rounds") or []], tps, scale
+    return [Round(R, tps, scale, nav) for R in replay.get("rounds") or []], tps, scale
 
 
 def site_centres(rounds) -> dict:
@@ -74,7 +142,7 @@ def area(p, centres, scale):
     return k if d <= SITE_U else "Mid"
 
 
-def analyse(m: dict, replay: dict | None) -> dict:
+def analyse(m: dict, replay: dict | None, nav=None, grid=None) -> dict:
     """{indicators: {layer: [...]}, moments: [...], death_notes: {tick: note}, antieco_deaths: set(tick)}"""
     out = dict(indicators={"meso": [], "macro": []}, moments=[], death_notes={}, antieco=set())
     if not replay:
@@ -82,7 +150,9 @@ def analyse(m: dict, replay: dict | None) -> dict:
     me = _me(replay)
     if me is None:
         return out
-    rounds, tps, scale = _rounds(replay)
+    rounds, tps, scale = _rounds(replay, nav)
+    place = (lambda p: None) if grid is None else (lambda p: _place(grid, p))
+    names = [str(p.get("name") or "") for p in replay.get("players") or []]
     won = {x.get("round"): x.get("won") for x in (m.get("rounds") or {}).get("per_round") or []}
     cent = site_centres(rounds)
     tac = {x.get("round"): x for x in ((m.get("tactics") or {}).get("rounds") or [])}
@@ -162,39 +232,61 @@ def analyse(m: dict, replay: dict | None) -> dict:
                 if rw is False and not cross:
                     moment(r, "meso", "post-plant without a crossfire" + (" (stacked together)" if stacked else ""), tt, "post")
 
-        # 4 trades when close: a teammate dies near you and nobody kills the killer
+        # 4 trades when close: a teammate dies near you (walking distance), you could see or reach the killer,
+        #   you weren't busy with another opponent, and nobody kills the killer
         for k in live:
-            v = k["v"]
-            if v == me or r.team.get(v) != my or k.get("a") is None or r.team.get(k["a"]) != en:
+            v, a_ = k["v"], k.get("a")
+            if v == me or r.team.get(v) != my or a_ is None or r.team.get(a_) != en:
                 continue
-            mp, vp = r.pos(me, k["tick"]), k.get("vp")
-            dd = r.dist(mp, vp)
-            if dd is None or dd > TRADE_U or r.dist(mp, k.get("ap")) is None or r.dist(mp, k.get("ap")) > 1600:
+            t = k["tick"]
+            mp = r.pos(me, t)
+            if not mp:
                 continue
-            avenged = [x for x in live if x["v"] == k["a"] and 0 <= x["tick"] - k["tick"] <= 5 * tps]
+            dv = r.walk(me, v, t, t, pb=k.get("vp"))
+            da = r.walk(me, a_, t, t, pb=k.get("ap"))
+            saw = r.seen(me, a_, t - tps // 2, t + 2 * tps)
+            view = r.in_view(me, t)
+            if view is not None and any(j != a_ and r.team.get(j) == en for j in view):
+                continue                                  # another opponent in your view: you had your own fight
+            if saw is None:                               # older replay: no view data, distances only
+                ok = dv is not None and dv <= TRADE_U and da is not None and da <= REACH_OLD_U
+            else:
+                ok = dv is not None and dv <= TRADE_U and (saw or (da is not None and da <= REACH_U))
+            if not ok:
+                continue
+            avenged = [x for x in live if x["v"] == a_ and 0 <= x["tick"] - t <= 5 * tps]
             if avenged and avenged[0].get("a") != me:
                 continue                                  # a teammate traded it: not yours to take
             trade_ops += 1
             if avenged:
                 trade_taken += 1
             else:
-                later = r.pos(me, k["tick"] + 2 * tps)
-                closer = later and mp and r.dist(later, vp) is not None and r.dist(later, vp) < dd - 100
-                away = later and mp and r.dist(later, vp) is not None and r.dist(later, vp) > dd + 150
+                dl = r.walk(me, v, t + 2 * tps, t, pb=k.get("vp"))
+                closer = dl is not None and dl < dv - 100
+                away = dl is not None and dl > dv + 150
                 what = "backed off" if away else "swung but didn't get the kill" if closer else "held"
-                moment(r, "meso", f"untraded: teammate died {dd / 39.4:.0f} m from you, you {what}", k["tick"], "trade")
+                mate = names[v] if v < len(names) else "teammate"
+                wp, yp = place(k.get("vp")), place(mp)
+                kill = ("killer in your view" if saw else
+                        f"killer {da / 39.4:.0f} m walk from you" if da is not None else "")
+                moment(r, "meso", f"untraded: {mate} died" + (f" at {wp}" if wp else "")
+                       + f", {dv / 39.4:.0f} m walk from you" + (f" ({yp})" if yp and yp != wp else "")
+                       + (f"; {kill}" if kill else "") + f"; you {what}", t, "trade")
 
         # 5 spacing through the round (every second you were alive)
         t, stop = r.fe + 3 * tps, min(r.end, r.death.get(me, r.end))
         while t < stop:
             mp = r.pos(me, t)
-            ds = [r.dist(mp, r.pos(i, t)) for i in r.alive(my, t) if i != me]
+            mates = [i for i in r.alive(my, t) if i != me]
+            ds = [r.dist(mp, r.pos(i, t)) for i in mates]
             ds = [d for d in ds if d is not None]
             if mp and ds:
                 samp_t += 1
-                if my == T and min(ds) > ALONE_U:
+                if my == T and min(ds) > ALONE_U:      # straight line already over: walking is longer
                     alone_t += 1
-                if min(ds) < STACK_U:
+                zm = r.z(me, t)
+                if any(d < STACK_U and (zm is None or r.z(i, t) is None or abs(zm - r.z(i, t)) < 96)
+                       for i, d in ((i, r.dist(mp, r.pos(i, t))) for i in mates) if d is not None):
                     stack_t += 1
             t += tps
 
@@ -294,7 +386,7 @@ def analyse(m: dict, replay: dict | None) -> dict:
     if trade_ops:
         add("meso", "Trades taken when close", trade_taken / trade_ops, f"{trade_taken} of {trade_ops}",
             "good" if trade_taken / trade_ops >= .4 else "leak" if trade_taken / trade_ops < .2 else "ok",
-            "a teammate died within 20 m of you and nobody else traded: kill the killer within 5 s")
+            "a teammate died within 20 m walk of you, the killer was in your view or close on foot, you weren't in your own fight, and nobody else traded: kill the killer within 5 s")
     if samp_t:
         add("meso", "Time alone on T", alone_t / samp_t, pc(alone_t / samp_t) + " of the round",
             "good" if alone_t / samp_t <= .25 else "leak" if alone_t / samp_t >= .45 else "ok",

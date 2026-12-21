@@ -356,7 +356,7 @@ def analyse_one(dem: Path, cfg: dict, s: Settings, args, out_dir: Path, load_dem
 
 # Bump only when analysis reads something new from the demo that reports need (not for page changes:
 # those are RENDER_VERSION in report_html and re-render from saved data).
-ANALYSIS_VERSION = 7
+ANALYSIS_VERSION = 8
 
 
 def _peeks(duels, view, ticks, hurts, events, s):
