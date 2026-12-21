@@ -839,7 +839,7 @@ def squad_section(m, replay, folder=None):
 
 
 # Bump when the report page changes (layout, wording, thresholds, colours): reports re-render from saved data.
-RENDER_VERSION = 29
+RENDER_VERSION = 30
 ICON_DOWNLOAD = True        # buy-panel icons: may download into cache/icons (check_demo --offline turns this off)
 
 
@@ -1347,7 +1347,8 @@ def round_scorecard(m: dict, replay: dict) -> list:
 
 def _layers_css() -> str:
     from layers import CSS
-    return CSS
+    from plays import CSS as P
+    return CSS + P
 
 
 def _pro_css() -> str:
@@ -1677,9 +1678,15 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
         pro_tab = pro_compare.match_tab(meta, m, replay, card)
     except Exception:
         pro_tab = None
+    try:
+        import plays
+        plays_tab = plays.match_tab(meta, m, replay, card)
+    except Exception:
+        plays_tab = None
     tabs = [("overview", "Overview", overview), ("aim", "Aim", aim), ("shooting", "Shooting", shooting),
             ("duels", "Fights", duels_tab), ("utility", "Utility", utility_tab),
             ("squad", "Squad", squad_tab)] + ([("tactics", "Tactics", tactics_tab)] if tactics_tab else []) + [
+            *([("plays", "Suggested plays", plays_tab)] if plays_tab else []),
             *([("pro", "Pro", pro_tab)] if pro_tab else []),
             ("review", "2D review", review_tab),
             ("scoreboard", "Scoreboard", score_tab)]

@@ -119,6 +119,7 @@ Page changes (layout, wording, thresholds, takeaways) bump `RENDER_VERSION` in `
 | 💣 **Utility** | Every grenade judged on a map · flashes that worked · grenades unthrown at death |
 | 🤝 **Squad** | **You vs your squad** side by side · trading, spacing · **team performance matrix** · optional full report for each friend |
 | ♟️ **Tactics** | Round plans · **Fix next / Worked** with the rounds behind them · grenades to learn next |
+| 🎯 **Suggested plays** | This match's opponents, from the 2D replay: which site their T side hits and when, who plays which spot or pushes early (in-game clock), AWP spots, repeated grenades, stacks, force-buys and saves, each with how to counter it and ▶ jumps to the rounds |
 | 🗺️ **2D review** | Replay of every round with **health** (how full each dot is, and a bar in the buy panel; reports analysed from v7) (click the map to play / pause, hold it to play at 1.5×; speeds 1–2×) · **kill feed** (weapon, headshot, rows with you outlined) · **bomb**: plant spot with seconds left, defuse, explosion, marked on the timeline · **buy panel** · **round scorecard** · flashed players |
 | 📋 **Scoreboard** | All 10 players · Rating 2.0≈ / 3.0≈ · Premier CS Rating and its change |
 
@@ -156,6 +157,7 @@ App → **Progress** → pick last 3 days · 1 week · 1 month · all time · cu
 | ♟️ **Tactics** | One sub-tab per map: plans, Fix next / Worked, fights, grenades to learn next |
 | 🤝 **Squad** | Leaderboard · **you vs your squad: aim, shooting, utility** averaged over matches together · who leads each stat · benchmark team · per map · positions |
 | 🧑‍🏫 **Coach** | The aim style your numbers fit · sensitivity check · **every sensitivity you've used compared** · **under pressure** · what's clearly holding you back, with a drill · strengths |
+| 🎯 **Suggested plays** | Per map, across your opponents there this period: their site hits and timings, stacks, round-start and mid-round utility (in-game clock times), rushes and economy habits, each with a counter |
 | 🧑‍🚀 **Pro** | You vs one pro player you pick (below): every stat side by side, on the same map and overall · where the pro is clearly ahead · where you're level · **their CT and T spots vs yours** on the radar, per site: survival, first fights (distance, timing), utility before contact, moving after a kill, trades, with what to change and which of their rounds to rewatch |
 | 🗂️ **Matches** | Every match with a link to its report |
 

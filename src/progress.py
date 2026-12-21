@@ -1231,6 +1231,7 @@ def render(title, period_txt, prev_txt, cur, prev, profile, player_name, everyth
     from premier import CSS as PREMIER_CSS
     from sides import CSS as SIDES_CSS
     from layers import CSS as LAYERS_CSS
+    from plays import CSS as PLAYS_CSS
     from pro_compare import CSS as PRO_CSS, tab as pro_tab
     from pro_positions import CSS as PP_CSS
     rows = compare(cur, prev)
@@ -1295,6 +1296,13 @@ def render(title, period_txt, prev_txt, cur, prev, profile, player_name, everyth
 
     from premier import card as premier_card
     from sides import card as sides_card
+
+    def plays_tab(c):
+        try:
+            import plays
+            return plays.progress_tab(c, card) or '<p class="muted">Not enough matches with a 2D replay in this period.</p>'
+        except Exception as e:
+            return f'<p class="muted">Suggested plays unavailable: {_e(str(e))}</p>'
 
     def layers_card(c, p, card_fn):
         try:
@@ -1371,7 +1379,8 @@ def render(title, period_txt, prev_txt, cur, prev, profile, player_name, everyth
                    + '</div>')
 
     tabs = [("overview", "Overview", overview), ("trends", "Trends", trends), ("metrics", "All metrics", metrics),
-            ("maps", "Maps", maps_tab(cur)), ("squad", "Squad", _squad_tab(cur)), ("tactics", "Tactics", _tactics_tab(cur)), ("coach", "Coach", _coach_tab(cur, everything or cur + prev)), ("pro", "Pro", pro_tab(cur, card)),
+            ("maps", "Maps", maps_tab(cur)), ("squad", "Squad", _squad_tab(cur)), ("tactics", "Tactics", _tactics_tab(cur)), ("coach", "Coach", _coach_tab(cur, everything or cur + prev)), ("plays", "Suggested plays", plays_tab(cur)),
+            ("pro", "Pro", pro_tab(cur, card)),
             ("matches", "Matches", matches_tab)]
     tabs = [x for x in tabs if x[2] is not None]
     nav = "".join(f'<button role="tab" type="button" data-tab="{k}" aria-selected="{"true" if i == 0 else "false"}">{lab}</button>'
@@ -1400,7 +1409,7 @@ def render(title, period_txt, prev_txt, cur, prev, profile, player_name, everyth
                         f'<i class="{"up" if ch > 0 else "down" if ch < 0 else ""}" style="font-style:normal">{ch:+,}</i></span>')
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0a1220">
-<title>{_e(display)} · progress · {_e(title)}</title><style>{CSS}{EXTRA_CSS}{SHARED_CSS}{BARS_CSS}{CMP_CSS}{PREMIER_CSS}{SIDES_CSS}{LAYERS_CSS}{PRO_CSS}{PP_CSS}</style></head>
+<title>{_e(display)} · progress · {_e(title)}</title><style>{CSS}{EXTRA_CSS}{SHARED_CSS}{BARS_CSS}{CMP_CSS}{PREMIER_CSS}{SIDES_CSS}{LAYERS_CSS}{PLAYS_CSS}{PRO_CSS}{PP_CSS}</style></head>
 <body><div class="viz-root"><div class="stars" aria-hidden="true"></div><div class="wrap">
 <header class="hero"><div class="av">{avatar}</div>
 <div class="who"><h1>{_e(display)} {level}</h1>{loc}
