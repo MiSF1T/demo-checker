@@ -1,0 +1,337 @@
+"""Mid-round meso and macro from the 2D replay: what the team did between the first contact and the end.
+
+Ten checks, all from replay.json (positions of all 10 players over time, kills, grenades, bomb, buys):
+  meso   1 man-advantage rounds thrown      2 retakes together or one by one   3 post-plant crossfires
+         4 trades taken when close          5 spacing through the round        6 entry timing on T
+  macro  7 anti-eco discipline              8 mixed team buys / broken buys     9 CT rotations
+        10 T-side predictability (repeated plays)
+"""
+from __future__ import annotations
+
+import math
+from collections import Counter, defaultdict
+
+CT, T = 3, 2
+PISTOLS = {"glock", "hkp2000", "usp_silencer", "p250", "elite", "fiveseven", "tec9", "cz75a", "deagle", "revolver"}
+CLOSE_GUNS = PISTOLS | {"mac10", "mp9", "mp7", "mp5sd", "ump45", "p90", "bizon", "nova", "xm1014", "mag7", "sawedoff"}
+TRADE_U, ALONE_U, STACK_U = 800, 1500, 150
+SITE_U = 1100
+
+
+def _me(replay):
+    return next((i for i, p in enumerate(replay.get("players") or []) if p.get("me")), None)
+
+
+class Round:
+    """Helpers over one replay round."""
+
+    def __init__(self, R, tps, scale):
+        self.R, self.tps, self.scale = R, tps, scale
+        self.pl = {p["i"]: p for p in R.get("players") or []}
+        self.team = {p["i"]: p.get("t") for p in R.get("players") or []}
+        self.kills = sorted((k for k in R.get("kills") or [] if k.get("v") is not None), key=lambda k: k["tick"])
+        self.death = {k["v"]: k["tick"] for k in self.kills}
+        self.fe = R.get("freeze_end") or R["t0"]
+        self.end = R.get("end") or R["t1"]
+
+    def pos(self, i, tick):
+        p = self.pl.get(i)
+        if not p or not p.get("x") or (i in self.death and tick >= self.death[i]):
+            return None
+        j = max(0, min(len(p["x"]) - 1, int((tick - self.R["t0"]) // max(1, self.R.get("step") or 8))))
+        return (p["x"][j], p["y"][j])
+
+    def alive(self, side, tick):
+        return [i for i, t in self.team.items() if t == side and not (i in self.death and self.death[i] <= tick)]
+
+    def dist(self, a, b):
+        return math.dist(a, b) * self.scale if a and b else None
+
+    def s(self, tick):
+        return (tick - self.fe) / self.tps
+
+
+def _rounds(replay):
+    tps = float(replay.get("tickrate") or 64)
+    radar = replay.get("radar") or {}
+    scale = float(radar.get("scale") or 5.0) * 1024.0 / float(radar.get("width") or 1024)
+    return [Round(R, tps, scale) for R in replay.get("rounds") or []], tps, scale
+
+
+def site_centres(rounds) -> dict:
+    acc = defaultdict(list)
+    for r in rounds:
+        b = (r.R.get("bomb") or {}).get("plant") or {}
+        if b.get("p") and b.get("site"):
+            acc[str(b["site"]).upper()[-1]].append(b["p"])
+    return {k: (sum(p[0] for p in v) / len(v), sum(p[1] for p in v) / len(v)) for k, v in acc.items()}
+
+
+def area(p, centres, scale):
+    if not p or not centres:
+        return "?"
+    k, d = min(((k, math.dist(p, c) * scale) for k, c in centres.items()), key=lambda t: t[1])
+    return k if d <= SITE_U else "Mid"
+
+
+def analyse(m: dict, replay: dict | None) -> dict:
+    """{indicators: {layer: [...]}, moments: [...], death_notes: {tick: note}, antieco_deaths: set(tick)}"""
+    out = dict(indicators={"meso": [], "macro": []}, moments=[], death_notes={}, antieco=set())
+    if not replay:
+        return out
+    me = _me(replay)
+    if me is None:
+        return out
+    rounds, tps, scale = _rounds(replay)
+    won = {x.get("round"): x.get("won") for x in (m.get("rounds") or {}).get("per_round") or []}
+    cent = site_centres(rounds)
+    tac = {x.get("round"): x for x in ((m.get("tactics") or {}).get("rounds") or [])}
+    pc = lambda v: "—" if v is None else f"{v * 100:.0f}%"
+
+    def add(layer, label, v, text, status, hint=""):
+        out["indicators"][layer].append(dict(label=label, value=v, text=text, status=status, hint=hint))
+
+    def moment(r, layer, what, tick, kind):
+        out["moments"].append(dict(round=r.R["n"], layer=layer, what=what, tick=int(tick), kind=kind, round_won=won.get(r.R["n"])))
+
+    adv_n = adv_lost = 0
+    retakes = []          # (together?, flash_first?, won)
+    posts = []            # (crossfire?, stacked?, won)
+    trade_ops = trade_taken = 0
+    alone_t = stack_t = samp_t = 0
+    entries = entries_sup = 0
+    anti_n = anti_w = anti_close = 0
+    mixed_n = mixed_w = 0
+    broken = 0
+    rot_times, fakes = [], 0
+    t_plays = []          # (pattern, site, won)
+    prev_lost_force = None
+
+    for idx, r in enumerate(rounds):
+        my = r.team.get(me)
+        if my not in (CT, T):
+            continue
+        en = T if my == CT else CT
+        rw = won.get(r.R["n"])
+        live = [k for k in r.kills if k["tick"] <= r.end]
+
+        # 1 man advantage thrown
+        best, gave = 0, None
+        for k in live:
+            a, b = len(r.alive(my, k["tick"])), len(r.alive(en, k["tick"]))
+            if a - b >= 1 and a >= 2 and a - b > best:
+                best = a - b
+                at = (a, b)
+        if best:
+            adv_n += 1
+            if rw is False:
+                adv_lost += 1
+                # did your death hand it back? you died while ahead
+                d = r.death.get(me)
+                if d is not None:
+                    a, b = len(r.alive(my, d - 1)), len(r.alive(en, d - 1))
+                    if a > b:
+                        gave = d
+                        out["death_notes"][d] = f"died at {a}v{b}: round thrown from ahead"
+                moment(r, "meso", f"lost from {at[0]}v{at[1]} up" + (" · your death gave it back" if gave else ""),
+                       gave or r.end - 5 * tps, "adv")
+
+        bomb = r.R.get("bomb") or {}
+        pl = bomb.get("plant")
+        # 2 retakes (you on CT, bomb down)
+        if pl and my == CT:
+            ct_d = [k["tick"] for k in live if k["tick"] >= pl["t"] and r.team.get(k["v"]) == CT]
+            ct_contact = sorted(ct_d + [k["tick"] for k in live if k["tick"] >= pl["t"] and r.team.get(k.get("a")) == CT])
+            if ct_contact:
+                staggered = len(ct_d) >= 2 and any(b - a >= 3 * tps for a, b in zip(ct_d, ct_d[1:]))
+                flash = any(n.get("tm") == CT and n.get("k") == "flash" and pl["t"] <= n["t"] <= ct_contact[0] for n in r.R.get("nades") or [])
+                retakes.append((not staggered, flash, rw))
+                if staggered and rw is False:
+                    moment(r, "meso", "retake one by one: CTs died 3+ s apart", ct_d[0], "retake")
+        # 3 post-plant setup (you on T)
+        if pl and my == T and pl.get("p"):
+            tt = pl["t"] + 5 * tps
+            ts = [r.pos(i, tt) for i in r.alive(T, tt)]
+            ts = [p for p in ts if p]
+            if len(ts) >= 2:
+                ang = [math.degrees(math.atan2(p[1] - pl["p"][1], p[0] - pl["p"][0])) for p in ts]
+                spread = max(abs((a - b + 180) % 360 - 180) for a in ang for b in ang)
+                stacked = max(r.dist(a, b) for a in ts for b in ts) < 300
+                cross = spread >= 60 and not stacked
+                posts.append((cross, stacked, rw))
+                if rw is False and not cross:
+                    moment(r, "meso", "post-plant without a crossfire" + (" (stacked together)" if stacked else ""), tt, "post")
+
+        # 4 trades when close: a teammate dies near you and nobody kills the killer
+        for k in live:
+            v = k["v"]
+            if v == me or r.team.get(v) != my or k.get("a") is None or r.team.get(k["a"]) != en:
+                continue
+            mp, vp = r.pos(me, k["tick"]), k.get("vp")
+            dd = r.dist(mp, vp)
+            if dd is None or dd > TRADE_U or r.dist(mp, k.get("ap")) is None or r.dist(mp, k.get("ap")) > 1600:
+                continue
+            avenged = [x for x in live if x["v"] == k["a"] and 0 <= x["tick"] - k["tick"] <= 5 * tps]
+            if avenged and avenged[0].get("a") != me:
+                continue                                  # a teammate traded it: not yours to take
+            trade_ops += 1
+            if avenged:
+                trade_taken += 1
+            else:
+                later = r.pos(me, k["tick"] + 2 * tps)
+                closer = later and mp and r.dist(later, vp) is not None and r.dist(later, vp) < dd - 100
+                away = later and mp and r.dist(later, vp) is not None and r.dist(later, vp) > dd + 150
+                what = "backed off" if away else "swung but didn't get the kill" if closer else "held"
+                moment(r, "meso", f"untraded: teammate died {dd / 39.4:.0f} m from you, you {what}", k["tick"], "trade")
+
+        # 5 spacing through the round (every second you were alive)
+        t, stop = r.fe + 3 * tps, min(r.end, r.death.get(me, r.end))
+        while t < stop:
+            mp = r.pos(me, t)
+            ds = [r.dist(mp, r.pos(i, t)) for i in r.alive(my, t) if i != me]
+            ds = [d for d in ds if d is not None]
+            if mp and ds:
+                samp_t += 1
+                if my == T and min(ds) > ALONE_U:
+                    alone_t += 1
+                if min(ds) < STACK_U:
+                    stack_t += 1
+            t += tps
+
+        # 6 entry timing on T: second T within 2 s of the first contact
+        if my == T and live:
+            first = live[0]
+            spot = first.get("vp") if r.team.get(first["v"]) == T else first.get("ap")
+            if spot:
+                entries += 1
+                near = [i for i in r.alive(T, first["tick"] + 2 * tps)
+                        if r.dist(r.pos(i, first["tick"] + 2 * tps), spot) is not None and r.dist(r.pos(i, first["tick"] + 2 * tps), spot) < 800]
+                entrant = first["v"] if r.team.get(first["v"]) == T else first.get("a")
+                sup = len([i for i in near if i != entrant]) >= 1
+                entries_sup += sup
+                if not sup and entrant == me:
+                    moment(r, "meso", "your entry had no second player within 2 s", first["tick"], "entry")
+
+        # 7 anti-eco / 8 buys
+        buy = {b["i"]: b for b in r.R.get("buy") or []}
+        eq = lambda side: [buy[i].get("eq") or 0 for i, t2 in r.team.items() if t2 == side and i in buy]
+        mine_eq, their = eq(my), eq(en)
+        pistol_round = r.R["n"] in (1, 13)
+        if their and mine_eq and not pistol_round:
+            avg_en, avg_my = sum(their) / len(their), sum(mine_eq) / len(mine_eq)
+            if avg_en < 2500 and avg_my >= 3500:
+                anti_n += 1
+                anti_w += bool(rw)
+                d = next((k for k in live if k["v"] == me), None)
+                if d and str(d.get("w") or "").replace("weapon_", "") in CLOSE_GUNS and r.dist(d.get("ap"), d.get("vp")) is not None \
+                        and r.dist(d.get("ap"), d.get("vp")) < 800:
+                    anti_close += 1
+                    out["antieco"].add(d["tick"])
+            rich = [e for e in mine_eq if e >= 3500]
+            poor = [e for e in mine_eq if e < 1500]
+            if rich and len(poor) >= 2:
+                mixed_n += 1
+                mixed_w += bool(rw)
+                mine = (buy.get(me) or {}).get("eq") or 0
+                moment(r, "macro", f"mixed buy: {len(rich)} bought, {len(poor)} saved"
+                       + (" (you bought)" if mine >= 3500 else " (you saved)" if mine < 1500 else ""), r.fe, "buy")
+            # a lost force followed by an eco = broken buy
+            if prev_lost_force is not None and avg_my < 2000:
+                broken += 1
+                moment(rounds[prev_lost_force], "macro", "lost force buy: broke the next round's buy", rounds[prev_lost_force].fe, "broken")
+            prev_lost_force = idx if (1500 <= avg_my < 3500 and rw is False) else None
+
+        # 9 CT rotations: bomb went to the other site
+        if my == CT and pl and pl.get("site") and cent:
+            setup = r.pos(me, r.fe + 20 * tps)
+            home = area(setup, cent, scale)
+            site = str(pl["site"]).upper()[-1]
+            if home in ("A", "B") and home != site and site in cent:
+                c = cent[site]
+                contact = next((k["tick"] for k in live if r.dist(k.get("vp"), c) is not None and r.dist(k.get("vp"), c) < 1500
+                                and k["tick"] >= r.fe + 5 * tps), pl["t"])
+                arrive = None
+                t = contact
+                while t < min(r.end, r.death.get(me, r.end)):
+                    if r.dist(r.pos(me, t), c) is not None and r.dist(r.pos(me, t), c) < SITE_U:
+                        arrive = t
+                        break
+                    t += tps // 2
+                if arrive:
+                    rot_times.append((arrive - contact) / tps)
+            # rotated off your site, then the bomb came there
+            if home in ("A", "B") and home == site:
+                before = r.pos(me, pl["t"] - 2 * tps)
+                if before and r.dist(before, cent.get(home)) is not None and r.dist(before, cent[home]) > 1800:
+                    fakes += 1
+                    moment(r, "macro", f"left {home} before the plant: the bomb came there", pl["t"], "fake")
+
+        # 10 T plays: the round's style and site from the tactics list (default hit A, execute B, rush B…)
+        if my == T:
+            tr = tac.get(r.R["n"]) or {}
+            if tr.get("style") and tr.get("style") != "no hit":
+                t_plays.append((f'{tr["style"]} {tr.get("site") or ""}'.strip(), tr.get("site"), rw, r))
+
+    # ---------- indicators
+    if adv_n:
+        add("meso", "Man-advantage rounds won", 1 - adv_lost / adv_n, f"{adv_n - adv_lost} of {adv_n}",
+            "good" if adv_lost / adv_n <= .25 else "leak" if adv_lost / adv_n >= .4 else "ok",
+            "ahead in players (5v4, 4v3…) and still lost: slow down and trade, don't give fights back")
+    if retakes:
+        tog = sum(1 for x in retakes if x[0])
+        fl = sum(1 for x in retakes if x[1])
+        rw_ = sum(1 for x in retakes if x[2])
+        add("meso", "Retakes swung together", tog / len(retakes), f"{tog} of {len(retakes)} · flash first {fl} · won {rw_}",
+            "good" if tog / len(retakes) >= .6 else "leak" if tog / len(retakes) < .35 else "ok",
+            "hold a couple of seconds so flashes and swings land at the same time")
+    if posts:
+        cr = sum(1 for x in posts if x[0])
+        st = sum(1 for x in posts if x[1])
+        pw_ = sum(1 for x in posts if x[2])
+        add("meso", "Post-plants in a crossfire", cr / len(posts), f"{cr} of {len(posts)}" + (f" · {st} stacked" if st else "") + f" · won {pw_}",
+            "good" if cr / len(posts) >= .6 else "leak" if cr / len(posts) < .35 else "ok",
+            "spread around the bomb so the retakers can't take you one at a time")
+    if trade_ops:
+        add("meso", "Trades taken when close", trade_taken / trade_ops, f"{trade_taken} of {trade_ops}",
+            "good" if trade_taken / trade_ops >= .4 else "leak" if trade_taken / trade_ops < .2 else "ok",
+            "a teammate died within 20 m of you and nobody else traded: kill the killer within 5 s")
+    if samp_t:
+        add("meso", "Time alone on T", alone_t / samp_t, pc(alone_t / samp_t) + " of the round",
+            "good" if alone_t / samp_t <= .25 else "leak" if alone_t / samp_t >= .45 else "ok",
+            "more than 38 m from every teammate: nobody can trade you")
+        add("meso", "Time stacked on a teammate", stack_t / samp_t, pc(stack_t / samp_t),
+            "good" if stack_t / samp_t <= .1 else "leak" if stack_t / samp_t >= .25 else "ok", "under 4 m: one spray or molly gets both")
+    if entries:
+        add("meso", "T entries with a second player", entries_sup / entries, f"{entries_sup} of {entries}",
+            "good" if entries_sup / entries >= .6 else "leak" if entries_sup / entries < .35 else "ok",
+            "the next player is there within 2 s of the first contact to trade")
+    if anti_n:
+        add("macro", "Anti-eco rounds won", anti_w / anti_n, f"{anti_w} of {anti_n}" + (f" · {anti_close} died close to an eco gun" if anti_close else ""),
+            "good" if anti_w / anti_n >= .85 and not anti_close else "leak" if anti_w / anti_n < .7 or anti_close >= 2 else "ok",
+            "they can't buy: play long range and use utility, don't take close fights against pistols and SMGs")
+    if mixed_n or broken:
+        add("macro", "Mixed team buys", mixed_n, f"{mixed_n} (won {mixed_w})" + (f" · {broken} broken by a lost force" if broken else ""),
+            "good" if not mixed_n and not broken else "leak" if mixed_n + broken >= 3 else "ok",
+            "buy together and save together: a half-bought team loses both")
+    if rot_times or fakes:
+        rt = sorted(rot_times)[len(rot_times) // 2] if rot_times else None
+        add("macro", "CT rotations", rt, (f"{rt:.0f} s to the other site (median)" if rt is not None else "—")
+            + (f" · {fakes} left a site the bomb came to" if fakes else ""),
+            "leak" if fakes >= 2 or (rt or 0) > 15 else "good" if (rt is not None and rt <= 10 and not fakes) else "ok",
+            "rotate on information, not on the first sound: a fake pulls you off the real hit")
+    if len(t_plays) >= 4:
+        c = Counter(p for p, _, _, _ in t_plays)
+        top, n = c.most_common(1)[0]
+        reps = [x for x in t_plays if x[0] == top]
+        late = reps[2:]
+        w = sum(bool(x[2]) for x in reps)
+        bad = len(late) >= 2 and sum(bool(x[2]) for x in late) / len(late) < .35
+        add("macro", "T-side plays repeated", n / len(t_plays), f"{top} in {n} of {len(t_plays)} hits · won {w}",
+            "leak" if bad else "good" if n / len(t_plays) <= .5 else "ok",
+            "show the same default, then hit somewhere else: the CTs adapt to a play repeated round after round")
+        if bad:
+            for x in late:
+                if x[2] is False:
+                    moment(x[3], "macro", f"same play again ({top}): the CTs were ready", x[3].fe + 20 * tps, "repeat")
+    out["moments"].sort(key=lambda x: (x["round"], x["tick"]))
+    return out

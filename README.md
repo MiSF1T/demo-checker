@@ -112,13 +112,14 @@ Page changes (layout, wording, thresholds, takeaways) bump `RENDER_VERSION` in `
 
 | Tab | What it shows |
 |---|---|
-| 🏠 **Overview** | Rating 3.0≈ · K/D/A, ADR, KAST · **Coach: this match** (fix next / keep doing, vs your usual) · highlights · rounds |
+| 🏠 **Overview** | Rating 3.0≈ · K/D/A, ADR, KAST · **Coach: this match** (fix next / keep doing, vs your usual) · **micro · meso · macro**: which layer each death broke at, plus what the team did mid-round from the 2D replay (man-advantage rounds thrown, retakes together or one by one, post-plant crossfires, trades taken, spacing, T entry timing, anti-eco discipline, mixed buys, CT rotations, repeated T plays), every death and moment with a jump to the 2D review · highlights · rounds |
 | 🎯 **Aim** | *Before the fight:* crosshair placement · flicks · *In the fight:* seen → aim → shot → damage → kill · trigger discipline · consistency |
 | 🔫 **Shooting** | Counter-strafing · hit rate per bullet · spray · bullet efficiency · weapons |
 | ⚔️ **Fights** | *Duels:* win % · **duels to rewatch** · **opening duels** · tilt check · **under pressure** · *Peeks* · *Deaths:* **how you died** · *Rounds:* damage, trades & clutches |
 | 💣 **Utility** | Every grenade judged on a map · flashes that worked · grenades unthrown at death |
 | 🤝 **Squad** | **You vs your squad** side by side · trading, spacing · **team performance matrix** · optional full report for each friend |
 | ♟️ **Tactics** | Round plans · **Fix next / Worked** with the rounds behind them · grenades to learn next |
+| 🎯 **Suggested plays** | This match's opponents, from the 2D replay: which site their T side hits and when, who plays which spot or pushes early (in-game clock), AWP spots, repeated grenades, stacks, force-buys and saves, each with how to counter it and ▶ jumps to the rounds |
 | 🗺️ **2D review** | Replay of every round with **health** (how full each dot is, and a bar in the buy panel; reports analysed from v7) (click the map to play / pause, hold it to play at 1.5×; speeds 1–2×) · **kill feed** (weapon, headshot, rows with you outlined) · **bomb**: plant spot with seconds left, defuse, explosion, marked on the timeline · **buy panel** · **round scorecard** · flashed players |
 | 📋 **Scoreboard** | All 10 players · Rating 2.0≈ / 3.0≈ · Premier CS Rating and its change |
 
@@ -149,13 +150,14 @@ App → **Progress** → pick last 3 days · 1 week · 1 month · all time · cu
 
 | Tab | What it shows |
 |---|---|
-| 🏠 **Overview** | **Premier rating chart**: rating after every match in its tier colour, wins and losses, peak and low, change per match (hover for map, score and change) · **rounds won by side**: T vs CT win %, overall and per map · rating · focus next · improved vs worse |
+| 🏠 **Overview** | **Premier rating chart**: rating after every match in its tier colour, wins and losses, peak and low, change per match (hover for map, score and change) · **micro · meso · macro**: where your deaths broke this period, per match, and the leaks that keep coming back · **rounds won by side**: T vs CT win %, overall and per map · rating · focus next · improved vs worse |
 | 📉 **Trends** | Grouped: ratings & results · aim · reaction · duels (close / mid / long) · utility · squad. One bar per match against a reference line · 3-match average |
 | 📋 **All metrics** | Every stat: before → now · *Improved / Worse / Steady* |
 | 🗺️ **Maps** | Win % and rating per map · heatmaps of kills, deaths and grenades |
 | ♟️ **Tactics** | One sub-tab per map: plans, Fix next / Worked, fights, grenades to learn next |
 | 🤝 **Squad** | Leaderboard · **you vs your squad: aim, shooting, utility** averaged over matches together · who leads each stat · benchmark team · per map · positions |
 | 🧑‍🏫 **Coach** | The aim style your numbers fit · sensitivity check · **every sensitivity you've used compared** · **under pressure** · what's clearly holding you back, with a drill · strengths |
+| 🎯 **Suggested plays** | Per map, across your opponents there this period: their site hits and timings, stacks, round-start and mid-round utility (in-game clock times), rushes and economy habits, each with a counter |
 | 🧑‍🚀 **Pro** | You vs one pro player you pick (below): every stat side by side, on the same map and overall · where the pro is clearly ahead · where you're level · **their CT and T spots vs yours** on the radar, per site: survival, first fights (distance, timing), utility before contact, moving after a kill, trades, with what to change and which of their rounds to rewatch |
 | 🗂️ **Matches** | Every match with a link to its report |
 
