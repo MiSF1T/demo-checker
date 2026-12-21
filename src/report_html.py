@@ -384,7 +384,7 @@ def rank_badge(r: dict | None, show_delta=True) -> str:
     return txt
 
 
-def scoreboard_html(m):
+def scoreboard_html(m, main=False):
     sb = m.get("scoreboard") or []
     if not sb:
         return '<p class="muted">No scoreboard data.</p>'
@@ -395,6 +395,24 @@ def scoreboard_html(m):
     ranks = m.get("ranks") or {}
     mvp = max(sb, key=key)["steamid"] if sb else None
     top = max(key(x) for x in sb) or 1
+    reps = {**(((m.get("squad") or {}).get("reports")) or {}), **(m.get("player_reports") or {})} if main else {}
+
+    def rep_cell(x):
+        if not main:
+            return ""
+        sid = str(x["steamid"])
+        if x["me"]:
+            return '<td></td>'
+        if sid in reps:
+            return f'<td class="sb-ic"><a class="sb-rep" href="{_e(reps[sid])}" title="Open {_e(x["name"])}\'s report" aria-label="Open report">{SB_ICO["open"]}</a></td>'
+        try:
+            from player_report import report_path
+            url = report_path(m, sid)
+        except Exception:
+            return '<td></td>'
+        return (f'<td class="sb-ic"><button class="sb-gen" type="button" data-sid="{_e(sid)}" data-url="{_e(url)}" data-name="{_e(x["name"])}" '
+                f'aria-label="Make report" disabled title="Open this page from the app to make player reports">{SB_ICO["make"]}</button></td>')
+
     out = ""
     for team, label in ((my_team, "Your team"), (5 - my_team if my_team in (2, 3) else None, "Opponents")):
         rows = sorted([x for x in sb if x["team"] == team], key=lambda x: -key(x))
@@ -416,21 +434,60 @@ def scoreboard_html(m):
                      f'<td class="n">{x["kast"] * 100:.0f}%</td><td class="n">{x["impact"]:.2f}</td>{extra}'
                      + f'<td class="rt"><div class="rbar"><div class="rbar-f {"gold" if v >= 1.30 else _rcls(v)}" style="width:{w:.0f}%"></div>'
                      f'<b>{v:.2f}</b></div></td>'
-                     + (f'<td class="n">{rank_badge(ranks.get(str(x["steamid"])))}</td>' if ranks else "") + '</tr>')
+                     + (f'<td class="n">{rank_badge(ranks.get(str(x["steamid"])))}</td>' if ranks else "") + rep_cell(x) + '</tr>')
         side = "T" if team == 2 else "CT"
         head3 = '<th class="n">Swing</th><th class="n">2.0≈</th><th>Rating 3.0≈</th>' if has3 else "<th>Rating 2.0≈</th>"
         out += (f'<h3>{label} <span class="muted small">ended on {side}</span></h3>'
                 f'<table class="sb"><thead><tr><th>Player</th><th class="n">K</th><th class="n">D</th><th class="n">A</th>'
                 f'<th class="n">+/−</th><th class="n">K/D</th>'
                 f'<th class="n">ADR</th><th class="n">KAST</th><th class="n">Impact</th>{head3}'
-                + ('<th class="n">CS Rating</th>' if ranks else "") + '</tr></thead>'
+                + ('<th class="n">CS Rating</th>' if ranks else "") + ('<th class="sb-ic" title="Player report"></th>' if main else "") + '</tr></thead>'
                 f'<tbody>{body}</tbody></table>')
     note = ('Rating 3.0≈ is our estimate of HLTV Rating 3.0 (HLTV\'s published weights, calibrated on pro matches); '
             'Swing is the average change in round-win chance a player caused per round. Rating 2.0≈ is the community '
             'approximation of the old rating. Green ≥ 1.15, red &lt; 0.85.' if has3 else
             'Rating 2.0≈ is the community reverse-engineered approximation of HLTV Rating 2.0 (HLTV doesn\'t publish its '
             'formula). Green ≥ 1.15, red &lt; 0.85.')
-    return out + f'<p class="desc" style="margin-top:12px">{note}</p>'
+    if main:
+        note += (' The report icon at the end of a row builds the full report for that player from this match\'s demo (about a minute, shown in the '
+                 'app\'s console); it opens from here afterwards and isn\'t counted in your progress reports.')
+    return out + f'<p class="desc" style="margin-top:12px">{note}</p>' + (SB_JS if main else "")
+
+
+SB_ICO = {'make': '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 1.75H4.5a1 1 0 0 0-1 1v10.5a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V5.25z"/><path d="M9 1.75v3.5h3.5M8 7.5v4M6 9.5h4"/></svg>', 'open': '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 1.75H4.5a1 1 0 0 0-1 1v10.5a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V5.25z"/><path d="M9 1.75v3.5h3.5M6 8.5h4M6 11h4"/></svg>', 'busy': '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2a6 6 0 1 0 6 6" class="sb-spin"/></svg>', 'retry': '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v2.75h-2.75"/></svg>'}
+
+
+SB_JS = """<style>
+.sb td.sb-ic,.sb th.sb-ic{width:28px;padding-left:4px;padding-right:4px;text-align:center}
+.sb-gen,.sb-rep{display:inline-grid;place-items:center;width:26px;height:24px;padding:0;border-radius:6px;border:1px solid #2b3a4d;
+background:#142131;color:#9fb6cc;cursor:pointer;vertical-align:middle}
+.sb-rep{color:#57cbde;border-color:#2a5563}
+.sb-gen:hover:not(:disabled),.sb-rep:hover{border-color:#57cbde;color:#fff}
+.sb-gen:disabled{opacity:.4;cursor:default}.sb-gen.busy{opacity:1;cursor:progress;border-color:#c9a227;color:#e8cf7a}
+.sb-gen.err{border-color:#d9534f;color:#f19c99}
+.sb-spin{transform-origin:8px 8px;animation:sbspin .9s linear infinite}@keyframes sbspin{to{transform:rotate(360deg)}}
+</style><script>(function(){
+const I=__ICO__, A=window.DC_APP, bs=[...document.querySelectorAll('.sb-gen')];
+if(!A)return;
+const folder=decodeURIComponent(location.pathname.split('/').slice(-2)[0]);
+bs.forEach(b=>{
+  if(!A.demo){b.title="The demo for this match is gone, so new player reports can't be made";return;}
+  b.disabled=false;b.title='Make '+b.dataset.name+'\\'s report from this demo';
+  b.onclick=async()=>{
+    b.disabled=true;b.classList.remove('err');b.classList.add('busy');b.innerHTML=I.busy;b.title='Starting…';
+    let r;try{r=await fetch('/api/run',{method:'POST',headers:{'X-Token':A.token,'Content-Type':'application/json'},
+      body:JSON.stringify({action:'player_report',folder:folder,player:b.dataset.sid})});r=await r.json();}catch(e){r={ok:false,error:e.message};}
+    if(!r.ok){b.classList.remove('busy');b.classList.add('err');b.disabled=false;b.innerHTML=I.retry;b.title=(r.error||'Failed')+' (click to retry)';return;}
+    b.title='Running in the app; this takes about a minute';
+    const t0=Date.now();
+    const poll=async()=>{
+      try{const x=await fetch(b.dataset.url,{cache:'no-store'});
+        if(x.ok){const a=document.createElement('a');a.className='sb-rep';a.href=b.dataset.url;a.innerHTML=I.open;a.title='Open '+b.dataset.name+'\\'s report';b.replaceWith(a);return;}}catch(e){}
+      if(Date.now()-t0>15*60e3){b.classList.remove('busy');b.classList.add('err');b.disabled=false;b.innerHTML=I.retry;
+        b.title='No report yet: check the app console (click to retry)';return;}
+      setTimeout(poll,3000);};
+    setTimeout(poll,4000);};
+});})();</script>""".replace("__ICO__", json.dumps(SB_ICO))
 
 
 def rating3_cards(m):
@@ -839,7 +896,7 @@ def squad_section(m, replay, folder=None):
 
 
 # Bump when the report page changes (layout, wording, thresholds, colours): reports re-render from saved data.
-RENDER_VERSION = 31
+RENDER_VERSION = 33
 ICON_DOWNLOAD = True        # buy-panel icons: may download into cache/icons (check_demo --offline turns this off)
 
 
@@ -1665,7 +1722,7 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
         tactics_tab = None
 
     # ---------- scoreboard & 2D
-    score_tab = '<div class="grid">' + card("Scoreboard", scoreboard_html(m), 12) + '</div>'
+    score_tab = '<div class="grid">' + card("Scoreboard", scoreboard_html(m, main=Path(str(meta.get("folder") or "x")).parent.name != "players"), 12) + '</div>'
     review_tab = ('<div class="grid">' + card("2D review", replay_section(replay, part="replay"), 8,
                                               sub="click map or Space: play/pause · ←/→ 2 s")
                   + '<div class="s4 solo stack">' + card("Buy this round", replay_section(replay, part="buy"), 12)

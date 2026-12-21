@@ -121,7 +121,7 @@ Page changes (layout, wording, thresholds, takeaways) bump `RENDER_VERSION` in `
 | ♟️ **Tactics** | Round plans · **Fix next / Worked** with the rounds behind them · grenades to learn next |
 | 🎯 **Suggested plays** | This match's opponents, from the 2D replay: which site their T side hits and when, who plays which spot or pushes early (in-game clock), AWP spots, repeated grenades, stacks, force-buys and saves, each with how to counter it and ▶ jumps to the rounds |
 | 🗺️ **2D review** | Replay of every round with **health** (how full each dot is, and a bar in the buy panel; reports analysed from v7) (click the map to play / pause, hold it to play at 1.5×; speeds 1–2×) · **kill feed** (weapon, headshot, rows with you outlined) · **bomb**: plant spot with seconds left, defuse, explosion, marked on the timeline · **buy panel** · **round scorecard** · flashed players |
-| 📋 **Scoreboard** | All 10 players · Rating 2.0≈ / 3.0≈ · Premier CS Rating and its change |
+| 📋 **Scoreboard** | All 10 players · Rating 2.0≈ / 3.0≈ · Premier CS Rating and its change · **Make report** for any player (teammate or opponent) from the match demo, opened from the app |
 
 🟢 good · 🟡 average · 🔴 needs work (rough matchmaking guide values)
 
