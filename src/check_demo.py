@@ -423,7 +423,18 @@ def member_report(sid, folder, meta, m, ticks, fires, hurts, deaths, events, s, 
     mm["match"] = m.get("match")
     mm["tactics"] = m.get("tactics")
     owner = next((x["name"] for x in m.get("scoreboard") or [] if x.get("me")), "you")
-    if m.get("squad"):
+    mate = str(sid) in [str(x) for x in ((m.get("squad") or {}).get("members") or [])]
+    if not mate:                                   # any other player (scoreboard button): their own team's view
+        mm["squad"] = None
+        try:
+            import tactics
+            names = {str(x["steamid"]): str(x["name"]) for x in m.get("scoreboard") or []}
+            mm["tactics"] = tactics.analyse_match(ticks, deaths, events, mm["rounds_list"], sid, view.team_of, [str(sid)],
+                                                  names, s.tickrate, meta["map"])
+        except Exception as e:
+            print(f"  (tactics skipped: {e})")
+            mm["tactics"] = None
+    elif m.get("squad"):
         links = {k: f"../{Path(v).parent.name}/report.html" for k, v in m["squad"]["reports"].items() if k != str(sid)}
         links[m["squad"]["owner"]] = "../../report.html"
         mm["squad"] = dict(m["squad"], reports=links, owner_name=owner, viewer=str(sid))

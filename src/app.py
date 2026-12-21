@@ -443,6 +443,18 @@ def act(body: dict):
             if (read_json(SETTINGS).get("pro_compare") or {}).get("file") == f.name:
                 pc.set_active(None)
         return True, ""
+    if a == "player_report":
+        folder = str(body.get("folder") or "")
+        sid = str(body.get("player") or "").strip()
+        f = (RESULTS / folder).resolve()
+        if f.parent != RESULTS.resolve() or not (f / "stats.json").is_file() or not re.fullmatch(r"\d{15,20}", sid):
+            return False, "Unknown match or player."
+        if not _demo_exists(f):
+            return False, "The demo for this match is gone, so a new player report can't be made."
+        name = next((str(x.get("name")) for x in (read_json(f / "stats.json").get("scoreboard") or [])
+                     if str(x.get("steamid")) == sid), sid)
+        return TASK.start(a, f"Player report: {name[:32]}",
+                          [PY, "-u", str(SRC / "player_report.py"), "--folder", f.name, "--player", sid])
     if a == "rerun_all":
         return TASK.start(a, "Re-analyse everything", [PY, "-u", str(SRC / "rerun_all.py"), "--yes"])
     if a == "export":
@@ -589,9 +601,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(404, "not found", "text/plain")
             fresh_report(f)
             ctype = mimetypes.guess_type(f.name)[0] or "application/octet-stream"
+            data = f.read_bytes()
+            if f.name == "report.html" and f.parent.parent == RESULTS.resolve():   # match page: scoreboard buttons
+                live = json.dumps(dict(token=TOKEN, demo=_demo_exists(f.parent)))
+                data = data.replace(b"</head>", f"<script>window.DC_APP={live}</script></head>".encode(), 1)
             if ctype.startswith("text/") or ctype.endswith("json"):
                 ctype += "; charset=utf-8"
-            return self._send(200, f.read_bytes(), ctype)
+            return self._send(200, data, ctype, headers={"Cache-Control": "no-store"} if f.suffix == ".html" else None)
         if not u.path.startswith("/api/"):
             return self._send(404, "not found", "text/plain")
         if not self._authed():
