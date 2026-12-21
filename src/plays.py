@@ -406,7 +406,7 @@ def match_tab(meta: dict, m: dict, replay: dict | None, card_fn) -> str | None:
              'in the 2D review) and how you could have used it. Times are the in-game round clock. Spots are the in-game callouts '
              'where they stood; a habit needs 3+ rounds. Use it as a read for the next match against similar players: lobbies at '
              'your rating repeat a lot.</p>')
-    return '<div class="grid">' + card_fn("Suggested plays", intro, 12) + _group(fs, card_fn) + '</div>'
+    return '<div class="grid">' + card_fn("This match's opponents", intro, 12) + _group(fs, card_fn) + '</div>'
 
 
 def progress_tab(cur, card_fn) -> str | None:
@@ -439,7 +439,7 @@ def progress_tab(cur, card_fn) -> str | None:
         intro = (f'<p class="desc">{len(profs)} match{"es" if len(profs) != 1 else ""} on {name} this period, different opponents each time: '
                  'these are habits of the lobbies you play in, not of one team, so a habit has to show up in a good share of rounds. '
                  'Open a match report\'s Suggested plays tab for that match\'s opponents, player by player, with jumps to each round.</p>')
-        sections += (f'<div class="sp-map" data-sp="{_e(mp)}"><div class="grid">{card_fn(f"Suggested plays: {name}", intro, 12)}'
+        sections += (f'<div class="sp-map" data-sp="{_e(mp)}"><div class="grid">{card_fn(f"{name}: your opponents' habits", intro, 12)}'
                      f'{_group(fs, card_fn, jumps=False)}</div></div>')
     if not sections:
         return None

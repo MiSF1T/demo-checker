@@ -252,7 +252,7 @@ def squad_tab(cur, player, bench: str = DEFAULT_BENCH) -> str:
     positions = card("Where each player wins and loses fights", (table(["Player", "Map", "Callout", "Kills there", "Deaths there",
                                                              "Untraded", ""], prow, "sb", (3, 4, 5)) if prow else
                                                        '<p class="muted">Needs reports made with this version (callout names '
-                                                       'are new): run Re-analyse everything.</p>')
+                                                       'are new): run Tools › Re-analyse all demos in the app.</p>')
                      + '<p class="desc">Callouts where a squad member died 2+ times, most untraded deaths first. '
                        'Untraded excludes being the last one alive. <b>strong spot</b>: clearly more kills than deaths · '
                        '<b>dies alone here</b>: as many deaths as kills or more, and most of them untraded · '
