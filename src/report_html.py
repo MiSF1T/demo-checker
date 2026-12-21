@@ -896,7 +896,7 @@ def squad_section(m, replay, folder=None):
 
 
 # Bump when the report page changes (layout, wording, thresholds, colours): reports re-render from saved data.
-RENDER_VERSION = 35
+RENDER_VERSION = 36
 ICON_DOWNLOAD = True        # buy-panel icons: may download into cache/icons (check_demo --offline turns this off)
 
 
@@ -1723,12 +1723,12 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
         tactics_tab = None
 
     # ---------- scoreboard & 2D
-    score_tab = '<div class="grid">' + card("Scoreboard", scoreboard_html(m, main=Path(str(meta.get("folder") or "x")).parent.name != "players"), 12) + '</div>'
-    review_tab = ('<div class="grid">' + card("2D review", replay_section(replay, part="replay"), 8,
+    score_tab = '<div class="grid">' + card(f"All {len(m.get('scoreboard') or []) or 10} players", scoreboard_html(m, main=Path(str(meta.get("folder") or "x")).parent.name != "players"), 12) + '</div>'
+    review_tab = ('<div class="grid">' + card("Round replay", replay_section(replay, part="replay"), 8,
                                               sub="click map or Space: play/pause · ←/→ 2 s")
                   + '<div class="s4 solo stack">' + card("Buy this round", replay_section(replay, part="buy"), 12)
                   + card("Where you kill and die", replay_section(replay, part="kd"), 12) + '</div></div>') if replay else \
-        '<div class="grid">' + card("2D review", '<p class="muted">Not included in this report.</p>', 12) + '</div>'
+        '<div class="grid">' + card("Round replay", '<p class="muted">Not included in this report.</p>', 12) + '</div>'
 
     pro_tab = None
     try:                                         # a pro on this map has been analysed (app › Progress › Compare with a pro)

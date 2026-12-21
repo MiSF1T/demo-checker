@@ -32,7 +32,7 @@ RESULTS = ROOT / "results"
 SETTINGS = ROOT / "checker_settings.json"
 CONFIG = ROOT / "config.json"
 TOKEN = secrets.token_urlsafe(24)
-UPDATE: dict = {}                                   # latest update check (Tools › Update)
+UPDATE: dict = {}                                   # latest update check (Tools › Demo Checker version)
 PY = sys.executable
 
 
@@ -297,7 +297,7 @@ def state():
                     has_login_token=bool(bot) and (ROOT / "cache" / f"steam_login_{bot.lower()}.token").exists()),
         node=shutil.which("node") is not None,
         profile={k: profile.get(k) for k in ("name", "avatar", "location", "level")},
-        demos=demos, demo_error=err, matches=(ms := matches_list()), outdated=sum(1 for x in ms if x["outdated"]),
+        demos=demos, demo_error=err, matches=(ms := matches_list()), outdated=sum(1 for x in ms if x["outdated"]), analysis_version=_analysis_version(),
         progress=progress_pages(),
         pro=_pro_state(),
         update=dict(UPDATE, check_updates=settings.get("check_updates", True)),
@@ -456,7 +456,7 @@ def act(body: dict):
         return TASK.start(a, f"Player report: {name[:32]}",
                           [PY, "-u", str(SRC / "player_report.py"), "--folder", f.name, "--player", sid])
     if a == "rerun_all":
-        return TASK.start(a, "Re-analyse everything", [PY, "-u", str(SRC / "rerun_all.py"), "--yes"])
+        return TASK.start(a, "Re-analyse all demos", [PY, "-u", str(SRC / "rerun_all.py"), "--yes"])
     if a == "export":
         return TASK.start(a, "Export a clean copy", [PY, "-u", str(SRC / "export_tool.py")])
     if a == "export_reports":
@@ -711,7 +711,7 @@ def _check_update(force=False):
         UPDATE.clear()
         UPDATE.update(updater.check(force=force))
         if UPDATE.get("available"):
-            print(f"A newer version of Demo Checker is out ({UPDATE.get('behind')} change(s)): app › Tools › Update.", flush=True)
+            print(f"A newer version of Demo Checker is out ({UPDATE.get('behind')} change(s)): app › Tools › Demo Checker version.", flush=True)
     except Exception as e:
         UPDATE.update(error=str(e))
 

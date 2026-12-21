@@ -249,7 +249,7 @@ function renderHome(p,demos,nNew,m){
    ${S.update&&S.update.available?card('A new version of Demo Checker is out',`<p class="help" style="margin-top:0">${S.update.behind} new change${S.update.behind==1?'':'s'} on GitHub. Updating keeps your settings, reports and demos.</p>
      <button class="btn" onclick="show('tools')">See what's new and update…</button>`,12):''}
    ${S.outdated?card('Newer analysis available',`<p class="help" style="margin-top:0">${S.outdated} report${S.outdated==1?' was':'s were'} made before the analysis last changed and could show more if analysed again. Page and wording changes are applied automatically; only this needs the demos.</p>
-     <button class="btn ghost" onclick="show('tools')">Re-analyse…</button>`,12):''}
+     <button class="btn ghost" onclick="show('tools')">Review and re-analyse…</button>`,12):''}
    ${card('Quick actions',`<div class="row">
      <button class="btn" ${nNew&&S.settings.player?'':'disabled'} onclick="run({action:'analyse_new'})">${nNew?`▶ Analyse ${nNew} new demo${nNew==1?'':'s'}`:'✓ No new demos'}</button>
      <button class="btn ghost" onclick="show('download')">⇣ Download latest match</button>
@@ -272,7 +272,7 @@ function renderDemos(){
    <td>${x.report_url?`<a href="${esc(x.report_url)}" target="_blank" rel="noopener">report →</a>`:''}</td></tr>`).join('')}</tbody></table></div>`
    :`<div class="empty">${demoFilter==='new'?'Every demo already has a report. 🎯':'No demos found.'}</div>`;
   $('#v-demos').innerHTML=`<h1 class="vt">Demos</h1><p class="vsub">Every demo found on this PC. New ones have no report yet.</p>
-  <div class="grid">${card('Demos on this PC',`<div class="row" style="margin-bottom:12px">
+  <div class="grid">${card('Found on this PC',`<div class="row" style="margin-bottom:12px">
     <div class="seg">${tabs.map(f=>`<button class="${demoFilter===f?'on':''}" onclick="demoFilter='${f}';renderDemos()">${f[0].toUpperCase()+f.slice(1)} (${d.filter(x=>is(x,f)).length})</button>`).join('')}</div>
     <span class="grow"></span><button class="btn ghost" onclick="load().then(()=>toast('Refreshed'))">↻ Refresh</button>
     <button class="btn ghost" onclick="analyseSel()">Analyse selected</button>
@@ -298,16 +298,16 @@ function renderProgress(){const pp=S.progress, n=S.matches.length;
   $('#v-progress').innerHTML=`<h1 class="vt">Progress</h1><p class="vsub">What improved and what didn't over a period, compared with the same length of time before it.</p>
   ${progReady?`<div class="ready"><span class="ic" style="background:var(--good)">✓</span><div class="grow"><b>Your progress report is ready</b><small>${esc(progReady.name)}</small></div>
    <a class="btn" href="${esc(progReady.url)}" target="_blank" rel="noopener" onclick="progReady=null;setTimeout(renderProgress,50)">Open report ↗</a></div>`:''}
-  <div class="grid">${card('New progress report',`<div class="period">${opts.map(o=>`<button ${n?'':'disabled'} onclick="run(${o[0]==='all'?"{action:'progress',all:true}":`{action:'progress',days:${o[0]}}`})"><b>${o[1]}</b><span>${o[2]}</span></button>`).join('')}</div>
+  <div class="grid">${card('New report',`<div class="period">${opts.map(o=>`<button ${n?'':'disabled'} onclick="run(${o[0]==='all'?"{action:'progress',all:true}":`{action:'progress',days:${o[0]}}`})"><b>${o[1]}</b><span>${o[2]}</span></button>`).join('')}</div>
    <div class="row" style="margin-top:14px"><div class="field" style="margin:0"><label>From</label><input type="date" id="p-from"></div>
-   <div class="field" style="margin:0"><label>To</label><input type="date" id="p-to"></div><button class="btn ghost" style="align-self:end" onclick="customProg()">Custom period</button></div>`,7)}
-  ${card('Saved progress reports',pp.length?`<ul class="dirs">${pp.map((x,i)=>`<li><span class="grow">${i==0?'<span class="pill good">latest</span> ':''}${esc(x.name)}</span><a href="${esc(x.url)}" target="_blank" rel="noopener">open →</a><button class="trash" title="Delete this report" aria-label="Delete this report" onclick="delProg([${i}])"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button></li>`).join('')}</ul>
+   <div class="field" style="margin:0"><label>To</label><input type="date" id="p-to"></div><button class="btn ghost" style="align-self:end" onclick="customProg()">Make report for these dates</button></div>`,7)}
+  ${card('Saved reports',pp.length?`<ul class="dirs">${pp.map((x,i)=>`<li><span class="grow">${i==0?'<span class="pill good">latest</span> ':''}${esc(x.name)}</span><a href="${esc(x.url)}" target="_blank" rel="noopener">open →</a><button class="trash" title="Delete this report" aria-label="Delete this report" onclick="delProg([${i}])"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button></li>`).join('')}</ul>
    ${pp.length>1?`<div class="row" style="margin-top:10px"><button class="btn sm ghost" onclick="delProg(S.progress.map((_,i)=>i).slice(1))">Delete all but the latest</button></div>`:''}
    <p class="note">Only the saved pages are deleted: your match reports stay, and you can make a new progress report any time.</p>`:'<div class="empty">None yet.</div>',5)}
   ${proCard()}</div>`;}
 function proCard(){const P=S.pro||{demos:[],saved:[]};const mp=m=>(m||'').replace('de_','').replace(/^./,c=>c.toUpperCase());
   const saved=P.saved.length?`<ul class="dirs pro-saved">${P.saved.map(x=>`<li><span class="grow">${P.active===x.file?'<span class="pill good">comparing</span> ':''}<b>${esc(x.name||'?')}</b> <span class="muted">· ${esc(mp(x.map))} · ${esc(x.demo||'')}</span></span>
-     ${P.active===x.file?`<button class="btn sm ghost" onclick="proUse('')">Stop comparing</button>`:`<button class="btn sm ghost" data-file="${esc(x.file)}" onclick="proUse(this.dataset.file)">Compare with</button>`}
+     ${P.active===x.file?`<button class="btn sm ghost" onclick="proUse('')">Stop comparing</button>`:`<button class="btn sm ghost" data-file="${esc(x.file)}" onclick="proUse(this.dataset.file)">Use for comparisons</button>`}
      <button class="trash" title="Remove" aria-label="Remove ${esc(x.name||'')}" data-file="${esc(x.file)}" onclick="proDel(this.dataset.file)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button></li>`).join('')}</ul>`:'';
   const pick=P.demos.length?`<div class="row"><div class="field grow" style="margin:0"><label>Pro demo</label><select id="pro-demo" onchange="proPlayers()">
      <option value="">Choose a demo…</option>${P.demos.map(d=>`<option value="${esc(d.name)}">${esc(d.name)}${d.map?' · '+esc(mp(d.map)):''}</option>`).join('')}</select></div></div>
@@ -335,7 +335,7 @@ window.customProg=()=>{const f=$('#p-from').value,t=$('#p-to').value;if(!f)retur
 
 function renderDownload(){const c=S.config, ready=c.has_api_key&&c.steamid64&&c.auth_code&&c.known_code&&c.bot_user;
   $('#v-download').innerHTML=`<h1 class="vt">Download latest match</h1><p class="vsub">Gets your newest Premier/Competitive demo from Valve, saves it in <code>demos</code> and analyses it.</p>
-  <div class="grid">${card('Download',ready?`
+  <div class="grid">${card('Steam match history',ready?`
    <label class="chk" style="margin-bottom:12px"><input type="checkbox" id="d-all"> every new match since the last download (not just the newest)</label>
    ${c.has_login_token||c.has_bot_pass?`<p class="help">Signed in as <b>${esc(c.bot_user)}</b> (saved login).</p>`:`<div class="field"><label>Steam password for ${esc(c.bot_user)} (first login only, not saved)</label><input type="password" id="d-pw" autocomplete="current-password"></div>`}
    ${S.node?'':'<p class="help" style="color:#ffd166">Node.js is required: install the LTS version from <a href="https://nodejs.org/en/download" target="_blank" rel="noopener">nodejs.org</a>, then reopen Demo Checker.</p>'}
@@ -385,7 +385,7 @@ function renderSettings(){const s=S.settings,c=S.config, latest=S.demos[0];
     <button class="btn" onclick="save({action:'settings',squad:$('#s-squad').value.split(','),not_squad:$('#s-nosquad').value.split(',')},'Squad saved')">Save</button>
     <h3 style="margin:18px 0 6px;font-size:15px">Suggested: players often on your team</h3>
     <div id="s-suggest"><p class="muted">Loading…</p></div>
-    <p class="note">Takes effect for newly analysed demos. To apply it to matches you already analysed, tick them under Demos and click Analyse selected (or use Re-analyse everything).</p>`,12)}
+    <p class="note">Takes effect for newly analysed demos. To apply it to matches you already analysed, tick them under Demos and click Analyse selected (or Tools › Re-analyse all demos).</p>`,12)}
   ${card('Demo download (Steam)',`<div class="grid" style="gap:0 18px">
     <div class="field s6"><label>Steam Web API key ${c.has_api_key?'<span class="pill good">saved</span>':''}</label><input id="c-key" type="password" placeholder="${c.has_api_key?'leave empty to keep the saved key':'32 characters'}">
      <span class="help">Get it at <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noopener">steamcommunity.com/dev/apikey</a> (any domain name, e.g. localhost).</span></div>
@@ -441,15 +441,16 @@ window.detect=async()=>{const box=$('#s-players');box.innerHTML='<p class="note"
 
 function renderTools(){
   $('#v-tools').innerHTML=`<h1 class="vt">Tools</h1><p class="vsub">Maintenance, backups and moving reports between PCs.</p><div class="grid">
-  ${card('Re-analyse everything',`<p class="help" style="margin-top:0">Analyses every demo on this PC again with the current version, replacing their reports. Reports whose demo is gone are kept as they are, so your progress history stays complete.</p>
-    <button class="btn danger" onclick="rerun()">Re-analyse everything…</button>`,4)}
+  ${card('Analysis',`<p style="margin-top:0">${S.outdated?`<span class="pill warning">${S.outdated} report${S.outdated==1?'':'s'} outdated</span> made before the analysis last changed`:'<span class="pill good">Up to date</span>'}</p>
+    <p class="help">Analyses every demo on this PC again with the current version, replacing their reports. Reports whose demo is gone are kept as they are, so your progress history stays complete.</p>
+    <button class="btn danger" onclick="rerun()">Re-analyse all demos…</button>`,4,'version '+esc(String(S.analysis_version||'')))}
   ${card('Back up or move reports',`<p class="help" style="margin-top:0">Puts every match report (${S.matches.length}) into one zip next to this folder: <code>demo-checker_reports_&lt;date&gt;.zip</code>. Keep it as a backup, or import it on another PC. Demos aren't included, and pages are rebuilt on import.</p>
     <button class="btn" onclick="run({action:'export_reports'})">Export all reports</button>
     <p class="help">Import adds the matches you don't have and updates any analysed with an older version. Your own reports are never removed.</p>
     <input type="file" id="imp-file" accept=".zip" hidden onchange="importReports(this)">
     <button class="btn ghost" onclick="$('#imp-file').click()">Import reports…</button>`,4)}
   ${updateCard()}
-  ${card('Files',`<p class="help" style="margin-top:0">Open the folder with all reports and data files.</p>
+  ${card('Data folder',`<p class="help" style="margin-top:0">All reports, caches and data files: <code>results</code>, <code>cache</code> and your settings.</p>
     <button class="btn ghost" onclick="save({action:'open_folder'},'Opened in Explorer')">Open results folder</button>`,4)}</div>`;}
 function updateCard(){const u=S.update||{};const ver=u.local?`<code>${esc(u.local.slice(0,7))}</code>`:'unknown';
   const how=u.method==='git'?'git clone (updates with git pull)':'downloaded copy (updates by downloading the latest zip)';
@@ -458,9 +459,9 @@ function updateCard(){const u=S.update||{};const ver=u.local?`<code>${esc(u.loca
     :u.available===false?'<p><span class="pill good">Up to date</span></p>'
     :`<p class="help">Can't tell if this is the latest${u.error?' (couldn\'t reach GitHub)':' (installed from a zip before updates were tracked)'}. Update gets the latest version anyway.</p>`;
   const done=S.task&&S.task.name==='update'&&S.task.rc===0;
-  return card('Update',`<p class="help" style="margin-top:0">This copy: ${ver} · ${how}. Updating keeps your settings, reports and demos; then one click restarts the app.</p>${st}
+  return card('Demo Checker version',`<p class="help" style="margin-top:0">This copy: ${ver} · ${how}. Updating keeps your settings, reports and demos; then one click restarts the app.</p>${st}
     <div class="row"><button class="btn" onclick="run({action:'update'})">${u.available?'Update now':'Get the latest version'}</button>
-    <button class="btn ghost" onclick="checkUpd()">Check now</button>
+    <button class="btn ghost" onclick="checkUpd()">Check for updates</button>
     ${done?`<button class="btn" onclick="save({action:'restart'},'Restarting…')">Restart to finish</button>`:''}</div>
     <label class="chk" style="margin-top:10px"><input type="checkbox" ${u.check_updates!==false?'checked':''} onchange="save({action:'settings',check_updates:this.checked},'Saved')"> Check for updates when the app starts</label>`,4);}
 window.checkUpd=async()=>{toast('Checking GitHub…');try{const r=await api('/api/run',{action:'check_update'});toast(r.error||'Checked');await load();renderTools();}catch(e){toast(e.message,true);}};
@@ -471,10 +472,10 @@ window.importReports=async inp=>{const f=inp.files[0];inp.value='';if(!f)return;
   catch(e){toast(e.message,true);}};
 window.rerun=async()=>{let pv;try{pv=await api('/api/rerun_preview');}catch(e){return toast(e.message,true);}
   const row=(n,lab,sub)=>`<li><b>${n}</b><span>${lab}${sub?`<small>${sub}</small>`:''}</span></li>`;
-  const ok=await confirmBox('Re-analyse everything?',`<p>${pv.demos} demo${pv.demos==1?'':'s'} on this PC will be analysed with the current version.</p>
+  const ok=await confirmBox('Re-analyse all demos?',`<p>${pv.demos} demo${pv.demos==1?'':'s'} on this PC will be analysed with the current version.</p>
    <ul class="rr">${row(pv.replaced,'reports replaced',pv.outdated?`${pv.outdated} of them made with an older analysis: they gain the new parts`:'already on the current analysis')}
    ${pv.new?row(pv.new,'new reports','demos not analysed yet'):''}
-   ${row(pv.kept,'reports kept as they are',pv.kept?`their demo isn't on this PC; they stay in your progress report${pv.kept_outdated?` (${pv.kept_outdated} on an older analysis)`:''}`:'every report has its demo')}</ul>`,'Re-analyse');
+   ${row(pv.kept,'reports kept as they are',pv.kept?`their demo isn't on this PC; they stay in your progress report${pv.kept_outdated?` (${pv.kept_outdated} on an older analysis)`:''}`:'every report has its demo')}</ul>`,`Re-analyse ${pv.demos} demo${pv.demos==1?'':'s'}`);
   if(ok)run({action:'rerun_all'});};
 
 addEventListener('keydown',e=>{if(e.key==='Escape')$('#modal').hidden=true;});

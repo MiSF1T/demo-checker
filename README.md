@@ -49,11 +49,11 @@ Install [Node.js LTS](https://nodejs.org). The app installs the rest the first t
 
 ### 🔄 Updating
 
-- App → **Tools › Update** (or **scripts/update.bat**). Git isn't needed: a git clone updates with `git pull`, a downloaded copy by downloading the latest zip. Then *Restart to finish*.
+- App → **Tools › Demo Checker version** (or **scripts/update.bat**). Git isn't needed: a git clone updates with `git pull`, a downloaded copy by downloading the latest zip. Then *Restart to finish*.
 - The app checks for a new version when it starts (at most every 6 hours) and shows a card on Home when there is one. Turn it off in the Update card.
 - Your settings, reports and demos are kept: they're never in the repository, and the updater skips them.
 - Report pages rebuild themselves from saved data when the app starts. No demos needed. The console shows how many pages are being rebuilt and the progress.
-- Re-analyse only when the app says a newer analysis is available (*Tools › Re-analyse everything*).
+- Re-analyse only when the app says a newer analysis is available (*Tools › Analysis › Re-analyse all demos*).
 - The app's top right shows the current versions in grey (`analysis v6 · render v21 · pro v4`).
 
 <details>
@@ -186,10 +186,10 @@ App → **Progress** → pick last 3 days · 1 week · 1 month · all time · cu
 | ✅ Check my newest match | App → *Analyse new demos* · or **scripts/check_latest.bat** |
 | 🗂️ Open an older report | App → *Match reports*: newest first, grouped by day |
 | 📈 See my progress | App → *Progress* · or **scripts/progress.bat** |
-| 🗑️ Delete old progress reports | App → *Progress › Saved progress reports*: trash icon, or *Delete all but the latest* |
+| 🗑️ Delete old progress reports | App → *Progress › Saved reports*: trash icon, or *Delete all but the latest* |
 | 🖱️ Get a sensitivity suggestion | App → *Settings › Mouse*: mouse DPI and in-game sens, then a new progress report (*Coach* tab) |
 | ⬇️ Get demos automatically | App → *Download latest* · or **scripts/get_latest.bat** (setup below) |
-| 🔄 Update the tool | App → *Tools › Update* · or **scripts/update.bat** (no git needed; settings, reports and demos are kept) |
+| 🔄 Update the tool | App → *Tools › Demo Checker version* · or **scripts/update.bat** (no git needed; settings, reports and demos are kept) |
 | 🤝 Compare with friends | Add them under *Settings › Your squad*: every match then has *You vs your squad* (Squad tab), no full reports needed |
 | 💾 Back up or move reports | App → *Tools → Export all reports* / *Import reports…* · or **scripts/export_reports.bat** / **scripts/import_reports.bat** `zip` |
 | 🤝 Share the tool | Send the GitHub link · or **scripts/export_tool.bat** for a zip without your settings and reports |
@@ -381,7 +381,7 @@ scripts\pro_playbook.bat [--only-present]
 - Everything runs locally. Nothing is uploaded.
 - Your Steam API key and logins live in `config.json` / `cache/`. They're git-ignored and never included in any export.
 - A **reports export** contains your match data, including players' names and Steam IDs from the scoreboard. Share it only with people you'd show your reports to.
-- The update check asks GitHub (api.github.com) which version is latest; nothing about you is sent. Turn it off in *Tools › Update*.
+- The update check asks GitHub (api.github.com) which version is latest; nothing about you is sent. Turn it off in *Tools › Demo Checker version*.
 - Steam profiles are fetched with your own API key. Radar images come from Valve's game files; weapon icons from a public GitHub mirror of the game's icons.
 
 ## 🙏 Credits

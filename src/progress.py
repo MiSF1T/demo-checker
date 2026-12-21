@@ -583,7 +583,7 @@ def squad_together(cur, player, bench: str | None = None) -> str:
     q = squad_aggregate(cur)
     if not q:
         return card("Playing together", '<p class="muted">No squad data in this period yet. Re-analyse your demos '
-                    '(Settings › Re-analyse everything) so the reports get the Squad tab, or list your friends under '
+                    '(Tools › Re-analyse all demos) so the reports get the Squad tab, or list your friends under '
                     'Settings › Your squad.</p>', 12)
     names = q["names"]
     nm = lambda s: _e(names.get(s, "random teammate" if s == "random" else s))
@@ -961,7 +961,7 @@ def lobby_sections(cur) -> str:
     squad = [p for p in table if not p["me"] and p["queued"]]
     if not me:
         return card("Leaderboard", '<p class="muted">No scoreboard data in these reports. '
-                    'Use Re-analyse everything (app Settings) once so older reports get it.</p>', 12)
+                    'Use Tools › Re-analyse all demos in the app once so older reports get it.</p>', 12)
     if not squad:
         return card("Leaderboard", '<p class="muted">No matches with your squad in this period. Add the friends you queue '
                     'with under <b>Settings › Your squad</b>; only they appear here.</p>', 12)
@@ -1155,7 +1155,7 @@ def maps_tab(cur):
             f'<button type="button" data-layer="deaths">Deaths ({len(deaths)})</button>'
             f'<button type="button" data-layer="util">Utility ({len(util)})</button></div>'
             + (f'<canvas class="heat" width="1024" height="1024" role="img" aria-label="Hotspots on {_e(_map_label(mp))}"></canvas>'
-               if has_pos else '<p class="muted">No positions stored for these matches yet: use Re-analyse everything (app Settings) once so older '
+               if has_pos else '<p class="muted">No positions stored for these matches yet: use Tools › Re-analyse all demos in the app once so older '
                                'reports include where you killed, died and threw grenades.</p>')
             + '<p class="desc">Where you stood at each kill / death, and where your grenades went off. Brighter = more often.</p></div>'
             f'<div><div class="stats">'
@@ -1286,8 +1286,8 @@ def render(title, period_txt, prev_txt, cur, prev, profile, player_name, everyth
                      f'<td class="n">{fdelta(r["cur"], r["prev"], r["kind"]) if r["cur"] is not None and r["prev"] is not None else "—"}</td>'
                      f'<td>{chip(r["status"])}</td></tr>' for r in urows)
                  + '</tbody></table></div><p class="desc">Matches checked before the utility update have no utility data; '
-                   'use Re-analyse everything (app Settings) once to include them.</p>') if urows else \
-        '<p class="muted">No utility data yet: use Re-analyse everything (app Settings) so your reports include it.</p>'
+                   'use Tools › Re-analyse all demos in the app once to include them.</p>') if urows else \
+        '<p class="muted">No utility data yet: use Tools › Re-analyse all demos in the app so your reports include it.</p>'
     rec_html = ('<div class="hbars">' + "".join(
         f'<div class="hb" tabindex="0" data-tip="{_e(lab)}: flagged in {h} of {n} matches"><div class="hb-l">{_e(lab)}</div>'
         f'<div class="hb-t"><div class="hb-f {"bad" if h / n >= .5 else "alt"}" style="width:{h / n * 100:.0f}%"></div></div>'
