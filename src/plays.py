@@ -439,7 +439,8 @@ def progress_tab(cur, card_fn) -> str | None:
         intro = (f'<p class="desc">{len(profs)} match{"es" if len(profs) != 1 else ""} on {name} this period, different opponents each time: '
                  'these are habits of the lobbies you play in, not of one team, so a habit has to show up in a good share of rounds. '
                  'Open a match report\'s Suggested plays tab for that match\'s opponents, player by player, with jumps to each round.</p>')
-        sections += (f'<div class="sp-map" data-sp="{_e(mp)}"><div class="grid">{card_fn(f"{name}: your opponents' habits", intro, 12)}'
+        title = f"{name}: your opponents' habits"
+        sections += (f'<div class="sp-map" data-sp="{_e(mp)}"><div class="grid">{card_fn(title, intro, 12)}'
                      f'{_group(fs, card_fn, jumps=False)}</div></div>')
     if not sections:
         return None
