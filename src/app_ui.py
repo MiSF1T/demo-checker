@@ -28,13 +28,13 @@ HTML = r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
  <aside class="side">
   <div class="brand"><span class="logo">◎</span><div><b>Demo Checker</b><small>CS2 match analysis</small></div></div>
   <nav id="nav">
-   <button data-v="home" class="on"><i>⌂</i>Home</button>
-   <button data-v="demos"><i>▤</i>Demos <span class="badge" id="nb-new" hidden></span></button>
-   <button data-v="reports"><i>◫</i>Match reports</button>
-   <button data-v="progress"><i>↗</i>Progress</button>
-   <button data-v="download"><i>⇣</i>Download latest</button>
-   <button data-v="settings"><i>⚙</i>Settings <span class="badge warn" id="nb-set" hidden>!</span></button>
-   <button data-v="tools"><i>⚒</i>Tools</button>
+   <button data-v="home" class="on"><i><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/></svg></i>Home</button>
+   <button data-v="demos"><i><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v5"/></svg></i>Demos <span class="badge" id="nb-new" hidden></span></button>
+   <button data-v="reports"><i><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></i>Match reports</button>
+   <button data-v="progress"><i><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></i>Progress</button>
+   <button data-v="download"><i><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></i>Download latest</button>
+   <button data-v="settings"><i><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></i>Settings <span class="badge warn" id="nb-set" hidden>!</span></button>
+   <button data-v="tools"><i><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.8-.7-.7-2.8z"/></svg></i>Tools</button>
   </nav>
   <div class="me" id="me"></div>
  </aside>
@@ -79,7 +79,9 @@ background:linear-gradient(135deg,#35adbd,#2a6fd6 55%,#7a1c2a)}
 .brand b{display:block;color:#fff;font-weight:600} .brand small{color:var(--text-secondary);font-size:11.5px}
 #nav{display:flex;flex-direction:column;gap:2px}
 #nav button{all:unset;cursor:pointer;display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:6px;color:#b9c9d4;font-size:14px}
-#nav button i{font-style:normal;width:20px;text-align:center;color:var(--text-secondary)}
+#nav button i{font-style:normal;width:20px;display:inline-grid;place-items:center;color:var(--text-secondary)}
+#nav button.on i,#nav button:hover i{color:#4fe3f0}
+.btn svg{vertical-align:-3px;margin:0 1px 0 -3px;flex:none}
 #nav button:hover{background:rgba(255,255,255,.05);color:#fff}
 #nav button.on{background:linear-gradient(90deg,rgba(53,173,189,.28),rgba(53,173,189,.06));color:#fff;box-shadow:inset 2px 0 0 var(--accent)}
 #nav button.on i{color:var(--accent)}
@@ -126,7 +128,7 @@ table.dem td,table.dem th{white-space:nowrap} table.dem td.fn{max-width:340px;ov
 table.dem thead th{position:sticky;top:0;background:#0d1828;z-index:1}
 .seg{display:inline-flex;border:1px solid var(--border);border-radius:6px;overflow:hidden}
 .seg button{all:unset;cursor:pointer;padding:6px 12px;font-size:13px;color:#b9c9d4} .seg button.on{background:rgba(53,173,189,.25);color:#fff}
-.field{display:grid;gap:6px;margin-bottom:14px} .field label{font-size:12.5px;color:#c9d6df}
+.field{display:grid;gap:6px;margin-bottom:14px;align-content:start} .field label{font-size:12.5px;color:#c9d6df}
 .field input,.field select{font:inherit;font-size:14px;color:#fff;background:rgba(0,0,0,.35);border:1px solid var(--border);border-radius:6px;padding:9px 11px;outline:none}
 .field input:focus,.field select:focus{border-color:var(--accent)} .field select option{background:#0f1a2a} .help{font-size:12px;color:var(--text-secondary)} .help a{color:var(--accent)}
 .plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:10px}
@@ -229,6 +231,7 @@ function render(){
   renderHome(p,demos,nNew,m);renderDemos();renderReports();renderProgress();renderDownload();renderSettings();renderTools();
 }
 
+const IC={"play": "<svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M7 4.5v15l12-7.5z\" fill=\"currentColor\" stroke=\"none\"/></svg>", "download": "<svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3v12\"/><path d=\"m7 10 5 5 5-5\"/><path d=\"M5 21h14\"/></svg>", "progress": "<svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 17l6-6 4 4 8-8\"/><path d=\"M15 7h6v6\"/></svg>", "open": "<svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M14 4h6v6\"/><path d=\"M20 4 10 14\"/><path d=\"M18 14v5a1 1 0 0 0-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5\"/></svg>", "refresh": "<svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 11a8 8 0 1 0-2.3 5.7\"/><path d=\"M20 4v7h-7\"/></svg>"};
 function matchCard(x,timeOnly){const res=x.won>x.lost?'good':x.lost>x.won?'critical':'neutral';
   const w=x.rating==null?0:Math.max(4,Math.min(100,(x.rating-0.4)/1.4*100));
   return `<a class="mcard" href="${esc(x.url)}" target="_blank" rel="noopener"><div class="mc-top"><span class="mc-map">${esc(x.map.replace('de_',''))}</span>
@@ -243,18 +246,18 @@ function renderHome(p,demos,nNew,m){
   const todo=steps.slice(0,3).filter(s=>!s[0]).length;
   $('#v-home').innerHTML=`<div class="hero-mini">${avatar(p)}<div><h2>${esc(p.name||S.settings.player||'Welcome')}</h2>
    <div class="muted">${esc(p.location||'')}${p.level!=null?' · Steam level '+esc(p.level):''}</div></div>
-   <div class="kpis"><span><b>${demos.length}</b>demos found</span><span><b>${demos.length-nNew}</b>analysed</span><span><b>${nNew}</b>new</span>
-   <span><b>${f2(avgR)}</b>avg rating (last ${avg.length})</span></div></div>
+   <div class="kpis"><span><b>${m.length}</b>match reports</span><span><b>${nNew}</b>new demos</span>
+   <span title="Average Rating 3.0≈ over your last ${avg.length} matches"><b>${f2(avgR)}</b>Rating 3.0≈ · last ${avg.length}</span></div></div>
   <div class="grid">
    ${S.update&&S.update.available?card('A new version of Demo Checker is out',`<p class="help" style="margin-top:0">${S.update.behind} new change${S.update.behind==1?'':'s'} on GitHub. Updating keeps your settings, reports and demos.</p>
-     <button class="btn" onclick="show('tools')">See what's new and update…</button>`,12):''}
+     <button class="btn" onclick="show('tools')">View update…</button>`,12):''}
    ${S.outdated?card('Newer analysis available',`<p class="help" style="margin-top:0">${S.outdated} report${S.outdated==1?' was':'s were'} made before the analysis last changed and could show more if analysed again. Page and wording changes are applied automatically; only this needs the demos.</p>
-     <button class="btn ghost" onclick="show('tools')">Review and re-analyse…</button>`,12):''}
+     <button class="btn ghost" onclick="show('tools')">Review…</button>`,12):''}
    ${card('Quick actions',`<div class="row">
-     <button class="btn" ${nNew&&S.settings.player?'':'disabled'} onclick="run({action:'analyse_new'})">${nNew?`▶ Analyse ${nNew} new demo${nNew==1?'':'s'}`:'✓ No new demos'}</button>
-     <button class="btn ghost" onclick="show('download')">⇣ Download latest match</button>
-     <button class="btn ghost" ${m.length?'':'disabled'} onclick="run({action:'progress',days:7})">↗ Progress: last week</button>
-     ${last?`<a class="btn ghost" href="${esc(last.url)}" target="_blank" rel="noopener">◫ Open latest report</a>`:''}</div>`,todo?8:12)}
+     <button class="btn" ${nNew&&S.settings.player?'':'disabled'} onclick="run({action:'analyse_new'})">${nNew?`${IC.play}Analyse ${nNew} new demo${nNew==1?'':'s'}`:'No new demos'}</button>
+     <button class="btn ghost" onclick="show('download')">${IC.download}Download latest match</button>
+     <button class="btn ghost" ${m.length?'':'disabled'} onclick="run({action:'progress',days:7})">${IC.progress}Weekly progress</button>
+     ${last?`<a class="btn ghost" href="${esc(last.url)}" target="_blank" rel="noopener">${IC.open}Open latest report</a>`:''}</div>`,todo?8:12)}
    ${todo?card('Getting started',`<ul class="checklist">${steps.map(s=>`<li class="${s[0]?'ok':''}"><span class="ic ${s[0]?'good':''}" style="${s[0]?'background:var(--good)':''}">${s[0]?'✓':''}</span>
      <span class="grow">${esc(s[1])}</span>${s[0]?'':`<button class="btn sm ghost" onclick="show('${s[2]}')">Go</button>`}</li>`).join('')}</ul>`,4):''}
    ${card('Recent matches',m.length?`<div class="mgrid">${m.slice(0,8).map(x=>matchCard(x)).join('')}</div>`:'<div class="empty">No reports yet.</div>',12,m.length?'click a match to open its report':'')}
@@ -267,19 +270,21 @@ function renderDemos(){
   const body=rows.length?`<div class="tbl-wrap"><table class="dem"><thead><tr><th><input type="checkbox" id="sel-all" aria-label="select all"></th><th>Played</th><th>Status</th>
    <th>Map</th><th class="n">Rating</th><th class="n">Size</th><th>File</th><th></th></tr></thead><tbody>${rows.map(x=>`<tr>
    <td><input type="checkbox" class="sel" value="${esc(x.path)}" ${x.analysed||x.failed?'':'checked'}></td><td>${esc(when(x.played))}${x.time_source==='file'?' <span class="muted" title="No match info file next to this demo: this is when the file was downloaded, not when the match was played">≈</span>':x.time_source==='estimated'?' <span class="muted" title="No match info file next to this demo: date estimated from the match ID">≈</span>':''}</td>
-   <td>${x.analysed?'<span class="pill good">analysed</span>':x.failed?`<span class="pill critical" title="${esc(x.failed)}">failed</span>`:'<span class="pill warning">new</span>'}</td><td>${esc(x.map||'')}</td>
+   <td>${x.analysed?'<span class="pill good">Analysed</span>':x.failed?`<span class="pill critical" title="${esc(x.failed)}">Failed</span>`:'<span class="pill warning">New</span>'}</td><td>${esc(x.map||'')}</td>
    <td class="n">${f2(x.rating)}</td><td class="n">${x.size_mb} MB</td><td class="fn" title="${esc(x.path)}">${esc(x.name)}${x.failed?`<br><small class="muted">${esc(x.failed)}</small>`:''}</td>
    <td>${x.report_url?`<a href="${esc(x.report_url)}" target="_blank" rel="noopener">report →</a>`:''}</td></tr>`).join('')}</tbody></table></div>`
    :`<div class="empty">${demoFilter==='new'?'Every demo already has a report. 🎯':'No demos found.'}</div>`;
   $('#v-demos').innerHTML=`<h1 class="vt">Demos</h1><p class="vsub">Every demo found on this PC. New ones have no report yet.</p>
   <div class="grid">${card('Found on this PC',`<div class="row" style="margin-bottom:12px">
     <div class="seg">${tabs.map(f=>`<button class="${demoFilter===f?'on':''}" onclick="demoFilter='${f}';renderDemos()">${f[0].toUpperCase()+f.slice(1)} (${d.filter(x=>is(x,f)).length})</button>`).join('')}</div>
-    <span class="grow"></span><button class="btn ghost" onclick="load().then(()=>toast('Refreshed'))">↻ Refresh</button>
-    <button class="btn ghost" onclick="analyseSel()">Analyse selected</button>
-    <button class="btn" ${d.some(x=>is(x,'new'))?'':'disabled'} onclick="run({action:'analyse_new'})">▶ Analyse all new</button></div>${body}
-    <p class="note">Selecting an analysed demo analyses it again and replaces its report. Failed demos are left out of <i>Analyse all new</i>; select one to try again. ≈ = no match info file next to the demo: the date is estimated from the match ID, or is when it was downloaded. ${S.demo_error?'Error: '+esc(S.demo_error):''}</p>`,12,
-    `searching ${S.searched_dirs.length} folder(s)`)}</div>`;
-  const sa=$('#sel-all');if(sa)sa.onchange=()=>document.querySelectorAll('.sel').forEach(c=>c.checked=sa.checked);
+    <span class="grow"></span><button class="btn ghost" onclick="load().then(()=>toast('Refreshed'))">${IC.refresh}Refresh</button>
+    <button class="btn ghost" id="sel-go" onclick="analyseSel()">Analyse selected</button>
+    <button class="btn" ${d.some(x=>is(x,'new'))?'':'disabled'} onclick="run({action:'analyse_new'})">${IC.play}Analyse all new</button></div>${body}
+    <p class="note">Analysing a demo that already has a report replaces that report. <i>Analyse all new</i> skips failed demos: select one to retry. ≈ marks an estimated date (no match info file next to the demo).${S.demo_error?' Error: '+esc(S.demo_error):''}</p>`,12,
+    `${S.searched_dirs.length} folder${S.searched_dirs.length==1?'':'s'} searched`)}</div>`;
+  const selN=()=>{const n=document.querySelectorAll('.sel:checked').length,b=$('#sel-go');if(b){b.disabled=!n;b.textContent=n?`Analyse selected (${n})`:'Analyse selected';}};
+  const sa=$('#sel-all');if(sa)sa.onchange=()=>{document.querySelectorAll('.sel').forEach(c=>c.checked=sa.checked);selN();};
+  document.querySelectorAll('.sel').forEach(c=>c.onchange=selN);selN();
 }
 window.analyseSel=()=>{const f=[...document.querySelectorAll('.sel:checked')].map(c=>c.value);if(!f.length)return toast('Select at least one demo',true);run({action:'analyse',files:f});};
 
@@ -294,20 +299,20 @@ function renderReports(){const m=[...S.matches].sort((a,b)=>(b.time||'').localeC
   ${m.length?days.map(g=>head(g)+`<div class="mgrid">${g.items.map(x=>matchCard(x,true)).join('')}</div>`).join(''):'<div class="empty">No reports yet: analyse some demos first.</div>'}`;}
 
 function renderProgress(){const pp=S.progress, n=S.matches.length;
-  const opts=[[3,'Last 3 days','vs the 3 days before'],[7,'1 week','vs the week before'],[30,'1 month','vs the month before'],['all','All time','every match']];
+  const opts=[[3,'3 days','vs the 3 days before'],[7,'1 week','vs the week before'],[30,'1 month','vs the month before'],['all','All time','every match']];
   $('#v-progress').innerHTML=`<h1 class="vt">Progress</h1><p class="vsub">What improved and what didn't over a period, compared with the same length of time before it.</p>
   ${progReady?`<div class="ready"><span class="ic" style="background:var(--good)">✓</span><div class="grow"><b>Your progress report is ready</b><small>${esc(progReady.name)}</small></div>
    <a class="btn" href="${esc(progReady.url)}" target="_blank" rel="noopener" onclick="progReady=null;setTimeout(renderProgress,50)">Open report ↗</a></div>`:''}
   <div class="grid">${card('New report',`<div class="period">${opts.map(o=>`<button ${n?'':'disabled'} onclick="run(${o[0]==='all'?"{action:'progress',all:true}":`{action:'progress',days:${o[0]}}`})"><b>${o[1]}</b><span>${o[2]}</span></button>`).join('')}</div>
    <div class="row" style="margin-top:14px"><div class="field" style="margin:0"><label>From</label><input type="date" id="p-from"></div>
-   <div class="field" style="margin:0"><label>To</label><input type="date" id="p-to"></div><button class="btn ghost" style="align-self:end" onclick="customProg()">Make report for these dates</button></div>`,7)}
+   <div class="field" style="margin:0"><label>To</label><input type="date" id="p-to"></div><button class="btn ghost" style="align-self:end" onclick="customProg()">Generate</button></div>`,7)}
   ${card('Saved reports',pp.length?`<ul class="dirs">${pp.map((x,i)=>`<li><span class="grow">${i==0?'<span class="pill good">latest</span> ':''}${esc(x.name)}</span><a href="${esc(x.url)}" target="_blank" rel="noopener">open →</a><button class="trash" title="Delete this report" aria-label="Delete this report" onclick="delProg([${i}])"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button></li>`).join('')}</ul>
    ${pp.length>1?`<div class="row" style="margin-top:10px"><button class="btn sm ghost" onclick="delProg(S.progress.map((_,i)=>i).slice(1))">Delete all but the latest</button></div>`:''}
-   <p class="note">Only the saved pages are deleted: your match reports stay, and you can make a new progress report any time.</p>`:'<div class="empty">None yet.</div>',5)}
+   <p class="note">Only the saved pages are deleted: your match reports stay, and you can make a new progress report any time.</p>`:'<div class="empty">No saved reports yet: pick a period on the left.</div>',5)}
   ${proCard()}</div>`;}
 function proCard(){const P=S.pro||{demos:[],saved:[]};const mp=m=>(m||'').replace('de_','').replace(/^./,c=>c.toUpperCase());
   const saved=P.saved.length?`<ul class="dirs pro-saved">${P.saved.map(x=>`<li><span class="grow">${P.active===x.file?'<span class="pill good">comparing</span> ':''}<b>${esc(x.name||'?')}</b> <span class="muted">· ${esc(mp(x.map))} · ${esc(x.demo||'')}</span></span>
-     ${P.active===x.file?`<button class="btn sm ghost" onclick="proUse('')">Stop comparing</button>`:`<button class="btn sm ghost" data-file="${esc(x.file)}" onclick="proUse(this.dataset.file)">Use for comparisons</button>`}
+     ${P.active===x.file?`<button class="btn sm ghost" onclick="proUse('')">Stop comparing</button>`:`<button class="btn sm ghost" data-file="${esc(x.file)}" onclick="proUse(this.dataset.file)" title="Compare new progress reports with this pro">Use</button>`}
      <button class="trash" title="Remove" aria-label="Remove ${esc(x.name||'')}" data-file="${esc(x.file)}" onclick="proDel(this.dataset.file)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button></li>`).join('')}</ul>`:'';
   const pick=P.demos.length?`<div class="row"><div class="field grow" style="margin:0"><label>Pro demo</label><select id="pro-demo" onchange="proPlayers()">
      <option value="">Choose a demo…</option>${P.demos.map(d=>`<option value="${esc(d.name)}">${esc(d.name)}${d.map?' · '+esc(mp(d.map)):''}</option>`).join('')}</select></div></div>
@@ -339,7 +344,7 @@ function renderDownload(){const c=S.config, ready=c.has_api_key&&c.steamid64&&c.
    <label class="chk" style="margin-bottom:12px"><input type="checkbox" id="d-all"> every new match since the last download (not just the newest)</label>
    ${c.has_login_token||c.has_bot_pass?`<p class="help">Signed in as <b>${esc(c.bot_user)}</b> (saved login).</p>`:`<div class="field"><label>Steam password for ${esc(c.bot_user)} (first login only, not saved)</label><input type="password" id="d-pw" autocomplete="current-password"></div>`}
    ${S.node?'':'<p class="help" style="color:#ffd166">Node.js is required: install the LTS version from <a href="https://nodejs.org/en/download" target="_blank" rel="noopener">nodejs.org</a>, then reopen Demo Checker.</p>'}
-   <button class="btn" ${S.node&&S.settings.player?'':'disabled'} onclick="dl()">⇣ Download and analyse</button>
+   <button class="btn" ${S.node&&S.settings.player?'':'disabled'} onclick="dl()">${IC.download}Download and analyse</button>
    <p class="note">If Steam asks for a Steam Guard code, type it into the console at the bottom and press Enter. Valve keeps demos only for a limited time, so download soon after playing.</p>`
    :`<p>Steam details are missing. Fill them in under <a href="#" onclick="show('settings');return false">Settings › Demo download</a> first.</p>`,7)}
   ${card('How it works',`<ol class="help" style="padding-left:18px;line-height:1.7;margin:0"><li>The Steam Web API gives the share code of each new match.</li>
@@ -366,16 +371,16 @@ function renderSettings(){const s=S.settings,c=S.config, latest=S.demos[0];
       <span class="help">More is faster but needs ~2 GB of memory each. Automatic uses half your CPU cores, limited by memory.</span></div>
     <div class="field s4"><label class="chk"><input type="checkbox" id="s-sqa" ${s.squad_analysis!==false?'checked':''} onchange="$('#s-sqr').disabled=!this.checked"> Squad analysis</label>
       <span class="help">Trading, spacing and flash support with the friends you queued with (the Squad tab).</span></div>
-    <div class="field s4"><label class="chk"><input type="checkbox" id="s-sqr" ${s.squad_reports!==false?'checked':''} ${s.squad_analysis===false?'disabled':''}> Full reports for squad mates <span class="muted">(the side-by-side comparison works without them)</span></label>
-      <span class="help">A complete match report for each friend. Adds a few seconds and a few MB per match.</span></div></div>
+    <div class="field s4"><label class="chk"><input type="checkbox" id="s-sqr" ${s.squad_reports!==false?'checked':''} ${s.squad_analysis===false?'disabled':''}> Full reports for squad mates</label>
+      <span class="help">A complete match report for each friend: a few seconds and a few MB per match. The side-by-side comparison works without them.</span></div></div>
     <button class="btn" onclick="save({action:'settings',workers:+$('#s-workers').value,squad_analysis:$('#s-sqa').checked,squad_reports:$('#s-sqr').checked},'Analysis settings saved')">Save</button>
     <p class="note">Applies to demos analysed from now on.</p>`,12)}
   ${card('Mouse',`<div class="grid" style="gap:0 18px">
-    <div class="field s4"><label>Mouse DPI</label><input id="s-dpi" type="number" min="50" step="50" value="${s.mouse_dpi||''}" placeholder="e.g. 800" oninput="edpi()"></div>
-    <div class="field s4"><label>In-game sensitivity</label><input id="s-sens" type="number" min="0.01" step="0.01" value="${s.game_sens||''}" placeholder="e.g. 1.25" oninput="edpi()"></div>
-    <div class="field s4"><label>eDPI · cm/360</label><div id="s-edpi" class="help" style="font-size:15px;color:#fff;padding-top:8px">—</div></div>
-    <div class="field s4"><label>Changed on</label><input id="s-from" type="datetime-local" value="${nowLocal()}">
-      <span class="help">Only used when the values change: matches from then on count for the new setting.</span></div></div>
+    <div class="field s3"><label>Mouse DPI</label><input id="s-dpi" type="number" min="50" step="50" value="${s.mouse_dpi||''}" placeholder="e.g. 800" oninput="edpi()"></div>
+    <div class="field s3"><label>In-game sensitivity</label><input id="s-sens" type="number" min="0.01" step="0.01" value="${s.game_sens||''}" placeholder="e.g. 1.25" oninput="edpi()"></div>
+    <div class="field s3"><label>eDPI · cm/360</label><div id="s-edpi" class="help" style="font-size:15px;color:#fff;padding-top:8px">—</div></div>
+    <div class="field s3"><label>Effective from</label><input id="s-from" type="datetime-local" value="${nowLocal()}">
+      <span class="help">When you changed DPI or sensitivity. Ignored if neither changed.</span></div></div>
     <button class="btn" onclick="save({action:'settings',mouse_dpi:+$('#s-dpi').value||0,game_sens:+$('#s-sens').value||0,mouse_from:$('#s-from').value},'Mouse saved')">Save</button>
     ${mouseHist(s.mouse_history||[])}
     <p class="note">Optional. The Progress report's Coach tab uses it for the sensitivity check (only matches played at your current setting) and to compare the settings you've used.</p>`,12)}
@@ -385,7 +390,7 @@ function renderSettings(){const s=S.settings,c=S.config, latest=S.demos[0];
     <button class="btn" onclick="save({action:'settings',squad:$('#s-squad').value.split(','),not_squad:$('#s-nosquad').value.split(',')},'Squad saved')">Save</button>
     <h3 style="margin:18px 0 6px;font-size:15px">Suggested: players often on your team</h3>
     <div id="s-suggest"><p class="muted">Loading…</p></div>
-    <p class="note">Takes effect for newly analysed demos. To apply it to matches you already analysed, tick them under Demos and click Analyse selected (or Tools › Re-analyse all demos).</p>`,12)}
+    <p class="note">Takes effect for newly analysed demos. To apply it to matches you already analysed, tick them under Demos and click Analyse selected (or Tools › Analysis › Re-analyse all).</p>`,12)}
   ${card('Demo download (Steam)',`<div class="grid" style="gap:0 18px">
     <div class="field s6"><label>Steam Web API key ${c.has_api_key?'<span class="pill good">saved</span>':''}</label><input id="c-key" type="password" placeholder="${c.has_api_key?'leave empty to keep the saved key':'32 characters'}">
      <span class="help">Get it at <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noopener">steamcommunity.com/dev/apikey</a> (any domain name, e.g. localhost).</span></div>
@@ -397,10 +402,10 @@ function renderSettings(){const s=S.settings,c=S.config, latest=S.demos[0];
      <span class="help">Same page as the authentication code, or CS2 › Watch › Your Matches › copy share code.</span></div>
     <div class="field s6"><label>Steam login name for the lookup</label><input id="c-bot" value="${esc(c.bot_user)}" placeholder="login name, not display name">
      <span class="help">Preferably a secondary account. The password is asked once on the Download page.</span></div></div>
-    <button class="btn" onclick="saveCfg()">Save Steam details</button>`,12)}
+    <button class="btn" onclick="saveCfg()">Save</button>`,12)}
   </div>`;loadSuggest();edpi();}
 function nowLocal(){const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);}
-function mouseHist(h){const fmt=f=>f?new Date(f).toLocaleString(undefined,{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'the start';
+function mouseHist(h){const fmt=f=>f?new Date(f).toLocaleString(undefined,{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'First recorded';
   const rows=h.map((x,i)=>`<tr><td>${i===h.length-1?'<span class="pill good">now</span> ':''}${esc(fmt(x.from))}</td><td class="num">${x.sens}</td><td class="num">${x.dpi||'—'}</td>
     <td class="num">${x.dpi?Math.round(x.dpi*x.sens):'—'}</td><td><button class="trash" title="Remove" aria-label="Remove" onclick="mouseDel(${i})"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button></td></tr>`).join('');
   return `<h3 class="sub3">Setting history</h3>
@@ -443,7 +448,7 @@ function renderTools(){
   $('#v-tools').innerHTML=`<h1 class="vt">Tools</h1><p class="vsub">Maintenance, backups and moving reports between PCs.</p><div class="grid">
   ${card('Analysis',`<p style="margin-top:0">${S.outdated?`<span class="pill warning">${S.outdated} report${S.outdated==1?'':'s'} outdated</span> made before the analysis last changed`:'<span class="pill good">Up to date</span>'}</p>
     <p class="help">Analyses every demo on this PC again with the current version, replacing their reports. Reports whose demo is gone are kept as they are, so your progress history stays complete.</p>
-    <button class="btn danger" onclick="rerun()">Re-analyse all demos…</button>`,4,'version '+esc(String(S.analysis_version||'')))}
+    <button class="btn danger" onclick="rerun()">Re-analyse all…</button>`,4,'version '+esc(String(S.analysis_version||'')))}
   ${card('Back up or move reports',`<p class="help" style="margin-top:0">Puts every match report (${S.matches.length}) into one zip next to this folder: <code>demo-checker_reports_&lt;date&gt;.zip</code>. Keep it as a backup, or import it on another PC. Demos aren't included, and pages are rebuilt on import.</p>
     <button class="btn" onclick="run({action:'export_reports'})">Export all reports</button>
     <p class="help">Import adds the matches you don't have and updates any analysed with an older version. Your own reports are never removed.</p>
@@ -460,7 +465,7 @@ function updateCard(){const u=S.update||{};const ver=u.local?`<code>${esc(u.loca
     :`<p class="help">Can't tell if this is the latest${u.error?' (couldn\'t reach GitHub)':' (installed from a zip before updates were tracked)'}. Update gets the latest version anyway.</p>`;
   const done=S.task&&S.task.name==='update'&&S.task.rc===0;
   return card('Demo Checker version',`<p class="help" style="margin-top:0">This copy: ${ver} · ${how}. Updating keeps your settings, reports and demos; then one click restarts the app.</p>${st}
-    <div class="row"><button class="btn" onclick="run({action:'update'})">${u.available?'Update now':'Get the latest version'}</button>
+    <div class="row"><button class="btn" onclick="run({action:'update'})">Update now</button>
     <button class="btn ghost" onclick="checkUpd()">Check for updates</button>
     ${done?`<button class="btn" onclick="save({action:'restart'},'Restarting…')">Restart to finish</button>`:''}</div>
     <label class="chk" style="margin-top:10px"><input type="checkbox" ${u.check_updates!==false?'checked':''} onchange="save({action:'settings',check_updates:this.checked},'Saved')"> Check for updates when the app starts</label>`,4);}

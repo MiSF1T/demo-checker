@@ -15,7 +15,7 @@ from pathlib import Path
 
 from midround import Round
 
-VERSION = 5
+VERSION = 6
 TRADE_S = 5.0
 NEAR_U = 1200            # a teammate within this can trade you
 STACK_U = 150            # closer than this = one spray / molly gets both
@@ -43,7 +43,7 @@ def _an(w: str) -> str:
 
 KIND = {"save": "lost a rifle as the last alive vs 3+", "antieco": "close fight against an eco", "multi": "swung into several opponents at once",
         "moving": "first shot while still moving", "duel": "lost the duel", "dry": "dry peek alone",
-        "alone": "caught alone, nobody to trade", "stacked": "stacked on a teammate", "caught": "caught without a fight"}
+        "alone": "caught alone, nobody to trade", "clutch": "caught as the last alive", "stacked": "stacked on a teammate", "caught": "caught without a fight"}
 
 
 def _me(replay):
@@ -134,6 +134,9 @@ def deaths(m: dict, duels, replay: dict | None, nav=None, grid=None) -> list[dic
                 layer, kind, why = "micro", "moving", "first shot while still moving"
             else:
                 layer, kind, why = "micro", "duel", "lost the duel" + (" holding" if peek == "hold" else "")
+        elif not mates_alive:
+            n = len(foes_alive)
+            layer, kind, why = "meso", "clutch", f"caught as the last alive vs {n}" + (": play for time or info" if n >= 2 else "")
         elif not traded and (dist is None or dist > NEAR_U):
             layer, kind, why = "meso", "alone", "caught alone: no teammate close enough (on foot) to trade"
         elif not traded and stack is not None:
@@ -196,7 +199,7 @@ def indicators(m: dict, duels, replay: dict | None, ds: list[dict]) -> dict:
     # meso
     tr = rs.get("traded_death_rate")
     add("meso", "Your deaths traded", tr, pc(tr), _st(tr, .30, .15), "teammate kills your killer within 5 s")
-    nd = [d for d in ds if d.get("kind") in ("caught", "alone", "stacked")]
+    nd = [d for d in ds if d.get("kind") in ("caught", "alone", "stacked", "clutch")]
     nfr = len(nd) / len(ds) if ds else None
     add("meso", "Deaths caught off-guard", nfr, f"{len(nd)} of {len(ds)}" if ds else "—", _st(nfr, .30, .50, hib=False),
         "no duel, or nobody close enough to trade")

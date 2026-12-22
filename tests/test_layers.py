@@ -35,7 +35,18 @@ def test_dry_peek_and_duel():
 def test_caught_alone_and_card():
     m = dict(rounds=dict(per_round=[dict(round=1, won=True)]))
     d = layers.deaths(m, [], _replay())[0]
-    assert d["layer"] == "meso" and d["kind"] in ("caught", "alone")
+    assert d["layer"] == "meso" and d["kind"] == "clutch"          # teammate already dead: last alive
     a = layers.analyse(dict(m, duels=dict(overall=dict(rate=.5, n=10))), [], _replay())
     html = layers.match_card(a, lambda t, b, s=4, sub="": f"<h2>{t}</h2>{b}")
     assert "Micro · Meso · Macro" in html and "Every death" in html
+
+
+def test_last_alive_is_not_caught_alone():
+    rp = _replay()
+    R = rp["rounds"][0]
+    R["buy"] = [dict(i=0, eq=1200, gc="pistol", gun="Glock-18")]                  # no rifle: not a save call
+    R["kills"] = [dict(tick=400, a=2, v=1), dict(tick=500, a=0, v=3),
+                  dict(tick=800, a=2, v=0, ap=[300, 100], vp=[100, 100])]          # you die last, 1v2
+    m = dict(rounds=dict(per_round=[dict(round=1, won=False)]))
+    d = layers.deaths(m, [], rp)[0]
+    assert d["kind"] == "clutch" and d["why"].startswith("caught as the last alive vs 2")

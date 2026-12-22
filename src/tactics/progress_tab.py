@@ -153,7 +153,7 @@ def tab(cur, saved: set[str]) -> str:
     ms = [x for x in cur if x.get("tac") and x["tac"].get("rounds")]
     if not ms:
         return ('<div class="grid">' + card("Tactics", '<p class="muted">No round analysis in this period yet. '
-                'Use Tools › Re-analyse all demos in the app once.</p>', 12) + "</div>")
+                'Use Tools › Analysis › Re-analyse all in the app once.</p>', 12) + "</div>")
     me = ms[-1]["player"]
     keep = None
     if saved:

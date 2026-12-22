@@ -148,7 +148,7 @@ def coach(m: dict, duels, replay=None, base: dict | None = None) -> dict:
     nf, nd, nf_ticks = no_fight(m, duels)
     if nd >= 5 and cur["nofight"] is not None and cur["nofight"] >= .4:
         fc = facing(replay, nf_ticks)
-        seen = f"; in {fc} of them you were looking toward the opponent" if replay and fc else ""
+        seen = f"; in {fc} of them you were looking towards the opponent" if replay and fc else ""
         fixes.append(dict(score=cur["nofight"] + .1, title="Dying without a fight",
                           evidence=f"{nf} of {nd} deaths came with no duel: you never got a shot at the opponent{seen}{usual('nofight')}.",
                           advice="That's position, not aim. Hold spots only one angle can see, stand where a teammate "
