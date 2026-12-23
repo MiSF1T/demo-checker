@@ -6,8 +6,8 @@ import standouts  # noqa: E402
 
 
 def test_standouts_need_top_10_percent_and_history():
-    hist = [dict(deaths_pr=.7 + i * .005, kast=.7, placement=2.8) for i in range(20)]
-    got = standouts.find(dict(deaths_pr=.5, kast=.71, placement=2.7), hist)
+    hist = [dict(deaths_pr=.7 + i * .005, kast=.6 + i * .01, placement=2.0 + i * .1) for i in range(20)]
+    got = standouts.find(dict(deaths_pr=.5, kast=.7, placement=2.9), hist)       # only deaths stand out
     assert [x["key"] for x in got] == ["deaths_pr"] and "your best in 21 matches" in got[0]["text"]
     assert standouts.find(dict(deaths_pr=.5), hist[:5]) == []                # too little history
 
