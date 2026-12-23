@@ -174,8 +174,9 @@ def matches_list():
         r3 = ((s.get("rating3") or {}).get("me") or {}).get("rating3")
         kind = "3.0≈" if r3 is not None else "2.0≈"
         rt = r3 if r3 is not None else rt
+        so = read_json(f.parent / "standout.json") if f.name == "stats.json" else None
         out.append(dict(url=url, time=when or "", time_source=mt.get("time_source", "?"), map=mp or "?", won=won, lost=lost, rating=rt,
-                        rating_kind=kind,
+                        rating_kind=kind, standout=(so or {}).get("labels") or None,
                         kills=rs.get("kills"), deaths=rs.get("deaths"), adr=rs.get("adr"), hs=s.get("hs_pct"),
                         hes=((s.get("reaction") or {}).get("on_to_shot_ms") or {}).get("median"),
                         freezes=(s.get("reaction") or {}).get("freezes"), player=s.get("player"),
@@ -238,14 +239,39 @@ def _rerender_stale():
             print(f"Done: rebuilt {done} report page(s)" + (f" ({failed} failed)" if failed else "") + ".")
     except Exception as e:
         print(f"(could not rebuild report pages: {e})")
+    _rebuild_progress()
+
+
+def _rebuild_progress(only: Path | None = None):
+    """Saved progress reports made by an older page version: rebuild for the same period."""
+    try:
+        import progress as P
+        P.RESULTS = RESULTS
+        todo = [only] if only else P.stale_reports(RESULTS)
+        todo = [p for p in todo if p in P.stale_reports(RESULTS)]
+        if not todo:
+            return
+        print(f"Rebuilding {len(todo)} saved progress report(s) for the current page version...", flush=True)
+        ok = 0
+        with RENDER_LOCK:
+            for p in todo:
+                try:
+                    ok += bool(P.rebuild(p))
+                except Exception as e:
+                    print(f"  (could not rebuild {p.name}: {e})", flush=True)
+        print(f"Done: rebuilt {ok} progress report(s).", flush=True)
+    except Exception as e:
+        print(f"(could not rebuild progress reports: {e})")
 
 
 def progress_pages():
     d = RESULTS / "_progress"
     if not d.exists():
         return []
+    def made(p):                                 # when it was first made (rebuilds keep it)
+        return (read_json(p.with_suffix(".json")) or {}).get("made") or p.stat().st_mtime
     return [dict(url=f"/results/_progress/{p.name}", file=p.name, name=p.stem.replace("progress_", "").replace("_", " · "),
-                 mtime=p.stat().st_mtime) for p in sorted(d.glob("*.html"), key=lambda p: p.stat().st_mtime, reverse=True)]
+                 mtime=made(p)) for p in sorted(d.glob("*.html"), key=made, reverse=True)]
 
 
 def state():
@@ -469,6 +495,7 @@ def act(body: dict):
             f = (d / str(n)).resolve()
             if f.parent == d and f.suffix == ".html" and f.name.startswith("progress_") and f.exists():
                 f.unlink()
+                f.with_suffix(".json").unlink(missing_ok=True)       # its saved period
                 gone += 1
         return True, f"Deleted {gone} progress report(s)."
     if a == "update":
@@ -600,6 +627,8 @@ class Handler(BaseHTTPRequestHandler):
             if RESULTS.resolve() not in f.parents or not f.is_file():
                 return self._send(404, "not found", "text/plain")
             fresh_report(f)
+            if f.parent.name == "_progress" and f.suffix == ".html":
+                _rebuild_progress(f)
             ctype = mimetypes.guess_type(f.name)[0] or "application/octet-stream"
             data = f.read_bytes()
             if f.name == "report.html" and f.parent.parent == RESULTS.resolve():   # match page: scoreboard buttons

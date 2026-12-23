@@ -152,6 +152,14 @@ def card(cur_m: dict, lay: dict | None, folder, card_fn) -> str:
         return ""
     folder = Path(folder)
     items = find(metrics(cur_m, lay), history(folder.parent, folder, cur_m.get("player")))
+    mark = folder / "standout.json"                  # the app's match cards turn gold from this
+    try:
+        if len(items) >= MIN_ITEMS:
+            mark.write_text(json.dumps(dict(n=len(items), labels=[x["label"] for x in items])), encoding="utf-8")
+        elif mark.exists():
+            mark.unlink()
+    except OSError:
+        pass
     if len(items) < MIN_ITEMS:
         return ""
     lay_c = dict(micro="#57cbde", meso="#b48cff", macro="#f28cb8")

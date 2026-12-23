@@ -123,6 +123,7 @@ background:var(--panel);transition:transform .12s,border-color .12s}
 .rate{height:4px;border-radius:2px;background:rgba(255,255,255,.07);margin-top:12px;overflow:hidden}
 .rate i{display:block;height:100%;border-radius:2px}
 .rate i.good{background:var(--good)} .rate i.critical{background:var(--critical)} .rate i.neutral{background:var(--series-1)}
+.rate i.gold{background:linear-gradient(90deg,#b8862c,#f2c14e);box-shadow:0 0 8px rgba(242,193,78,.55)}
 .tbl-wrap{overflow:auto;max-height:62vh;border-radius:6px}
 table.dem td,table.dem th{white-space:nowrap} table.dem td.fn{max-width:340px;overflow:hidden;text-overflow:ellipsis}
 table.dem thead th{position:sticky;top:0;background:#0d1828;z-index:1}
@@ -237,7 +238,7 @@ function matchCard(x,timeOnly){const res=x.won>x.lost?'good':x.lost>x.won?'criti
   return `<a class="mcard" href="${esc(x.url)}" target="_blank" rel="noopener"><div class="mc-top"><span class="mc-map">${esc(x.map.replace('de_',''))}</span>
   <span class="mc-score"><span class="pill ${res}">${x.won??'?'} : ${x.lost??'?'}</span></span></div><div class="mc-date">${esc(timeOnly?clock(x.time):when(x.time))}${x.time_source==='file'?' <span title="No match info file next to the demo: this is when the file was downloaded">≈</span>':x.time_source==='estimated'?' <span title="No match info file next to the demo: date estimated from the match ID">≈</span>':''}</div>
   <div class="mc-stats"><span><b>${f2(x.rating)}</b>rating ${esc(x.rating_kind||'')}</span><span><b>${x.kills??'—'}/${x.deaths??'—'}</b>K/D</span><span><b>${f0(x.adr)}</b>ADR</span></div>
-  <div class="rate" title="Rating ${esc(x.rating_kind||'')}"><i class="${rcls(x.rating)}" style="width:${w}%"></i></div></a>`;}
+  <div class="rate" title="${esc(x.standout?'Standout match: '+x.standout.slice(0,4).join(' · '):x.rating>=1.3?'Rating '+(x.rating_kind||'')+' of 1.30 or more':'Rating '+(x.rating_kind||''))}"><i class="${x.standout||x.rating>=1.3?'gold':rcls(x.rating)}" style="width:${w}%"></i></div></a>`;}
 
 function renderHome(p,demos,nNew,m){
   const last=m[0], avg=m.slice(0,10).filter(x=>x.rating!=null), avgR=avg.length?avg.reduce((a,x)=>a+x.rating,0)/avg.length:null;

@@ -1524,6 +1524,100 @@ canvas.heat{width:100%;height:auto;border-radius:8px;border:1px solid var(--bord
 
 # ----------------------------------------------------------------------------- main
 
+PAGE_VERSION = 1                       # bump when the progress page changes; saved reports rebuild at app start
+
+
+def _version():
+    from report_html import RENDER_VERSION
+    return [RENDER_VERSION, PAGE_VERSION]
+
+
+def build(path: Path, player, a, b, label, offline=False, matches=None, made=None) -> bool:
+    """Write a progress report for [a, b) and a sidecar with its period, so it can be rebuilt later."""
+    global OFFLINE
+    OFFLINE = offline
+    matches = matches if matches is not None else load_matches(player)
+    cur = [x for x in matches if a <= x["time"] < b]
+    if not cur:
+        return False
+    span = b - a
+    prev = [] if label == "all time" else [x for x in matches if a - span <= x["time"] < a]
+    prev_txt = "everything before" if label == "all time" else f"the previous {span.days or 1} days"
+    profile = {}
+    try:
+        from check_demo import steam_api_key
+        from steam_profile import get_profile
+        profile = get_profile(cur[-1]["player"], api_key=steam_api_key(), offline=offline)
+    except Exception:
+        pass
+    page = render(label, f"{label} ({cur[0]['time']:%d %b} – {cur[-1]['time']:%d %b %Y})", prev_txt,
+                  cur, prev, profile, cur[-1]["name"], everything=matches)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(page, encoding="utf-8")
+    tmp.replace(path)
+    path.with_suffix(".json").write_text(json.dumps(dict(version=_version(), player=str(player), label=label, a=a.isoformat(),
+                                                         b=b.isoformat(), made=made or dt.datetime.now().timestamp())),
+                                         encoding="utf-8")
+    return True
+
+
+def _legacy_period(p: Path):
+    """Period of a report saved before sidecars: from its file name and when it was written."""
+    m = re.match(r"progress_(\d{4}-\d{2}-\d{2})_(.+)$", p.stem)
+    if not m:
+        return None
+    made = dt.datetime.fromtimestamp(p.stat().st_mtime)
+    slug = m.group(2)
+    if slug == "all-time":
+        return dt.datetime(2000, 1, 1), made + dt.timedelta(minutes=1), "all time"
+    x = re.fullmatch(r"last-(day|week|month|(\d+)-days)", slug)
+    if x:
+        days = {"day": 1, "week": 7, "month": 30}.get(x.group(1)) or int(x.group(2))
+        return made - dt.timedelta(days=days), made + dt.timedelta(minutes=1), {1: "last day", 7: "last week", 30: "last month"}.get(days, f"last {days} days")
+    x = re.fullmatch(r"(\d{2})-([a-z]{3})-(\d{4})-(\d{2})-([a-z]{3})-(\d{4})", slug)
+    if x:
+        a = dt.datetime.strptime(f"{x.group(1)} {x.group(2)} {x.group(3)}", "%d %b %Y")
+        b = dt.datetime.strptime(f"{x.group(4)} {x.group(5)} {x.group(6)}", "%d %b %Y") + dt.timedelta(days=1)
+        return a, b, f"{a:%d %b %Y} – {(b - dt.timedelta(days=1)):%d %b %Y}"
+    return None
+
+
+def stale_reports(results: Path | None = None) -> list[Path]:
+    d = (results or RESULTS) / "_progress"
+    out = []
+    for p in sorted(d.glob("progress_*.html")) if d.exists() else []:
+        try:
+            meta = json.loads(p.with_suffix(".json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            meta = None
+        if not meta or meta.get("version") != _version():
+            out.append(p)
+    return out
+
+
+def rebuild(p: Path, player=None) -> bool:
+    """Rebuild one saved progress report for the same period (offline)."""
+    try:
+        meta = json.loads(p.with_suffix(".json").read_text(encoding="utf-8"))
+        a, b, label = dt.datetime.fromisoformat(meta["a"]), dt.datetime.fromisoformat(meta["b"]), meta["label"]
+        player, made = meta.get("player") or player, meta.get("made")
+    except (OSError, ValueError, KeyError):
+        lp = _legacy_period(p)
+        if not lp:
+            return False
+        a, b, label = lp
+        made = p.stat().st_mtime
+    if not player:
+        from check_demo import load_settings
+        player = load_settings().get("player")
+    if label == "all time":
+        ms = load_matches(player)
+        a = min((x["time"] for x in ms), default=a)
+        return build(p, player, a, b, label, offline=True, matches=ms, made=made)
+    return build(p, player, a, b, label, offline=True, made=made)
+
+
 def choose_period(args, matches):
     now = dt.datetime.now()
     if args.all:
@@ -1595,21 +1689,9 @@ def main():
         print(f"No matches in {label}. Latest analysed match: {matches[-1]['time']:%d %b %Y}.")
         return
 
-    global OFFLINE
-    OFFLINE = args.offline
-    sid = cur[-1]["player"]
-    profile = {}
-    try:
-        from steam_profile import get_profile
-        profile = get_profile(sid, api_key=steam_api_key(), offline=args.offline)
-    except Exception:
-        pass
-    page = render(label, f"{label} ({cur[0]['time']:%d %b} – {cur[-1]['time']:%d %b %Y})", prev_txt,
-                  cur, prev, profile, cur[-1]["name"], everything=matches)
     out = RESULTS / "_progress"
-    out.mkdir(parents=True, exist_ok=True)
     path = out / f"progress_{dt.date.today():%Y-%m-%d}_{re.sub(r'[^a-z0-9]+', '-', label.lower()).strip('-')}.html"
-    path.write_text(page, encoding="utf-8")
+    build(path, player, a, b, label, offline=args.offline, matches=matches)
 
     rows = compare(cur, prev)
     print(f"\n{len(cur)} matches in {label}, compared with {len(prev)} before.")
