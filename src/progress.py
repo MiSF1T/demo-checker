@@ -953,7 +953,7 @@ def buddies_card(cur) -> str:
                          'matches analysed before this version need a re-analyse (or full squad reports).', n_row)
 
 
-LB_PRIOR_N, LB_MIN_N = 10, 5        # leaderboard: shrink towards 1.00 by 10 matches; rank from 5 matches
+LB_PRIOR_N, LB_MIN_N = 10, 5        # leaderboard caps: shrink towards 1.00 by up to 10 matches; rank from up to 5
 
 
 def lobby_sections(cur) -> str:
@@ -974,11 +974,16 @@ def lobby_sections(cur) -> str:
     def games(p):
         return (p["w"] + p["l"]) if p["me"] else p["n"]
 
+    # both scale with the period (your matches in it): a 3-day report has ~10 matches, all time ~100
+    mine = max(1, games(me))
+    prior_n = max(2, min(LB_PRIOR_N, round(mine * .15)))
+    min_n = max(2, min(LB_MIN_N, math.ceil(mine * .1)))
+
     def ranked(p):
         v = p.get(key)
-        return None if v is None else (games(p) * v + LB_PRIOR_N * 1.0) / (games(p) + LB_PRIOR_N)
+        return None if v is None else (games(p) * v + prior_n * 1.0) / (games(p) + prior_n)
 
-    board = sorted([me] + squad, key=lambda p: (games(p) < LB_MIN_N, -(ranked(p) or 0)))
+    board = sorted([me] + squad, key=lambda p: (games(p) < min_n, -(ranked(p) or 0)))
     top = max((p.get(key) or 0) for p in board) or 1
     medal = {0: "🥇", 1: "🥈", 2: "🥉"}
 
@@ -995,7 +1000,7 @@ def lobby_sections(cur) -> str:
         w = 0 if v is None else max(0, v) / max(top, 1.5) * 100
         together = "—" if p["me"] else f'{p["n"]}'
         wl = f'{p["w"]}–{p["l"]}' if not p["me"] else f'{p["w"]}–{p["l"]}'
-        few = games(p) < LB_MIN_N
+        few = games(p) < min_n
         adj = ranked(p)
         rank = "–" if few else medal.get(i, i + 1)
         tip = (f'Ranked on {f(adj)}: Rating {rlab} adjusted for {games(p)} match{"es" if games(p) != 1 else ""}'
@@ -1018,8 +1023,9 @@ def lobby_sections(cur) -> str:
                   f'<p class="desc" style="margin-top:10px">You and the friends in your squad list (Settings › Your squad). '
                   f'Their numbers are from the matches they played with you; W–L is your team\'s result in those matches. '
                   f'Ranked by Rating {rlab} weighted by matches played: each player\'s average is pulled towards 1.00 as if '
-                  f'they had {LB_PRIOR_N} extra average matches, so a few lucky games don\'t outrank a long record. '
-                  f'Players with fewer than {LB_MIN_N} matches are listed but not ranked. Hover a row for the ranking value.</p>')
+                  f'they had {prior_n} extra average matches, so a few lucky games don\'t outrank a long record. '
+                  f'Players with fewer than {min_n} matches are listed but not ranked. Both scale with the period '
+                  f'(you played {mine} here). Hover a row for the ranking value.</p>')
 
     # you vs squad average, metric by metric
     def avg(k):
@@ -1068,7 +1074,7 @@ def lobby_sections(cur) -> str:
     leaders = ""
     for k, lab, kind in [(key, f"Rating {rlab}", "num"), ("adr", "ADR", "num0"), ("kast", "KAST", "pct"),
                          ("swing", "Round Swing", "swing"), ("kd", "K/D", "num")]:
-        cand = [p for p in [me] + squad if p.get(k) is not None and games(p) >= LB_MIN_N]
+        cand = [p for p in [me] + squad if p.get(k) is not None and games(p) >= min_n]
         if cand:
             b = max(cand, key=lambda p: p[k])
             leaders += _leader("you" if b["me"] else b["name"], lab, f(b[k], kind), b.get("sid"))
