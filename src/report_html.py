@@ -896,7 +896,7 @@ def squad_section(m, replay, folder=None):
 
 
 # Bump when the report page changes (layout, wording, thresholds, colours): reports re-render from saved data.
-RENDER_VERSION = 37
+RENDER_VERSION = 38
 ICON_DOWNLOAD = True        # buy-panel icons: may download into cache/icons (check_demo --offline turns this off)
 
 
@@ -1405,7 +1405,8 @@ def round_scorecard(m: dict, replay: dict) -> list:
 def _layers_css() -> str:
     from layers import CSS
     from plays import CSS as P
-    return CSS + P
+    from standouts import CSS as S
+    return CSS + P + S
 
 
 def _pro_css() -> str:
@@ -1501,13 +1502,20 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
     try:
         import layers
         nv, grid = layers.context(meta.get("folder"), meta.get("map"), replay)
-        layers_html = layers.match_card(layers.analyse(m, duels, replay, nv, grid), card)
+        la = layers.analyse(m, duels, replay, nv, grid)
+        layers_html = layers.match_card(la, card)
     except Exception as e:
-        layers_html = ""
+        la, layers_html = None, ""
+    try:
+        import standouts
+        standout_html = standouts.card(m, la, meta.get("folder"), card)
+    except Exception:
+        standout_html = ""
     overview = (
         '<div class="grid">'
         + card("Rating", rating_g, 4, cls="center")
         + card("Match", f'<div class="stats four">{core}</div><div class="rings">{rings_over}</div>{GUIDE_NOTE}', 8)
+        + standout_html
         + coach_html
         + layers_html
         + highlights(m, replay)

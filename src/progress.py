@@ -520,6 +520,11 @@ def lobby_table(matches):
     return out
 
 
+def _r3c(v):
+    """Matches tab rating colour: white under 1.00, green from 1.00, gold from 1.30 (as on the scoreboard)."""
+    return "" if v is None or v < 1.0 else "r-gold" if v >= 1.30 else "r-good"
+
+
 def _rc(v):
     return "good" if v is not None and v >= 1.15 else "critical" if v is not None and v < 0.85 else "neutral"
 
@@ -1393,7 +1398,7 @@ def render(title, period_txt, prev_txt, cur, prev, profile, player_name, everyth
         return '<span class="pill good">W</span>' if w == 1 else '<span class="pill critical">L</span>' if w == 0 else '<span class="pill neutral">T</span>'
     mrows = "".join(
         f'<tr><td>{x["time"]:%d %b %H:%M}</td><td>{_e(x["map"])}</td><td>{res(x)}</td>'
-        f'<td class="n b">{fmt(x["m"]["rating3"], "num")}</td><td class="n">{fmt(x["m"]["rating2"], "num")}</td>'
+        f'<td class="n b {_r3c(x["m"]["rating3"])}">{fmt(x["m"]["rating3"], "num")}</td><td class="n">{fmt(x["m"]["rating2"], "num")}</td>'
         f'<td class="n">{fmt(x["m"]["kd"], "num")}</td>'
         f'<td class="n">{fmt(x["m"]["adr"], "num0")}</td><td class="n">{fmt(x["m"]["spotted_acc"], "pct")}</td>'
         f'<td class="n">{fmt(x["m"]["on_shot"], "ms")}</td><td class="n">{x["m"]["freezes"] if x["m"]["freezes"] is not None else "—"}</td>'
@@ -1502,7 +1507,8 @@ td.b{color:#fff;font-weight:500} .hero-k b.up{color:#5fe07a} .hero-k b.down{colo
 .cmp-r i{font-style:normal;color:var(--text-secondary)} .cmp-r b{color:#fff;font-weight:500;text-align:right}
 .cmp-t{height:8px;background:rgba(255,255,255,.06);border-radius:4px;overflow:hidden}
 .cmp-f{height:100%;border-radius:4px} .cmp-f.me{background:linear-gradient(90deg,#f3d27a,#b8862c)} .cmp-f.sq{background:var(--series-1)}
-.hb-f.good{background:var(--good)} table.lb td:first-child{width:40px} table.lb tr.few td{opacity:.6} table.lb tr.few td small{opacity:1}
+.hb-f.good{background:var(--good)} td.r-good{color:var(--good)} td.r-gold{color:var(--gold)} td.r-gold::after{content:" ★";font-size:.75em}
+table.lb td:first-child{width:40px} table.lb tr.few td{opacity:.6} table.lb tr.few td small{opacity:1}
 .tbl-wrap{overflow-x:auto}
 .map-pick{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
 .map-pick button,.seg-btns button{font:inherit;font-size:13.5px;padding:6px 12px;border-radius:6px;border:1px solid var(--border);
