@@ -85,6 +85,13 @@ def render_folder(folder: Path) -> None:
         except Exception:
             pass
     replay = replay_for(folder)
+    try:
+        from rating import fix_sides
+        if fix_sides(m, replay):                       # player who left before half-time on the wrong team
+            from report_html import to_json
+            (folder / "stats.json").write_text(to_json(m), encoding="utf-8")
+    except Exception:
+        pass
     tmp = folder / "report.html.tmp"
     tmp.write_text(render(_meta(m, folder), m, duels, replay, profile), encoding="utf-8")
     tmp.replace(folder / "report.html")
