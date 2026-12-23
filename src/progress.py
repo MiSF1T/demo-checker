@@ -953,6 +953,9 @@ def buddies_card(cur) -> str:
                          'matches analysed before this version need a re-analyse (or full squad reports).', n_row)
 
 
+LB_PRIOR_N, LB_MIN_N = 10, 5        # leaderboard: shrink towards 1.00 by 10 matches; rank from 5 matches
+
+
 def lobby_sections(cur) -> str:
     """Leaderboard + you vs your squad (cards only; the Squad tab wraps them)."""
     from report_html import card
@@ -967,7 +970,15 @@ def lobby_sections(cur) -> str:
                     'with under <b>Settings › Your squad</b>; only they appear here.</p>', 12)
     key = "rating3" if all(p.get("rating3") is not None for p in [me] + squad) else "rating2"
     rlab = "3.0≈" if key == "rating3" else "2.0≈"
-    board = sorted([me] + squad, key=lambda p: -(p.get(key) or 0))
+    # rank on rating shrunk towards average (1.00) by sample size, so 3 lucky matches don't top 60 solid ones
+    def games(p):
+        return (p["w"] + p["l"]) if p["me"] else p["n"]
+
+    def ranked(p):
+        v = p.get(key)
+        return None if v is None else (games(p) * v + LB_PRIOR_N * 1.0) / (games(p) + LB_PRIOR_N)
+
+    board = sorted([me] + squad, key=lambda p: (games(p) < LB_MIN_N, -(ranked(p) or 0)))
     top = max((p.get(key) or 0) for p in board) or 1
     medal = {0: "🥇", 1: "🥈", 2: "🥉"}
 
@@ -984,7 +995,13 @@ def lobby_sections(cur) -> str:
         w = 0 if v is None else max(0, v) / max(top, 1.5) * 100
         together = "—" if p["me"] else f'{p["n"]}'
         wl = f'{p["w"]}–{p["l"]}' if not p["me"] else f'{p["w"]}–{p["l"]}'
-        rows += (f'<tr class="{"me" if p["me"] else ""}"><td class="n">{medal.get(i, i + 1)}</td><td>{_e(p["name"])}</td>'
+        few = games(p) < LB_MIN_N
+        adj = ranked(p)
+        rank = "–" if few else medal.get(i, i + 1)
+        tip = (f'Ranked on {f(adj)}: Rating {rlab} adjusted for {games(p)} match{"es" if games(p) != 1 else ""}'
+               if adj is not None else "")
+        rows += (f'<tr class="{"me" if p["me"] else ""}{" few" if few else ""}" title="{_e(tip)}"><td class="n">{rank}</td>'
+                 f'<td>{_e(p["name"])}{" <small class=muted>· too few matches to rank</small>" if few else ""}</td>'
                  f'<td class="n">{together}</td><td class="n">{wl}</td><td class="n">{f(p["win"], "pct")}</td>'
                  f'<td class="n">{f(p["kd"])}</td><td class="n">{f(p.get("adr"), "num0")}</td><td class="n">{f(p.get("kast"), "pct")}</td>'
                  f'<td class="n">{f(p.get("swing"), "swing")}</td>'
@@ -999,7 +1016,10 @@ def lobby_sections(cur) -> str:
             + ('<th class="n">CS Rating</th>' if has_cs else ""))
     board_html = (f'<div class="tbl-wrap"><table class="sb lb"><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table></div>'
                   f'<p class="desc" style="margin-top:10px">You and the friends in your squad list (Settings › Your squad). '
-                  f'Their numbers are from the matches they played with you; W–L is your team\'s result in those matches.</p>')
+                  f'Their numbers are from the matches they played with you; W–L is your team\'s result in those matches. '
+                  f'Ranked by Rating {rlab} weighted by matches played: each player\'s average is pulled towards 1.00 as if '
+                  f'they had {LB_PRIOR_N} extra average matches, so a few lucky games don\'t outrank a long record. '
+                  f'Players with fewer than {LB_MIN_N} matches are listed but not ranked. Hover a row for the ranking value.</p>')
 
     # you vs squad average, metric by metric
     def avg(k):
@@ -1048,7 +1068,7 @@ def lobby_sections(cur) -> str:
     leaders = ""
     for k, lab, kind in [(key, f"Rating {rlab}", "num"), ("adr", "ADR", "num0"), ("kast", "KAST", "pct"),
                          ("swing", "Round Swing", "swing"), ("kd", "K/D", "num")]:
-        cand = [p for p in [me] + squad if p.get(k) is not None]
+        cand = [p for p in [me] + squad if p.get(k) is not None and games(p) >= LB_MIN_N]
         if cand:
             b = max(cand, key=lambda p: p[k])
             leaders += _leader("you" if b["me"] else b["name"], lab, f(b[k], kind), b.get("sid"))
@@ -1476,7 +1496,7 @@ td.b{color:#fff;font-weight:500} .hero-k b.up{color:#5fe07a} .hero-k b.down{colo
 .cmp-r i{font-style:normal;color:var(--text-secondary)} .cmp-r b{color:#fff;font-weight:500;text-align:right}
 .cmp-t{height:8px;background:rgba(255,255,255,.06);border-radius:4px;overflow:hidden}
 .cmp-f{height:100%;border-radius:4px} .cmp-f.me{background:linear-gradient(90deg,#f3d27a,#b8862c)} .cmp-f.sq{background:var(--series-1)}
-.hb-f.good{background:var(--good)} table.lb td:first-child{width:40px}
+.hb-f.good{background:var(--good)} table.lb td:first-child{width:40px} table.lb tr.few td{opacity:.6} table.lb tr.few td small{opacity:1}
 .tbl-wrap{overflow-x:auto}
 .map-pick{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
 .map-pick button,.seg-btns button{font:inherit;font-size:13.5px;padding:6px 12px;border-radius:6px;border:1px solid var(--border);
