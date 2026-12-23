@@ -63,15 +63,56 @@ def scoreboard(view, rounds, hurts, deaths, s) -> list[dict]:
                 h = h[np.array([view.team_of(v, t) not in (None, team) for v, t in zip(h["victim"], h["tick"])], dtype=bool)]
             dmg = float(h.groupby("victim")["dmg"].sum().clip(upper=100).sum()) if len(h) else 0.0
             rows[p].append(dict(kills=kills, assists=assists, died=died, damage=dmg,
-                                kast=kills > 0 or assists > 0 or not died or traded, team=team))
+                                kast=kills > 0 or assists > 0 or not died or traded, team=team,
+                                mate=team == view.team_of(view.player, st + 1)))
     out = []
     for p, pr in rows.items():
         if not pr:
             continue
         r = ratings(pr)
-        last_team = pr[-1]["team"]
+        # sides swap at half-time: someone who left in the first half keeps a first-half team, so place
+        # each player by whether they were on your side in most of the rounds they played
+        mine = view.team_of(view.player, int(view.ticks[-1]))
+        if mine in (2, 3) and p != view.player:
+            friendly = sum(x["mate"] for x in pr) * 2 > len(pr)
+            last_team = mine if friendly else 5 - mine
+        else:
+            last_team = pr[-1]["team"]
         out.append(dict(steamid=p, name=str(view.names.get(p, p)), me=p == view.player, team=last_team,
                         kills=sum(x["kills"] for x in pr), deaths=sum(x["died"] for x in pr),
                         assists=sum(x["assists"] for x in pr), **r))
     out.sort(key=lambda x: (x["team"] != view.team_of(view.player, int(view.ticks[-1])), -x["rating2"]))
     return out
+
+
+def fix_sides(m: dict, replay: dict | None) -> bool:
+    """Older reports: put each scoreboard player on the side they played most rounds with you (2D replay),
+    so someone who left before half-time isn't listed with the wrong team. True if anything changed."""
+    sb, rp = m.get("scoreboard") or [], replay or {}
+    names = [str(p.get("name") or "") for p in rp.get("players") or []]
+    me_i = next((i for i, p in enumerate(rp.get("players") or []) if p.get("me")), None)
+    me = next((x for x in sb if x.get("me")), None)
+    if me_i is None or not me or me.get("team") not in (2, 3):
+        return False
+    same, seen = {}, {}
+    for R in rp.get("rounds") or []:
+        t = {q["i"]: q.get("t") for q in R.get("players") or []}
+        if t.get(me_i) not in (2, 3):
+            continue
+        for i, ti in t.items():
+            if i != me_i and ti in (2, 3):
+                seen[i] = seen.get(i, 0) + 1
+                same[i] = same.get(i, 0) + (ti == t[me_i])
+    changed = False
+    for x in sb:
+        if x.get("me") or str(x.get("name")) not in names or names.count(str(x.get("name"))) > 1:
+            continue
+        i = names.index(str(x["name"]))
+        if not seen.get(i):
+            continue
+        team = me["team"] if same.get(i, 0) * 2 > seen[i] else 5 - me["team"]
+        if team != x.get("team"):
+            x["team"], changed = team, True
+    if changed:
+        sb.sort(key=lambda x: (x["team"] != me["team"], -(x.get("rating2") or 0)))
+    return changed
