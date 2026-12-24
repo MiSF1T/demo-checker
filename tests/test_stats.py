@@ -173,3 +173,12 @@ def test_jump_buttons_named_by_round():
     rp = dict(rounds=[dict(n=1, t0=100, t1=900), dict(n=2, t0=1000, t1=1900)])
     h = report_html._jumps([200, 1100, 1500, 5000], rp)
     assert "▶ R1<" in h and "▶ R2<" in h and "▶ R2·2<" in h and "▶ 4<" in h
+
+
+def test_lobby_strength():
+    import match_coach
+    sb = [dict(steamid=str(i), team=3 if i < 5 else 2, me=i == 0) for i in range(10)]
+    ranks = {str(i): dict(kind="premier", before=22000 if i < 5 else 28000) for i in range(10)}
+    lb = match_coach.lobby(dict(scoreboard=sb, ranks=ranks))
+    assert lb["gap"] == 6000 and lb["tough"] and not lb["easy"]
+    assert match_coach.lobby(dict(scoreboard=sb, ranks={})) is None

@@ -2,7 +2,9 @@
 
 Each metric of this match is compared with your other reports (same player). A metric is a standout when
 it is in your top 10% (best 10% for lower-is-better) with at least MIN_HISTORY matches to compare. The
-card shows only when MIN_ITEMS or more metrics stand out, so ordinary matches stay quiet.
+card shows only when MIN_ITEMS or more metrics stand out, so ordinary matches stay quiet. It is gold
+("Standout match", gold bar in the app) only when your Rating 3.0≈ is GOLD_RATING or more; otherwise it
+is a plain "Bright spots" card.
 """
 from __future__ import annotations
 
@@ -12,6 +14,7 @@ import re
 from pathlib import Path
 
 MIN_HISTORY, MIN_ITEMS, TOP = 10, 3, 0.10
+GOLD_RATING = 1.15        # gold (card and app bar) only when the match itself was good: otherwise "Bright spots"
 VERSION = 1
 
 # key, layer, higher is better, label, sentence (value, rank, median), minimum sample key
@@ -152,9 +155,11 @@ def card(cur_m: dict, lay: dict | None, folder, card_fn) -> str:
         return ""
     folder = Path(folder)
     items = find(metrics(cur_m, lay), history(folder.parent, folder, cur_m.get("player")))
+    r3 = ((cur_m.get("rating3") or {}).get("me") or {}).get("rating3")
+    gold = r3 is not None and r3 >= GOLD_RATING
     mark = folder / "standout.json"                  # the app's match cards turn gold from this
     try:
-        if len(items) >= MIN_ITEMS:
+        if len(items) >= MIN_ITEMS and gold:
             mark.write_text(json.dumps(dict(n=len(items), labels=[x["label"] for x in items])), encoding="utf-8")
         elif mark.exists():
             mark.unlink()
@@ -172,12 +177,16 @@ def card(cur_m: dict, lay: dict | None, folder, card_fn) -> str:
     elif kinds == {"micro"}:
         note = '<p class="so-n">This one was your mechanics: aim and timing above your usual.</p>'
     body = f'<ul class="so">{li}</ul>{note}'
-    return card_fn("Standout match", body, 12, sub="what you did better than usual: keep doing this", cls="so-card")
+    if gold:
+        return card_fn("Standout match", body, 12, sub="what you did better than usual: keep doing this", cls="so-card")
+    return card_fn("Bright spots", body, 12, sub="not your best match overall, but these were better than usual: keep them",
+                   cls="so-card so-dim")
 
 
 CSS = """
 .so-card{border-color:rgba(242,193,78,.45);box-shadow:0 0 0 1px rgba(242,193,78,.12) inset}
 .so-card header h2{color:var(--gold)}
+.so-card.so-dim{border-color:var(--border);box-shadow:none}.so-card.so-dim header h2{color:inherit}
 ul.so{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 ul.so li{display:flex;gap:10px;align-items:baseline;line-height:1.45}
 ul.so li b{color:#fff;font-weight:600;white-space:nowrap}
