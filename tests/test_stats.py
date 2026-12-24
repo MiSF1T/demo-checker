@@ -166,3 +166,10 @@ if __name__ == "__main__":
     test_utility_detail()
     test_match_stats()
     print("stats tests passed")
+
+
+def test_jump_buttons_named_by_round():
+    import report_html
+    rp = dict(rounds=[dict(n=1, t0=100, t1=900), dict(n=2, t0=1000, t1=1900)])
+    h = report_html._jumps([200, 1100, 1500, 5000], rp)
+    assert "▶ R1<" in h and "▶ R2<" in h and "▶ R2·2<" in h and "▶ 4<" in h

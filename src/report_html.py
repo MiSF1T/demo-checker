@@ -896,7 +896,7 @@ def squad_section(m, replay, folder=None):
 
 
 # Bump when the report page changes (layout, wording, thresholds, colours): reports re-render from saved data.
-RENDER_VERSION = 39
+RENDER_VERSION = 40
 ICON_DOWNLOAD = True        # buy-panel icons: may download into cache/icons (check_demo --offline turns this off)
 
 
@@ -1100,12 +1100,26 @@ def sec(title, sub=""):
     return (f'<div class="sec s12"><h2>{_e(title)}</h2>' + (f'<span>{_e(sub)}</span>' if sub else "") + '</div>')
 
 
+def _round_of(replay, tick):
+    """Round number a tick falls in (from the 2D replay), None if outside every round."""
+    for R in (replay or {}).get("rounds") or []:
+        if R.get("t0", 0) <= tick <= (R.get("t1") or R.get("end") or 0):
+            return R.get("n")
+    return None
+
+
 def _jumps(ticks, replay, label="▶"):
+    """Buttons into the 2D review, named by round (R7; R7·2 for a second moment in the same round)."""
     if not replay or not ticks:
         return ""
-    return '<span class="jumps">' + "".join(
-        f'<button type="button" class="rw" onclick="rpJump({t})" title="Watch in the 2D review">{label} {i + 1}</button>'
-        for i, t in enumerate(ticks)) + "</span>"
+    seen, out = {}, []
+    for i, t in enumerate(ticks):
+        n = _round_of(replay, t)
+        k = seen[n] = seen.get(n, 0) + 1
+        name = (f"R{n}" + (f"·{k}" if k > 1 else "")) if n is not None else str(i + 1)
+        tip = f"Round {n} in the 2D review" if n is not None else "Watch in the 2D review"
+        out.append(f'<button type="button" class="rw" onclick="rpJump({t})" title="{tip}">{label} {name}</button>')
+    return '<span class="jumps">' + "".join(out) + "</span>"
 
 
 def coach_card(m, duels, replay, base) -> str:
