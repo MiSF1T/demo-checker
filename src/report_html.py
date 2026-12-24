@@ -896,7 +896,7 @@ def squad_section(m, replay, folder=None):
 
 
 # Bump when the report page changes (layout, wording, thresholds, colours): reports re-render from saved data.
-RENDER_VERSION = 41
+RENDER_VERSION = 42
 ICON_DOWNLOAD = True        # buy-panel icons: may download into cache/icons (check_demo --offline turns this off)
 
 
@@ -2135,8 +2135,12 @@ function showTab(k,push){tabs.forEach(b=>b.setAttribute('aria-selected',b.datase
  document.querySelectorAll('.panel').forEach(p=>p.hidden=p.id!=='tab-'+k);
  if(push!==false)history.replaceState(null,'','#'+k);}
 window.showTab=showTab;
-tabs.forEach((b,i)=>{b.onclick=()=>showTab(b.dataset.tab);
- b.onkeydown=e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){const n=tabs[(i+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length];n.focus();showTab(n.dataset.tab);}}});
+// a new tab starts at its top: if the page is scrolled past the tab bar, bring it back to just under it
+const tabsBar=tabs.length?tabs[0].closest('.tabs'):null, tabsMark=document.createElement('div');
+if(tabsBar)tabsBar.before(tabsMark);
+function toTabTop(){const y=tabsMark.getBoundingClientRect().top+window.scrollY;if(window.scrollY>y)window.scrollTo({top:y});}
+tabs.forEach((b,i)=>{b.onclick=()=>{showTab(b.dataset.tab);toTabTop();};
+ b.onkeydown=e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){const n=tabs[(i+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length];n.focus();showTab(n.dataset.tab);toTabTop();}}});
 const h=location.hash.slice(1); if(h&&document.getElementById('tab-'+h))showTab(h,false);
 document.querySelectorAll('.subt').forEach(w=>{const bs=[...w.querySelectorAll(':scope>.subt-nav>button')];
  bs.forEach(b=>b.onclick=()=>{bs.forEach(x=>x.classList.toggle('on',x===b));

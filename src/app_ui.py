@@ -196,8 +196,9 @@ const when=s=>{if(!s)return'';const d=new Date(s);return isNaN(d)?s:d.toLocaleDa
 const rcls=r=>r==null?'neutral':r>=1.15?'good':r<0.85?'critical':'neutral';
 function avatar(p){const n=(p.name||S.settings.player||'?');return `<div class="av">${p.avatar?`<img src="${p.avatar}" alt="">`:`<span class="initials">${esc(n.slice(0,2).toUpperCase())}</span>`}</div>`;}
 function card(t,body,span=12,sub=''){return `<section class="card s${span}"><header><h2>${esc(t)}</h2>${sub?`<small>${esc(sub)}</small>`:''}</header><div class="cb">${body}</div></section>`;}
-function show(v){document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-  document.querySelectorAll('.view').forEach(x=>x.hidden=x.id!=='v-'+v);history.replaceState(null,'','#'+v);}
+function show(v){const was=location.hash.slice(1);document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  document.querySelectorAll('.view').forEach(x=>x.hidden=x.id!=='v-'+v);history.replaceState(null,'','#'+v);
+  if(was!==v)window.scrollTo({top:0});}                       // another page starts at its top
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
 
 async function load(){try{S=await api('/api/state');}catch(e){toast('Could not load: '+e.message,true);return;}render();
