@@ -127,6 +127,10 @@ background:var(--panel);transition:transform .12s,border-color .12s}
 .tbl-wrap{overflow:auto;max-height:62vh;border-radius:6px}
 table.dem td,table.dem th{white-space:nowrap} table.dem td.fn{max-width:340px;overflow:hidden;text-overflow:ellipsis}
 table.dem thead th{position:sticky;top:0;background:#0d1828;z-index:1}
+.vt-row{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+table.mlist{margin:4px 0 22px;table-layout:fixed} table.mlist th:nth-child(1){width:13%} table.mlist th:nth-child(2){width:15%} table.mlist th:nth-child(3){width:14%} table.mlist th:nth-child(4){width:15%} table.mlist th:nth-child(5),table.mlist th:nth-child(6),table.mlist th:nth-child(7){width:11%} table.mlist tbody tr{cursor:pointer} table.mlist tbody tr:hover td{background:rgba(53,173,189,.08)}
+table.mlist td.mp{font-weight:600;color:#fff} table.mlist td.go{color:var(--text-secondary);text-align:right;font-size:12px}
+table.mlist td.r-gold{color:var(--gold)} table.mlist td.r-good{color:var(--good)} table.mlist td.r-bad{color:var(--critical)}
 .seg{display:inline-flex;border:1px solid var(--border);border-radius:6px;overflow:hidden}
 .seg button{all:unset;cursor:pointer;padding:6px 12px;font-size:13px;color:#b9c9d4} .seg button.on{background:rgba(53,173,189,.25);color:#fff}
 .field{display:grid;gap:6px;margin-bottom:14px;align-content:start} .field label{font-size:12.5px;color:#c9d6df}
@@ -295,9 +299,24 @@ function renderReports(){const m=[...S.matches].sort((a,b)=>(b.time||'').localeC
     if(g&&g.k===k)g.items.push(x);else days.push({k,items:[x]});}
   const head=g=>{const d=new Date(g.k+'T00:00'), w=g.items.filter(x=>x.won>x.lost).length, l=g.items.filter(x=>x.lost>x.won).length;
     const lab=isNaN(d)?'Unknown date':d.toLocaleDateString(undefined,{weekday:'short',day:'2-digit',month:'short',year:'numeric'});
-    return `<div class="dayh"><b>${esc(lab)}</b><span>${g.items.length} match${g.items.length==1?'':'es'} · ${w}–${l}</span></div>`;};
-  $('#v-reports').innerHTML=`<h1 class="vt">Match reports</h1><p class="vsub">${m.length} match${m.length==1?'':'es'} analysed, newest first. Each opens in a new tab.</p>
-  ${m.length?days.map(g=>head(g)+`<div class="mgrid">${g.items.map(x=>matchCard(x,true)).join('')}</div>`).join(''):'<div class="empty">No reports yet: analyse some demos first.</div>'}`;}
+    const d0=g.items.length-w-l;
+    return `<div class="dayh"><b>${esc(lab)}</b><span>${g.items.length} match${g.items.length==1?'':'es'} · ${w}–${d0?d0+'–':''}${l}</span></div>`;};
+  const list=repView()==='list';
+  const rc=x=>x.rating==null?'':(x.standout||x.rating>=1.3)?'r-gold':x.rating>=1.15?'r-good':x.rating<0.85?'r-bad':'';
+  const row=x=>{const res=x.won>x.lost?'good':x.lost>x.won?'critical':'neutral';
+    return `<tr onclick="window.open('${esc(x.url)}','_blank','noopener')" title="${x.standout?esc('Standout match: '+x.standout.slice(0,4).join(' · ')):'Open the report'}">
+    <td>${esc(clock(x.time))}</td><td class="mp">${esc((x.map||'?').replace('de_','').replace(/^./,c=>c.toUpperCase()))}</td>
+    <td><span class="pill ${res}">${x.won??'?'} : ${x.lost??'?'}</span></td>
+    <td class="num b ${rc(x)}">${f2(x.rating)}${x.standout||x.rating>=1.3?' ★':''}</td>
+    <td class="num">${x.kills??'—'}/${x.deaths??'—'}</td><td class="num">${f0(x.adr)}</td>
+    <td class="num">${x.hs==null?'—':Math.round(x.hs*100)+'%'}</td><td class="go">open ↗</td></tr>`;};
+  const table=g=>`<table class="mh mlist"><thead><tr><th>Time</th><th>Map</th><th>Score</th><th class="num">Rating ${esc(g.items[0].rating_kind||'')}</th>
+    <th class="num">K/D</th><th class="num">ADR</th><th class="num">HS</th><th></th></tr></thead><tbody>${g.items.map(row).join('')}</tbody></table>`;
+  $('#v-reports').innerHTML=`<div class="vt-row"><div><h1 class="vt">Match reports</h1><p class="vsub">${m.length} match${m.length==1?'':'es'} analysed, newest first. Each opens in a new tab.</p></div>
+  ${m.length?`<div class="seg" role="group" aria-label="View"><button class="${list?'':'on'}" onclick="repView('cards')" aria-pressed="${!list}">Cards</button><button class="${list?'on':''}" onclick="repView('list')" aria-pressed="${list}">List</button></div>`:''}</div>
+  ${m.length?days.map(g=>head(g)+(list?table(g):`<div class="mgrid">${g.items.map(x=>matchCard(x,true)).join('')}</div>`)).join(''):'<div class="empty">No reports yet: analyse some demos first.</div>'}`;}
+function repView(v){if(v){try{localStorage.setItem('dc-rep-view',v)}catch(e){}renderReports();return v;}
+  try{return localStorage.getItem('dc-rep-view')||'cards'}catch(e){return 'cards'}}
 
 function renderProgress(){const pp=S.progress, n=S.matches.length;
   const opts=[[3,'3 days','vs the 3 days before'],[7,'1 week','vs the week before'],[30,'1 month','vs the month before'],['all','All time','every match']];
