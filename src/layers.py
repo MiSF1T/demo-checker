@@ -15,7 +15,7 @@ from pathlib import Path
 
 from midround import Round
 
-VERSION = 6
+VERSION = 7
 TRADE_S = 5.0
 NEAR_U = 1200            # a teammate within this can trade you
 STACK_U = 150            # closer than this = one spray / molly gets both

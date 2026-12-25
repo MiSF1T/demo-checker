@@ -15,6 +15,7 @@ CT, T = 3, 2
 PISTOLS = {"glock", "hkp2000", "usp_silencer", "p250", "elite", "fiveseven", "tec9", "cz75a", "deagle", "revolver"}
 CLOSE_GUNS = PISTOLS | {"mac10", "mp9", "mp7", "mp5sd", "ump45", "p90", "bizon", "nova", "xm1014", "mag7", "sawedoff"}
 TRADE_U, ALONE_U, STACK_U = 800, 1500, 150   # walking distance (nav.py) where the map has one
+LOW_HP = 30                                    # at or under this, dying isn't 'giving the lead back'
 REACH_U = 700                                  # killer this close on foot: you could swing on him in ~2 s
 REACH_OLD_U = 1000                             # same, for replays without view data (before analysis v8)
 SITE_U = 1100
@@ -71,6 +72,18 @@ class Round:
         if p.get("h"):
             return None
         return (-100 if p["z"][min(j, len(p["z"]) - 1)] == "1" else 0) if p.get("z") else None
+
+    def hp(self, i, tick):
+        """Health at a tick (2D replay 'hp'), None when the replay has none."""
+        h = (self.R.get("hp") or {}).get(str(i)) or (self.R.get("hp") or {}).get(i)
+        if not h:
+            return None
+        v = 100
+        for t, x in h:
+            if t > tick:
+                break
+            v = x
+        return v
 
     def seen(self, me, j_enemy, t0, t1):
         """Was that enemy in your view at any sample in [t0, t1]? None if the replay has no view data."""
@@ -198,12 +211,18 @@ def analyse(m: dict, replay: dict | None, nav=None, grid=None) -> dict:
                 adv_lost += 1
                 # did your death hand it back? you died while ahead
                 d = r.death.get(me)
+                credit = ""
                 if d is not None:
                     a, b = len(r.alive(my, d - 1)), len(r.alive(en, d - 1))
-                    if a > b:
+                    mine = sum(1 for k in live if k.get("a") == me and k["tick"] < d)
+                    hp = r.hp(me, d - 1)
+                    if a > b and mine < 2 and (hp is None or hp > LOW_HP):
                         gave = d
                         out["death_notes"][d] = f"died at {a}v{b}: round thrown from ahead"
-                moment(r, "meso", f"lost from {at[0]}v{at[1]} up" + (" · your death gave it back" if gave else ""),
+                    elif a > b:                            # you built the lead, or had nothing left: not on you
+                        credit = (f" after your {mine} kills" if mine >= 2 else "") + (
+                            f" (you were on {hp} HP)" if hp is not None and hp <= LOW_HP else "")
+                moment(r, "meso", f"lost from {at[0]}v{at[1]} up" + (" · your death gave it back" if gave else credit),
                        gave or r.end - 5 * tps, "adv")
 
         bomb = r.R.get("bomb") or {}
