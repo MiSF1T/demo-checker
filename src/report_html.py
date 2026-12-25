@@ -896,7 +896,7 @@ def squad_section(m, replay, folder=None):
 
 
 # Bump when the report page changes (layout, wording, thresholds, colours): reports re-render from saved data.
-RENDER_VERSION = 42
+RENDER_VERSION = 43
 ICON_DOWNLOAD = True        # buy-panel icons: may download into cache/icons (check_demo --offline turns this off)
 
 

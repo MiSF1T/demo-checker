@@ -53,3 +53,13 @@ def test_trade_needs_view_or_reach_and_no_fight_of_your_own():
     assert ind(midround.analyse(m, rp))["Trades taken when close"]["text"] == "0 of 1"
     me["sp"][600 // 8] = (1 << 6) | (1 << 7)                                       # another opponent in view too
     assert "Trades taken when close" not in ind(midround.analyse(m, rp))
+
+
+def test_lead_you_built_is_not_yours_to_have_thrown():
+    # you kill 2 (5v3), then die on 20 HP; the round is lost anyway
+    kills = [dict(tick=300, a=0, v=5), dict(tick=350, a=0, v=6), dict(tick=600, a=7, v=0)]
+    m = dict(rounds=dict(per_round=[dict(round=3, won=False)]))
+    rp = _replay(kills)
+    rp["rounds"][0]["hp"] = {"0": [[100, 100], [320, 20]]}
+    whats = [x["what"] for x in midround.analyse(m, rp)["moments"] if x["kind"] == "adv"]
+    assert whats and "gave it back" not in whats[0] and "after your 2 kills" in whats[0] and "20 HP" in whats[0]
