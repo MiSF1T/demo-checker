@@ -1524,7 +1524,7 @@ canvas.heat{width:100%;height:auto;border-radius:8px;border:1px solid var(--bord
 
 # ----------------------------------------------------------------------------- main
 
-PAGE_VERSION = 1                       # bump when the progress page changes; saved reports rebuild at app start
+PAGE_VERSION = 2                       # bump when the progress page changes; saved reports rebuild at app start
 
 
 def _version():

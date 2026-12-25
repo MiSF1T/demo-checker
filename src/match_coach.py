@@ -127,6 +127,29 @@ def baseline(folder: Path | None, m: dict) -> dict | None:
     return out
 
 
+LOBBY_GAP = 2500                     # CS Rating: one team averaging this much higher is a much stronger lobby
+LOBBY_AIM = ("Losing the angles you hold", "Slow to click", "Crosshair off the head", "Lost every opening duel",
+             "First of your team to die")       # these drop against better players: context, not a slump
+
+
+def lobby(m: dict) -> dict | None:
+    """Average Premier CS Rating (before the match) of your team and theirs; None without ratings for both."""
+    rk, sb = m.get("ranks") or {}, m.get("scoreboard") or []
+    me = next((x for x in sb if x.get("me")), None)
+    if not me:
+        return None
+    vals = {True: [], False: []}
+    for x in sb:
+        r = rk.get(str(x.get("steamid"))) or {}
+        if r.get("kind") == "premier" and r.get("before"):
+            vals[x.get("team") == me.get("team")].append(r["before"])
+    if len(vals[True]) < 2 or len(vals[False]) < 2:
+        return None
+    us, them = sum(vals[True]) / len(vals[True]), sum(vals[False]) / len(vals[False])
+    return dict(us=round(us), them=round(them), gap=round(them - us), n_us=len(vals[True]), n_them=len(vals[False]),
+                tough=them - us >= LOBBY_GAP, easy=us - them >= LOBBY_GAP)
+
+
 def _pct(v):
     return "—" if v is None else f"{v * 100:.0f}%"
 
@@ -223,4 +246,11 @@ def coach(m: dict, duels, replay=None, base: dict | None = None) -> dict:
     if rs.get("trade_kills", 0) >= 3:
         good.append(dict(title="Trading", evidence=f"{rs['trade_kills']} trade kills: you got teammates' killers."))
     fixes.sort(key=lambda f: -f["score"])
-    return dict(fixes=fixes[:3], more=fixes[3:], good=good[:2], base_n=b.get("n"), cur=cur)
+    lb = lobby(m)
+    if lb and lb["tough"]:                         # aim and duel results drop against much better players
+        for f in fixes:
+            if f["title"] in LOBBY_AIM:
+                f["score"] -= 1
+                f["evidence"] += f" · stronger lobby: expected against players averaging {lb['gap']:,} higher"
+        fixes.sort(key=lambda f: -f["score"])
+    return dict(fixes=fixes[:3], more=fixes[3:], good=good[:2], base_n=b.get("n"), cur=cur, lobby=lb)

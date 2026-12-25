@@ -896,7 +896,7 @@ def squad_section(m, replay, folder=None):
 
 
 # Bump when the report page changes (layout, wording, thresholds, colours): reports re-render from saved data.
-RENDER_VERSION = 40
+RENDER_VERSION = 42
 ICON_DOWNLOAD = True        # buy-panel icons: may download into cache/icons (check_demo --offline turns this off)
 
 
@@ -1122,6 +1122,24 @@ def _jumps(ticks, replay, label="▶"):
     return '<span class="jumps">' + "".join(out) + "</span>"
 
 
+def lobby_html(m) -> str:
+    """Both teams' average Premier CS Rating, with how much stronger one side was."""
+    import match_coach
+    lb = match_coach.lobby(m)
+    if not lb:
+        return ""
+    def badge(v):
+        return rank_badge(dict(kind="premier", before=v), show_delta=False)
+    gap = lb["gap"]
+    if abs(gap) < 500:
+        txt = "an even lobby"
+    else:
+        txt = f'their team {abs(gap):,} {"higher" if gap > 0 else "lower"}' + (" (much stronger)" if lb["tough"] else " (much weaker)" if lb["easy"] else "")
+    return (f'<div class="lobby" title="Average Premier CS Rating before the match, of the players with one">'
+            f'<span class="muted">Lobby</span> your team {badge(lb["us"])} <span class="muted">vs</span> theirs {badge(lb["them"])}'
+            f' <span class="muted">· {txt}</span></div>')
+
+
 def coach_card(m, duels, replay, base) -> str:
     import match_coach
     c = match_coach.coach(m, duels, replay, base)
@@ -1140,8 +1158,16 @@ def coach_card(m, duels, replay, base) -> str:
            if tend else "")
     base_txt = (f'Compared with your previous {c["base_n"]} matches.' if c["base_n"] else
                 'Your usual appears once 3+ earlier matches are in your reports.')
+    lb = c.get("lobby")
+    lobby_note = ""
+    if lb and lb["tough"]:
+        lobby_note = (f'<p class="co-lobby">Much stronger lobby: their team averaged {lb["gap"]:,} CS Rating higher than yours. '
+                      f'Aim and duel numbers usually drop against better players, so those points count as context here, not a slump.</p>')
+    elif lb and lb["easy"]:
+        lobby_note = (f'<p class="co-lobby">Much weaker lobby: their team averaged {-lb["gap"]:,} CS Rating lower than yours, '
+                      f'so strong numbers here are worth less than usual.</p>')
     return card("Coach: this match",
-                f'<div class="co-grid"><div><h3>Fix next</h3><ol class="plain co-fixes">{fx}</ol></div>'
+                f'{lobby_note}<div class="co-grid"><div><h3>Fix next</h3><ol class="plain co-fixes">{fx}</ol></div>'
                 f'<div><h3>Keep doing</h3><ul class="plain co-good">{gd or "<li class=muted>—</li>"}</ul>{more}{obs}</div></div>'
                 f'<p class="desc">{base_txt} Only points with enough events and a clear gap show up · ▶ opens the moment in the 2D review.</p>',
                 12, sub="the few things that decided your game")
@@ -1528,7 +1554,7 @@ def render(meta: dict, m: dict, duels, replay: dict | None = None, profile: dict
     overview = (
         '<div class="grid">'
         + card("Rating", rating_g, 4, cls="center")
-        + card("Match", f'<div class="stats four">{core}</div><div class="rings">{rings_over}</div>{GUIDE_NOTE}', 8)
+        + card("Match", f'<div class="stats four">{core}</div>{lobby_html(m)}<div class="rings">{rings_over}</div>{GUIDE_NOTE}', 8)
         + standout_html
         + coach_html
         + layers_html
@@ -2019,6 +2045,8 @@ button.pill{border:0;cursor:pointer;font:inherit;font-size:12px} button.pill:hov
 
 CSS_OVERRIDES = r"""
 .grid>.sec:first-child{margin-top:0}
+.lobby{margin:12px 0 4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
+.co-lobby{margin:0 0 14px;padding:8px 12px;border-left:3px solid var(--gold);background:rgba(242,193,78,.07);border-radius:4px}
 .co-grid{display:grid;grid-template-columns:3fr 2fr;gap:26px}
 @media(max-width:900px){.co-grid{grid-template-columns:1fr}}
 .co-fixes{list-style:none;padding:0;margin:0} .co-fixes li{margin:0 0 16px;padding-left:0} .co-fixes p{margin:5px 0 6px}
@@ -2107,8 +2135,12 @@ function showTab(k,push){tabs.forEach(b=>b.setAttribute('aria-selected',b.datase
  document.querySelectorAll('.panel').forEach(p=>p.hidden=p.id!=='tab-'+k);
  if(push!==false)history.replaceState(null,'','#'+k);}
 window.showTab=showTab;
-tabs.forEach((b,i)=>{b.onclick=()=>showTab(b.dataset.tab);
- b.onkeydown=e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){const n=tabs[(i+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length];n.focus();showTab(n.dataset.tab);}}});
+// a new tab starts at its top: if the page is scrolled past the tab bar, bring it back to just under it
+const tabsBar=tabs.length?tabs[0].closest('.tabs'):null, tabsMark=document.createElement('div');
+if(tabsBar)tabsBar.before(tabsMark);
+function toTabTop(){const y=tabsMark.getBoundingClientRect().top+window.scrollY;if(window.scrollY>y)window.scrollTo({top:y});}
+tabs.forEach((b,i)=>{b.onclick=()=>{showTab(b.dataset.tab);toTabTop();};
+ b.onkeydown=e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){const n=tabs[(i+(e.key==='ArrowRight'?1:tabs.length-1))%tabs.length];n.focus();showTab(n.dataset.tab);toTabTop();}}});
 const h=location.hash.slice(1); if(h&&document.getElementById('tab-'+h))showTab(h,false);
 document.querySelectorAll('.subt').forEach(w=>{const bs=[...w.querySelectorAll(':scope>.subt-nav>button')];
  bs.forEach(b=>b.onclick=()=>{bs.forEach(x=>x.classList.toggle('on',x===b));
