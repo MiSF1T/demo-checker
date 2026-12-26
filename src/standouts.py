@@ -14,8 +14,9 @@ import re
 from pathlib import Path
 
 MIN_HISTORY, MIN_ITEMS, TOP = 10, 3, 0.10
+MIN_ROUNDS = 13          # surrendered / very short matches: too few rounds to call anything a standout
 GOLD_RATING = 1.15        # gold (card and app bar) only when the match itself was good: otherwise "Bright spots"
-VERSION = 1
+VERSION = 2
 
 # key, layer, higher is better, label, sentence (value, rank, median), minimum sample key
 METRICS = [
@@ -50,6 +51,7 @@ def metrics(m: dict, lay: dict | None) -> dict:
     """The comparable numbers of one match (missing ones left out)."""
     out = {}
     rounds = len((m.get("rounds") or {}).get("per_round") or []) or None
+    out["rounds"] = rounds
     me = next((x for x in m.get("scoreboard") or [] if x.get("me")), None)
     if me and rounds:
         out["deaths_pr"] = me.get("deaths", 0) / rounds
@@ -109,7 +111,7 @@ def history(results: Path, exclude: Path | None, player) -> list[dict]:
                 continue
             hit = items[f.name] = dict(k=key, p=str(m.get("player") or ""), m=metrics(m, lay))
             dirty = True
-        if player is None or hit.get("p") == str(player):
+        if (player is None or hit.get("p") == str(player)) and (hit["m"].get("rounds") or 0) >= MIN_ROUNDS:
             out.append(hit["m"])
     _MEM.clear()
     _MEM.update(disk)
@@ -154,7 +156,8 @@ def card(cur_m: dict, lay: dict | None, folder, card_fn) -> str:
     if not folder or Path(folder).parent.name == "players":
         return ""
     folder = Path(folder)
-    items = find(metrics(cur_m, lay), history(folder.parent, folder, cur_m.get("player")))
+    cur = metrics(cur_m, lay)
+    items = [] if (cur.get("rounds") or 0) < MIN_ROUNDS else find(cur, history(folder.parent, folder, cur_m.get("player")))
     r3 = ((cur_m.get("rating3") or {}).get("me") or {}).get("rating3")
     gold = r3 is not None and r3 >= GOLD_RATING
     mark = folder / "standout.json"                  # the app's match cards turn gold from this
