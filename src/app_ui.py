@@ -243,7 +243,7 @@ function matchCard(x,timeOnly){const res=x.won>x.lost?'good':x.lost>x.won?'criti
   return `<a class="mcard" href="${esc(x.url)}" target="_blank" rel="noopener"><div class="mc-top"><span class="mc-map">${esc(x.map.replace('de_',''))}</span>
   <span class="mc-score"><span class="pill ${res}">${x.won??'?'} : ${x.lost??'?'}</span></span></div><div class="mc-date">${esc(timeOnly?clock(x.time):when(x.time))}${x.time_source==='file'?' <span title="No match info file next to the demo: this is when the file was downloaded">≈</span>':x.time_source==='estimated'?' <span title="No match info file next to the demo: date estimated from the match ID">≈</span>':''}</div>
   <div class="mc-stats"><span><b>${f2(x.rating)}</b>rating ${esc(x.rating_kind||'')}</span><span><b>${x.kills??'—'}/${x.deaths??'—'}</b>K/D</span><span><b>${f0(x.adr)}</b>ADR</span></div>
-  <div class="rate" title="${esc(x.standout?'Standout match: '+x.standout.slice(0,4).join(' · '):x.rating>=1.3?'Rating '+(x.rating_kind||'')+' of 1.30 or more':'Rating '+(x.rating_kind||''))}"><i class="${x.standout||x.rating>=1.3?'gold':rcls(x.rating)}" style="width:${w}%"></i></div></a>`;}
+  <div class="rate" title="${esc(x.standout?'Standout match: '+x.standout.slice(0,4).join(' · '):x.rating>=1.3&&(x.won||0)+(x.lost||0)>=13?'Rating '+(x.rating_kind||'')+' of 1.30 or more':'Rating '+(x.rating_kind||''))}"><i class="${x.standout||(x.rating>=1.3&&(x.won||0)+(x.lost||0)>=13)?'gold':rcls(x.rating)}" style="width:${w}%"></i></div></a>`;}
 
 function renderHome(p,demos,nNew,m){
   const last=m[0], avg=m.slice(0,10).filter(x=>x.rating!=null), avgR=avg.length?avg.reduce((a,x)=>a+x.rating,0)/avg.length:null;
@@ -303,12 +303,12 @@ function renderReports(){const m=[...S.matches].sort((a,b)=>(b.time||'').localeC
     const d0=g.items.length-w-l;
     return `<div class="dayh"><b>${esc(lab)}</b><span>${g.items.length} match${g.items.length==1?'':'es'} · ${w}–${d0?d0+'–':''}${l}</span></div>`;};
   const list=repView()==='list';
-  const rc=x=>x.rating==null?'':(x.standout||x.rating>=1.3)?'r-gold':x.rating>=1.15?'r-good':x.rating<0.85?'r-bad':'';
+  const rc=x=>x.rating==null?'':(x.standout||(x.rating>=1.3&&(x.won||0)+(x.lost||0)>=13))?'r-gold':x.rating>=1.15?'r-good':x.rating<0.85?'r-bad':'';
   const row=x=>{const res=x.won>x.lost?'good':x.lost>x.won?'critical':'neutral';
     return `<tr onclick="window.open('${esc(x.url)}','_blank','noopener')" title="${x.standout?esc('Standout match: '+x.standout.slice(0,4).join(' · ')):'Open the report'}">
     <td>${esc(clock(x.time))}</td><td class="mp">${esc((x.map||'?').replace('de_','').replace(/^./,c=>c.toUpperCase()))}</td>
     <td><span class="pill ${res}">${x.won??'?'} : ${x.lost??'?'}</span></td>
-    <td class="num b ${rc(x)}">${f2(x.rating)}${x.standout||x.rating>=1.3?' ★':''}</td>
+    <td class="num b ${rc(x)}">${f2(x.rating)}${x.standout||(x.rating>=1.3&&(x.won||0)+(x.lost||0)>=13)?' ★':''}</td>
     <td class="num">${x.kills??'—'}/${x.deaths??'—'}</td><td class="num">${f0(x.adr)}</td>
     <td class="num">${x.hs==null?'—':Math.round(x.hs*100)+'%'}</td><td class="go">open ↗</td></tr>`;};
   const table=g=>`<table class="mh mlist"><thead><tr><th>Time</th><th>Map</th><th>Score</th><th class="num">Rating ${esc(g.items[0].rating_kind||'')}</th>
